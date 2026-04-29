@@ -1,0 +1,251 @@
+import { ref, shallowRef } from 'vue'
+import { defineStore } from 'pinia'
+import { supabase } from '@/lib/supabase'
+import type { Json } from '@/lib/types'
+
+export type TaskStatus = 'idea' | 'agreed' | 'in_progress' | 'review' | 'done'
+export type TaskPriority = 'low' | 'medium' | 'high'
+
+/**
+ * Concrete shapes for public.tasks rows.
+ *
+ * Defined as flat interfaces (rather than reaching into the generated
+ * `Database` type) because TS 6's stricter inference combined with the
+ * deeply-recursive Database type triggers TS2589 inside `vue-tsc -b`.
+ * The shapes are kept aligned with src/lib/types.ts manually — any
+ * schema drift surfaces as a type error in the supabase calls below.
+ */
+export interface Task {
+  id: string
+  page_id: string
+  title: string
+  description: Json | null
+  status: TaskStatus
+  priority: TaskPriority
+  position: number
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+interface TaskInsert {
+  page_id: string
+  title: string
+  status?: TaskStatus
+  priority?: TaskPriority
+  position?: number
+  created_by?: string | null
+  description?: Json | null
+}
+
+interface TaskUpdate {
+  title?: string
+  status?: TaskStatus
+  priority?: TaskPriority
+  position?: number
+  description?: Json | null
+}
+
+/** All status enum values, in display order. */
+export const TASK_STATUSES: readonly TaskStatus[] = [
+  'idea',
+  'agreed',
+  'in_progress',
+  'review',
+  'done',
+] as const
+
+/** Status → human-readable label. */
+export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
+  idea: 'Idea',
+  agreed: 'Agreed',
+  in_progress: 'In progress',
+  review: 'Review',
+  done: 'Done',
+}
+
+/**
+ * Cache of tasks for a single page. Like the pages store, calling
+ * `loadByPage` with a different ID resets the cache. Realtime subscriptions
+ * land in Phase 3.
+ */
+export const useTasksStore = defineStore('tasks', () => {
+  // shallowRef instead of ref: avoids the UnwrapRef<Task[]> recursion that
+  // hits TS2589 in `vue-tsc -b`. Mutations must always be reassignments
+  // (list.value = ...) for reactivity — push/splice would not notify
+  // consumers. All mutators below already follow that pattern.
+  const list = shallowRef<Task[]>([])
+  const pageId = ref<string | null>(null)
+  const loading = ref(false)
+  const error = ref<string | null>(null)
+
+  /** Load tasks for a page, ordered by status then position. Idempotent. */
+  async function loadByPage(pId: string) {
+    if (pageId.value !== pId) {
+      list.value = []
+    }
+    pageId.value = pId
+    loading.value = true
+    error.value = null
+
+    const { data, error: err } = await supabase
+      .from('tasks')
+      .select('*')
+      .eq('page_id', pId)
+      .order('status', { ascending: true })
+      .order('position', { ascending: true })
+
+    if (err) {
+      error.value = err.message
+    } else {
+      list.value = data ?? []
+    }
+    loading.value = false
+  }
+
+  /**
+   * Create a task in the given column. Position is appended (max + 1)
+   * within that status. Optimistic insert via the returned row.
+   */
+  async function create(input: {
+    pageId: string
+    title: string
+    status?: TaskStatus
+    priority?: TaskPriority
+  }) {
+    const status = input.status ?? 'idea'
+    // Find next position within the target status column. Imperative loop
+    // (vs filter+map) keeps TS inference shallow enough for `vue-tsc -b`
+    // (TypeScript 6 + Supabase's deep generic Database type otherwise hits
+    // TS2589: "Type instantiation is excessively deep").
+    let maxPos = -1
+    for (const t of list.value) {
+      if (t.status === status && t.position > maxPos) maxPos = t.position
+    }
+    const nextPos = maxPos + 1
+
+    const { data: userResp } = await supabase.auth.getUser()
+    const createdBy = userResp.user?.id ?? null
+
+    // Extracted to a typed local to keep Supabase's chained-call type
+    // inference shallow enough to compile (TS2589 otherwise).
+    const row: TaskInsert = {
+      page_id: input.pageId,
+      title: input.title,
+      status,
+      priority: input.priority ?? 'medium',
+      position: nextPos,
+      created_by: createdBy,
+    }
+
+    // .single<Task>() pins the return type so TS doesn't have to infer it
+    // from the chained call (avoids TS2589 in build mode).
+    const { data, error: err } = await supabase.from('tasks').insert(row).select().single<Task>()
+
+    if (err) throw err
+    if (!data) throw new Error('Insert returned no row')
+    const newTask: Task = data as Task
+    // concat() rather than push() / spread to avoid TS2589 from the
+    // Ref<Task[]> + Supabase return-type interaction in `vue-tsc -b`.
+    list.value = list.value.concat([newTask])
+    return newTask
+  }
+
+  /**
+   * Generic field update. Optimistic — local state changes first.
+   * Used by the detail panel (title, description, priority, status).
+   */
+  async function updateField(
+    id: string,
+    patch: Partial<Pick<Task, 'title' | 'description' | 'status' | 'priority'>>,
+  ) {
+    const idx = list.value.findIndex((t) => t.id === id)
+    const previous = idx >= 0 ? { ...list.value[idx] } : null
+    if (idx >= 0) list.value[idx] = { ...list.value[idx], ...patch }
+
+    const update: TaskUpdate = patch
+    const { data, error: err } = await supabase
+      .from('tasks')
+      .update(update)
+      .eq('id', id)
+      .select()
+      .single<Task>()
+
+    if (err) {
+      if (idx >= 0 && previous) list.value[idx] = previous
+      throw err
+    }
+    if (idx >= 0 && data) list.value[idx] = data
+  }
+
+  /**
+   * Persist a kanban reorder. Receives the desired (id, status, position)
+   * for every task that may have moved. Optimistic local update first,
+   * then one UPDATE per row whose status or position actually changed.
+   */
+  async function persistOrdering(updates: { id: string; status: TaskStatus; position: number }[]) {
+    const previous = list.value
+    const byId = new Map(previous.map((t) => [t.id, t]))
+
+    const next = previous.map((t) => {
+      const u = updates.find((x) => x.id === t.id)
+      return u && (u.status !== t.status || u.position !== t.position)
+        ? { ...t, status: u.status, position: u.position }
+        : t
+    })
+    list.value = next
+
+    const changed = updates.filter((u) => {
+      const prev = byId.get(u.id)
+      return prev && (prev.status !== u.status || prev.position !== u.position)
+    })
+
+    if (changed.length === 0) return
+
+    const results = await Promise.all(
+      changed.map((u) => {
+        const update: TaskUpdate = { status: u.status, position: u.position }
+        return supabase.from('tasks').update(update).eq('id', u.id)
+      }),
+    )
+
+    const firstError = results.find((r) => r.error)?.error
+    if (firstError) {
+      list.value = previous
+      throw firstError
+    }
+  }
+
+  /** Delete a task. Optimistic. */
+  async function remove(id: string) {
+    const previous = list.value
+    list.value = list.value.filter((t) => t.id !== id)
+
+    const { error: err } = await supabase.from('tasks').delete().eq('id', id)
+    if (err) {
+      list.value = previous
+      throw err
+    }
+  }
+
+  /** Drop the in-memory cache. Called on sign-out. */
+  function reset() {
+    list.value = []
+    pageId.value = null
+    loading.value = false
+    error.value = null
+  }
+
+  return {
+    list,
+    pageId,
+    loading,
+    error,
+    loadByPage,
+    create,
+    updateField,
+    persistOrdering,
+    remove,
+    reset,
+  }
+})

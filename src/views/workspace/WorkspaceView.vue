@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useWorkspacesStore, type Workspace } from '@/stores/workspaces'
 import { usePagesStore } from '@/stores/pages'
 import PageSidebar from '@/components/workspace/PageSidebar.vue'
+import TaskList from '@/components/tasks/TaskList.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -14,8 +15,14 @@ const workspace = ref<Workspace | null>(null)
 const loading = ref(true)
 const notFound = ref(false)
 
-/** Active page within this workspace. Routing comes in Phase 2 §4.4 (tasks). */
+/** Active page within this workspace. URL-driven routing comes in Phase 3. */
 const activePageId = ref<string | null>(null)
+
+/** When the user clicks a task card. Detail panel ships in §4.5. */
+function onOpenTask(id: string) {
+  // Detail panel lands in §4.5; for now we just log the intent.
+  console.info('[workspace] open task', id)
+}
 
 const id = computed(() => String(route.params.id))
 
@@ -101,23 +108,24 @@ watch(id, load)
             </p>
           </div>
           <span class="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800">
-            Phase 2 — pages ready · tasks next
+            Phase 2 — kanban live · detail panel next
           </span>
         </header>
 
-        <section class="flex flex-1 items-center justify-center px-6">
-          <div v-if="activePage" class="max-w-md text-center">
-            <p class="text-sm font-medium text-ink">{{ activePage.title }}</p>
-            <p class="mt-1 text-sm text-muted">
-              Tasks for this page render here in §4.4. For now, the page exists and pin position is
-              persisted on drag.
-            </p>
-          </div>
-          <div v-else class="max-w-md text-center">
-            <p class="text-sm font-medium text-ink">No page selected</p>
-            <p class="mt-1 text-sm text-muted">
-              Create a page in the sidebar to start organizing tasks.
-            </p>
+        <section class="flex min-h-0 flex-1 flex-col">
+          <TaskList
+            v-if="activePage"
+            :key="activePage.id"
+            :page-id="activePage.id"
+            @open="onOpenTask"
+          />
+          <div v-else class="flex flex-1 items-center justify-center px-6">
+            <div class="max-w-md text-center">
+              <p class="text-sm font-medium text-ink">No page selected</p>
+              <p class="mt-1 text-sm text-muted">
+                Create or select a page in the sidebar to manage tasks.
+              </p>
+            </div>
           </div>
         </section>
       </div>

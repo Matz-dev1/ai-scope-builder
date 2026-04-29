@@ -65,7 +65,7 @@ async function onSubmit() {
     @close="onClose"
     @cancel.prevent="onClose"
   >
-    <form class="w-[28rem] max-w-[90vw] p-6" @submit.prevent="onSubmit">
+    <form class="w-md max-w-[90vw] p-6" @submit.prevent="onSubmit">
       <h2 class="text-lg font-semibold text-ink">Create a new workspace</h2>
       <p class="mt-1 text-sm text-muted">One workspace per client project.</p>
 

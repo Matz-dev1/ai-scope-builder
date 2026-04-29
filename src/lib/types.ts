@@ -33,6 +33,128 @@ export type Database = {
   }
   public: {
     Tables: {
+      comments: {
+        Row: {
+          author_id: string | null
+          body: Json
+          created_at: string
+          id: string
+          parent_id: string
+          parent_type: string
+          workspace_id: string
+        }
+        Insert: {
+          author_id?: string | null
+          body: Json
+          created_at?: string
+          id?: string
+          parent_id: string
+          parent_type: string
+          workspace_id: string
+        }
+        Update: {
+          author_id?: string | null
+          body?: Json
+          created_at?: string
+          id?: string
+          parent_id?: string
+          parent_type?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'comments_author_id_fkey'
+            columns: ['author_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'comments_workspace_id_fkey'
+            columns: ['workspace_id']
+            isOneToOne: false
+            referencedRelation: 'workspaces'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      files: {
+        Row: {
+          created_at: string
+          id: string
+          mime: string | null
+          size_bytes: number | null
+          storage_path: string
+          uploaded_by: string | null
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          mime?: string | null
+          size_bytes?: number | null
+          storage_path: string
+          uploaded_by?: string | null
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          mime?: string | null
+          size_bytes?: number | null
+          storage_path?: string
+          uploaded_by?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'files_uploaded_by_fkey'
+            columns: ['uploaded_by']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'files_workspace_id_fkey'
+            columns: ['workspace_id']
+            isOneToOne: false
+            referencedRelation: 'workspaces'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      pages: {
+        Row: {
+          created_at: string
+          id: string
+          position: number
+          title: string
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          position?: number
+          title?: string
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          position?: number
+          title?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'pages_workspace_id_fkey'
+            columns: ['workspace_id']
+            isOneToOne: false
+            referencedRelation: 'workspaces'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
@@ -53,6 +175,60 @@ export type Database = {
           id?: string
         }
         Relationships: []
+      }
+      tasks: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          description: Json | null
+          id: string
+          page_id: string
+          position: number
+          priority: Database['public']['Enums']['task_priority']
+          status: Database['public']['Enums']['task_status']
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          description?: Json | null
+          id?: string
+          page_id: string
+          position?: number
+          priority?: Database['public']['Enums']['task_priority']
+          status?: Database['public']['Enums']['task_status']
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          description?: Json | null
+          id?: string
+          page_id?: string
+          position?: number
+          priority?: Database['public']['Enums']['task_priority']
+          status?: Database['public']['Enums']['task_status']
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'tasks_created_by_fkey'
+            columns: ['created_by']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'tasks_page_id_fkey'
+            columns: ['page_id']
+            isOneToOne: false
+            referencedRelation: 'pages'
+            referencedColumns: ['id']
+          },
+        ]
       }
       workspaces: {
         Row: {
@@ -94,10 +270,11 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      is_owner: { Args: { ws: string }; Returns: boolean }
     }
     Enums: {
-      [_ in never]: never
+      task_priority: 'low' | 'medium' | 'high'
+      task_status: 'idea' | 'agreed' | 'in_progress' | 'review' | 'done'
     }
     CompositeTypes: {
       [_ in never]: never
@@ -225,6 +402,9 @@ export const Constants = {
     Enums: {},
   },
   public: {
-    Enums: {},
+    Enums: {
+      task_priority: ['low', 'medium', 'high'],
+      task_status: ['idea', 'agreed', 'in_progress', 'review', 'done'],
+    },
   },
 } as const

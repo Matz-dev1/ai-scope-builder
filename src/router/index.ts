@@ -18,8 +18,13 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: '/',
-    name: 'home',
-    component: () => import('@/views/HomeStub.vue'),
+    name: 'dashboard',
+    component: () => import('@/views/dashboard/DashboardView.vue'),
+  },
+  {
+    path: '/w/:id',
+    name: 'workspace',
+    component: () => import('@/views/workspace/WorkspaceView.vue'),
   },
 ]
 
@@ -38,7 +43,7 @@ router.beforeEach((to) => {
 
   // Already signed in → don't waste time on the login screen.
   if (to.name === 'login' && auth.isAuthenticated) {
-    return { name: 'home' }
+    return { name: 'dashboard' }
   }
 })
 

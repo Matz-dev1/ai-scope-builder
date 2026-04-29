@@ -1,7 +1,21 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
 
-// Placeholder routes — replaced by real views in Phase 1 (§3 of CODING_PLAN.md).
+// `meta.public = true` ⇒ accessible without auth (login screens, callback).
+// Everything else requires auth and redirects to /login when missing.
 const routes: RouteRecordRaw[] = [
+  {
+    path: '/login',
+    name: 'login',
+    component: () => import('@/views/auth/LoginView.vue'),
+    meta: { public: true },
+  },
+  {
+    path: '/auth/callback',
+    name: 'auth-callback',
+    component: () => import('@/views/auth/AuthCallbackView.vue'),
+    meta: { public: true },
+  },
   {
     path: '/',
     name: 'home',
@@ -12,6 +26,20 @@ const routes: RouteRecordRaw[] = [
 const router = createRouter({
   history: createWebHistory(),
   routes,
+})
+
+router.beforeEach((to) => {
+  const auth = useAuthStore()
+
+  // Protected route, no user → bounce to /login (preserve where they were going).
+  if (!to.meta.public && !auth.isAuthenticated) {
+    return { name: 'login', query: { redirect: to.fullPath } }
+  }
+
+  // Already signed in → don't waste time on the login screen.
+  if (to.name === 'login' && auth.isAuthenticated) {
+    return { name: 'home' }
+  }
 })
 
 export default router

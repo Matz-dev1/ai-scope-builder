@@ -8,7 +8,7 @@ A shared build workspace for freelancers and clients — Notion-style tasks, Wor
 
 One workspace per project. The freelancer organizes the build with Notion-style tasks and rich descriptions. The client gets a permanent link to comment, react, and pin Word-style feedback directly onto a live preview of the page being built. AI sits inside the workspace to help shape ideas — shared with both, plus a private sidekick for the freelancer.
 
-No contracts, no approval gates. The workspace *is* the work.
+No contracts, no approval gates. The workspace _is_ the work.
 
 ## Stack
 

@@ -1,0 +1,21 @@
+flowchart LR
+    P1[Phase 1<br/>Foundation<br/>━━━━━━━━━<br/>Vue 3 scaffold<br/>Supabase setup<br/>Magic-link auth<br/>Workspaces<br/>Dashboard]
+    P2[Phase 2<br/>Notion Core<br/>━━━━━━━━━<br/>Pages · sections<br/>Tasks + status<br/>Rich descriptions<br/>Threaded comments<br/>File uploads]
+    P3[Phase 3<br/>Client Layer<br/>━━━━━━━━━<br/>Invite links<br/>Read+comment role<br/>Realtime sync<br/>Reactions · @mentions<br/>Notifications]
+    P4[Phase 4<br/>AI + Live Preview<br/>━━━━━━━━━<br/>Shared AI chat<br/>Private freelancer AI<br/>Iframe preview<br/>Pinned region<br/>comments]
+    P5[Phase 5<br/>Polish & Wow<br/>━━━━━━━━━<br/>Phase PDF exports<br/>Smart templates<br/>AI suggests tasks<br/>Voice notes]
+
+    P1 --> P2 --> P3 --> P4 --> P5
+
+    MVP[" MVP scope "]
+    MVP -.- P1
+    MVP -.- P2
+    MVP -.- P3
+    MVP -.- P4
+
+    classDef phase fill:#1e293b,stroke:#0f172a,color:#fff
+    classDef mvp fill:#f59e0b,stroke:#d97706,color:#000,font-weight:bold
+    classDef wow fill:#7c3aed,stroke:#5b21b6,color:#fff
+    class P1,P2,P3,P4 phase
+    class P5 wow
+    class MVP mvp

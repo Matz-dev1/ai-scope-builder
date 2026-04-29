@@ -1,0 +1,29 @@
+sequenceDiagram
+    autonumber
+    actor F as Freelancer
+    participant W as Workspace
+    participant SAI as Shared AI
+    participant PAI as Private AI
+    actor C as Client
+
+    F->>W: Create workspace
+    F->>W: Add staging URL · pages · tasks
+    F->>C: Send invite link
+    C->>W: Open workspace (magic link)
+
+    par Ongoing collaboration
+        F->>W: Add / edit tasks
+        F->>PAI: Plan, draft, ask
+        PAI-->>F: Private suggestions
+    and
+        C->>W: Pin comments on Live Preview
+        C->>W: Comment on tasks · upload refs
+    and
+        F->>SAI: "What pages do we need?"
+        C->>SAI: "Why this layout?"
+        SAI-->>W: Shared answers visible to both
+    end
+
+    F->>W: Resolve comments · ship updates
+    Note over F,C: Workspace stays alive · no approval gate
+    F->>W: Export phase snapshot (PDF)

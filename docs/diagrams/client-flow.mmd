@@ -1,0 +1,19 @@
+flowchart TB
+    A([Open invite link<br/>magic-link auth]) --> B[Workspace home<br/>tasks · preview · AI chat · files]
+    B --> C{What to do?}
+    C -- review work --> D[Live Preview<br/>pin comment to region]
+    C -- ask AI --> E[Shared AI chat<br/>both can see]
+    C -- discuss tasks --> F[Comment on task<br/>react · @mention]
+    C -- share refs --> G[Upload images<br/>videos · links]
+    D --> H[Freelancer notified<br/>resolves or replies]
+    E --> H
+    F --> H
+    G --> H
+    H --> B
+
+    classDef start fill:#1e293b,stroke:#0f172a,color:#fff
+    classDef action fill:#7c3aed,stroke:#5b21b6,color:#fff
+    classDef sync fill:#059669,stroke:#047857,color:#fff
+    class A start
+    class C action
+    class H sync

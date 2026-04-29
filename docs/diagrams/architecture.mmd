@@ -1,0 +1,40 @@
+flowchart TB
+    subgraph Browser["Browser (Vue 3 SPA)"]
+        FE[Workspace UI<br/>Pinia · Tailwind · Vue Router]
+        IFR[Live Preview iframe<br/>+ comment overlay layer]
+        FE --- IFR
+    end
+
+    subgraph Stage["Freelancer's site"]
+        STG[Staging URL<br/>Vercel · Netlify · etc]
+    end
+
+    subgraph Supa["Supabase"]
+        AUTH[Auth<br/>email · magic link]
+        DB[(Postgres<br/>Row-Level Security)]
+        RT[Realtime<br/>tasks · comments · pins]
+        ST[Storage<br/>uploads · PDF exports]
+        EF[Edge Functions<br/>AI proxy · PDF gen]
+    end
+
+    subgraph AI["AI Layer"]
+        OAI[OpenAI<br/>gpt-4o-mini]
+    end
+
+    FE -- "JWT" --> AUTH
+    FE -- "CRUD tasks · pins · files" --> DB
+    FE -- "subscribe" --> RT
+    FE -- "upload / download" --> ST
+    FE -- "invoke shared / private AI" --> EF
+    IFR -. "loads page" .-> STG
+    EF -- "structured prompt" --> OAI
+    EF -- "persist messages" --> DB
+
+    classDef fe fill:#42b883,stroke:#35495e,color:#fff
+    classDef supa fill:#3ecf8e,stroke:#1f7a4d,color:#fff
+    classDef ai fill:#7c3aed,stroke:#5b21b6,color:#fff
+    classDef ext fill:#64748b,stroke:#334155,color:#fff
+    class FE,IFR fe
+    class AUTH,DB,RT,ST,EF supa
+    class OAI ai
+    class STG ext

@@ -2,21 +2,30 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useWorkspacesStore, type Workspace } from '@/stores/workspaces'
+import { usePagesStore } from '@/stores/pages'
+import PageSidebar from '@/components/workspace/PageSidebar.vue'
 
 const route = useRoute()
 const router = useRouter()
 const workspaces = useWorkspacesStore()
+const pages = usePagesStore()
 
 const workspace = ref<Workspace | null>(null)
 const loading = ref(true)
 const notFound = ref(false)
 
+/** Active page within this workspace. Routing comes in Phase 2 §4.4 (tasks). */
+const activePageId = ref<string | null>(null)
+
 const id = computed(() => String(route.params.id))
+
+const activePage = computed(() => pages.list.find((p) => p.id === activePageId.value) ?? null)
 
 async function load() {
   loading.value = true
   notFound.value = false
   workspace.value = null
+  activePageId.value = null
   const found = await workspaces.getById(id.value)
   if (!found) {
     notFound.value = true
@@ -24,6 +33,10 @@ async function load() {
     workspace.value = found
   }
   loading.value = false
+}
+
+function onSelectPage(pageId: string) {
+  activePageId.value = pageId || null
 }
 
 onMounted(load)
@@ -58,8 +71,8 @@ watch(id, load)
     <!-- Shell -->
     <div v-else-if="workspace" class="flex h-screen">
       <!-- Sidebar -->
-      <aside class="w-56 shrink-0 border-r border-slate-200 bg-white">
-        <div class="flex h-14 items-center gap-2 border-b border-slate-200 px-4">
+      <aside class="flex w-56 shrink-0 flex-col border-r border-slate-200 bg-white">
+        <div class="flex h-14 shrink-0 items-center gap-2 border-b border-slate-200 px-4">
           <button
             type="button"
             class="text-sm text-muted transition hover:text-ink"
@@ -69,10 +82,11 @@ watch(id, load)
             ← Workspaces
           </button>
         </div>
-        <nav class="px-3 py-4">
-          <p class="px-2 text-xs font-semibold uppercase tracking-wider text-muted">Pages</p>
-          <p class="mt-3 px-2 text-xs italic text-muted">No pages yet (Phase 2)</p>
-        </nav>
+        <PageSidebar
+          :workspace-id="workspace.id"
+          :active-page-id="activePageId"
+          @select="onSelectPage"
+        />
       </aside>
 
       <!-- Main -->
@@ -87,15 +101,22 @@ watch(id, load)
             </p>
           </div>
           <span class="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800">
-            Phase 1 shell — content lands in Phase 2
+            Phase 2 — pages ready · tasks next
           </span>
         </header>
 
         <section class="flex flex-1 items-center justify-center px-6">
-          <div class="max-w-md text-center">
-            <p class="text-sm font-medium text-ink">Workspace shell ready</p>
+          <div v-if="activePage" class="max-w-md text-center">
+            <p class="text-sm font-medium text-ink">{{ activePage.title }}</p>
             <p class="mt-1 text-sm text-muted">
-              Pages, tasks, comments, and the live preview arrive in the next phases.
+              Tasks for this page render here in §4.4. For now, the page exists and pin position is
+              persisted on drag.
+            </p>
+          </div>
+          <div v-else class="max-w-md text-center">
+            <p class="text-sm font-medium text-ink">No page selected</p>
+            <p class="mt-1 text-sm text-muted">
+              Create a page in the sidebar to start organizing tasks.
             </p>
           </div>
         </section>

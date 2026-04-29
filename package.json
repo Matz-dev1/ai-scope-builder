@@ -13,6 +13,7 @@
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest",
     "test:run": "vitest --run",
+    "db:types": "node scripts/gen-db-types.mjs",
     "prepare": "husky"
   },
   "lint-staged": {

@@ -138,6 +138,11 @@ watch(id, load)
     </div>
 
     <!-- Task detail drawer (teleports to body) -->
-    <TaskDetail v-if="activeTaskId" :task-id="activeTaskId" @close="onCloseTask" />
+    <TaskDetail
+      v-if="activeTaskId && workspace"
+      :task-id="activeTaskId"
+      :workspace-id="workspace.id"
+      @close="onCloseTask"
+    />
   </div>
 </template>

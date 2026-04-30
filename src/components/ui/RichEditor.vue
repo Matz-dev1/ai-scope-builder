@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, watch } from 'vue'
+import { computed, onBeforeUnmount, watch } from 'vue'
 import { useEditor, EditorContent } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
@@ -36,22 +36,32 @@ const props = withDefaults(
 
 const emit = defineEmits<{ 'update:modelValue': [value: object] }>()
 
+// Editable mode gets a generous click target (min-h-[8rem]) so it's
+// obvious you can type in there. Read-only mode (rendering a comment or
+// preview) hugs the content height — no min-h, smaller padding.
+const contentClass = computed(() =>
+  props.editable
+    ? 'min-h-[8rem] cursor-text px-3 py-2 text-sm text-ink focus:outline-none'
+    : 'px-3 py-2 text-sm text-ink focus:outline-none',
+)
+
 const editor = useEditor({
   content: props.modelValue ?? undefined,
   editable: props.editable,
   extensions: [StarterKit, Placeholder.configure({ placeholder: props.placeholder })],
   editorProps: {
     attributes: {
-      // The contenteditable element. min-h-[8rem] gives a generous click
-      // target. focus:outline-none avoids the browser's default focus ring
-      // (we render our own via the wrapper). cursor-text reinforces that
-      // this is a typing surface.
-      class: 'min-h-[8rem] cursor-text px-3 py-2 text-sm text-ink focus:outline-none',
+      class: contentClass.value,
     },
   },
   onUpdate: ({ editor }) => {
     emit('update:modelValue', editor.getJSON())
   },
+})
+
+// Keep the rendered class in sync when editable flips (e.g. preview mode).
+watch(contentClass, (next) => {
+  editor.value?.setOptions({ editorProps: { attributes: { class: next } } })
 })
 
 // Keep editor in sync if parent swaps the bound value (e.g. switching tasks).

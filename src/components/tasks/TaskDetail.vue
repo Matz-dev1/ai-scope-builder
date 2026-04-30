@@ -10,8 +10,9 @@ import {
 } from '@/stores/tasks'
 import type { Json } from '@/lib/types'
 import RichEditor from '@/components/ui/RichEditor.vue'
+import CommentThread from '@/components/comments/CommentThread.vue'
 
-const props = defineProps<{ taskId: string }>()
+const props = defineProps<{ taskId: string; workspaceId: string }>()
 const emit = defineEmits<{ close: [] }>()
 
 const tasks = useTasksStore()
@@ -207,11 +208,16 @@ const PRIORITIES: { value: TaskPriority; label: string; class: string }[] = [
             />
           </div>
 
-          <!-- Comments placeholder -->
-          <div class="rounded-md border-2 border-dashed border-slate-200 p-4 text-center">
-            <p class="text-xs italic text-muted">
-              Comments thread + attachments land in §4.7 / §4.8
-            </p>
+          <!-- Comments -->
+          <CommentThread
+            parent-type="task"
+            :parent-id="task.id"
+            :workspace-id="props.workspaceId"
+          />
+
+          <!-- Attachments placeholder until §4.8 -->
+          <div class="rounded-md border-2 border-dashed border-slate-200 p-3 text-center">
+            <p class="text-xs italic text-muted">Attachments land in §4.8</p>
           </div>
         </section>
       </div>

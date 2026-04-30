@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useCommentsStore, type CommentParentType } from '@/stores/comments'
 import { useReactionsStore } from '@/stores/reactions'
 import type { Json } from '@/lib/types'
@@ -50,27 +50,54 @@ watch(
 )
 
 // ---------- composer ----------
+//
+// We bypass v-model for the composer and drive RichEditor imperatively
+// via a template ref. Reasons:
+//   - Reading `editor.getJSON()` at submit time avoids any chance of
+//     reading a stale draft caused by the parent↔editor watcher.
+//   - `editor.commands.clearContent()` resets cleanly without bouncing
+//     through the prop-watcher (which would set with emitUpdate:false
+//     and leave Tiptap's internal state out of sync with the parent
+//     ref, causing the next typed comment to silently land empty).
+//
+// We still need *some* reactive state to enable/disable the Post button.
+// `composerEmpty` mirrors editor.isEmpty via the editor's update events
+// (RichEditor still emits update:modelValue on every change).
 const draft = ref<object | null>(null)
 const submitting = ref(false)
 const errorMsg = ref('')
+const editorRef = ref<{
+  getJSON: () => object | null
+  isEmpty: () => boolean
+  clear: () => void
+  focus: () => void
+} | null>(null)
 
-/** Tiptap returns an empty doc as { type:'doc', content:[{type:'paragraph'}] }
- * — i.e. `null` is rare; users typically delete to leave an empty paragraph.
- * We treat any of: null, no doc.content, single empty paragraph as "empty". */
-function isEmpty(doc: object | null): boolean {
-  if (!doc) return true
-  type DocNode = { type?: string; content?: DocNode[]; text?: string }
-  const root = doc as DocNode
-  if (!root.content || root.content.length === 0) return true
-  if (root.content.length === 1) {
-    const only = root.content[0]
-    if (only?.type === 'paragraph' && (!only.content || only.content.length === 0)) return true
+/** True iff the editor has no meaningful content. Recomputed on every
+ * v-model emit (Tiptap fires onUpdate on every keystroke). */
+const composerEmpty = computed(() => {
+  // If the v-model has emitted nothing yet, the editor is still empty.
+  if (!draft.value) return true
+  type Doc = { content?: { type?: string; content?: unknown[] }[] }
+  const d = draft.value as Doc
+  if (!d.content || d.content.length === 0) return true
+  if (d.content.length === 1) {
+    const only = d.content[0]
+    if (only?.type === 'paragraph' && (!only.content || only.content.length === 0)) {
+      return true
+    }
   }
   return false
-}
+})
 
 async function submit() {
-  if (submitting.value || isEmpty(draft.value)) return
+  if (submitting.value) return
+  // Read fresh JSON straight from the editor — never trust the prop
+  // round-trip for the submit value.
+  const body = editorRef.value?.getJSON() ?? null
+  if (editorRef.value?.isEmpty() ?? true) return
+  if (!body) return
+
   submitting.value = true
   errorMsg.value = ''
   try {
@@ -78,9 +105,12 @@ async function submit() {
       parent_type: props.parentType,
       parent_id: props.parentId,
       workspace_id: props.workspaceId,
-      body: draft.value as Json,
+      body: body as Json,
     })
-    // Clear the composer for the next comment.
+    // Imperative reset — keeps Tiptap's internal state aligned with the
+    // parent ref. Updating draft.value too so composerEmpty flips back
+    // to true immediately (won't wait for the next onUpdate).
+    editorRef.value?.clear()
     draft.value = null
   } catch (err) {
     errorMsg.value = err instanceof Error ? err.message : 'Failed to post comment'
@@ -123,6 +153,7 @@ async function onRemove(id: string) {
     <!-- Composer -->
     <div class="flex flex-col gap-2">
       <RichEditor
+        ref="editorRef"
         v-model="draft"
         placeholder="Leave a comment… (type @ to mention)"
         :workspace-id="props.workspaceId"
@@ -131,7 +162,7 @@ async function onRemove(id: string) {
       <div class="flex justify-end">
         <button
           type="button"
-          :disabled="submitting || isEmpty(draft)"
+          :disabled="submitting || composerEmpty"
           class="rounded-lg bg-brand px-3 py-1.5 text-sm font-medium text-white transition hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-60"
           @click="submit"
         >

@@ -65,66 +65,95 @@ const mentionListRef = ref<InstanceType<typeof MentionList> | null>(null)
 // so MentionList can call it when the user picks an item.
 const mentionCommand = shallowRef<((attrs: { id: string; label: string }) => void) | null>(null)
 
-// Build the extensions array. Mention is opt-in via workspaceId.
+// Build the extensions array.
+//
+// IMPORTANT: Mention is registered ALWAYS, not just when workspaceId is
+// set. Reason: read-only renderings of saved comments (CommentItem) need
+// the `mention` node in the schema to parse the stored Tiptap doc —
+// otherwise Tiptap strips unknown nodes when calling setContent, which
+// previously caused mentioned comments to render empty.
+//
+// The `suggestion` callbacks (the @-popup behavior) ARE conditional on
+// workspaceId — that's the only piece that needs the member list and
+// the popup chrome. Read-only views just need schema registration.
+//
 // Tiptap mixes Extensions (StarterKit, Placeholder) and Nodes (Mention)
 // in the same array. Typed as any[] because the union type is awkward
 // and Tiptap accepts both at runtime.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const extensions: any[] = [StarterKit, Placeholder.configure({ placeholder: props.placeholder })]
+const mentionConfig: any = {
+  HTMLAttributes: { class: 'asb-mention' },
+  // What to render when serializing back to text (for emails, etc.).
+  // Tiptap stores both id (user_id or email) and label (display name).
+  renderText({ node }: { node: { attrs: { id?: string; label?: string } } }) {
+    return `@${node.attrs.label ?? node.attrs.id}`
+  },
+}
 
 if (props.workspaceId) {
   // Make sure the member list is loaded before someone tries to mention.
   members.loadByWorkspace(props.workspaceId)
 
-  extensions.push(
-    Mention.configure({
-      HTMLAttributes: { class: 'asb-mention' },
-      // What to render when serializing back to text (for emails, etc.).
-      // Tiptap stores both id (user_id or email) and label (display name).
-      renderText({ node }) {
-        return `@${node.attrs.label ?? node.attrs.id}`
+  mentionConfig.suggestion = {
+    char: '@',
+    // Synchronous filter — relies on members.search returning fast
+    // from the in-memory cache loaded above.
+    items: ({ query }: { query: string }) => {
+      if (!props.workspaceId) return []
+      return members.search(props.workspaceId, query, 5)
+    },
+    // Tiptap calls these four callbacks during the lifecycle of one
+    // mention attempt: start typing → updates → keypresses → exit.
+    // The componentProps shapes come from the Tiptap suggestion plugin
+    // and don't have stable exported types — `unknown` lets us narrow
+    // safely at the use sites.
+    render: () => ({
+      onStart: (cp: unknown) => {
+        const p = cp as {
+          items: WorkspaceMember[]
+          command: typeof mentionCommand.value
+          clientRect?: () => DOMRect | null
+        }
+        mentionItems.value = p.items
+        mentionCommand.value = p.command
+        updateMentionPos(p.clientRect)
+        mentionOpen.value = true
       },
-      suggestion: {
-        char: '@',
-        // Synchronous filter — relies on members.search returning fast
-        // from the in-memory cache loaded above.
-        items: ({ query }) => {
-          if (!props.workspaceId) return []
-          return members.search(props.workspaceId, query, 5)
-        },
-        // Tiptap calls these four callbacks during the lifecycle of one
-        // mention attempt: start typing → updates → keypresses → exit.
-        render: () => ({
-          onStart: (componentProps) => {
-            mentionItems.value = componentProps.items as WorkspaceMember[]
-            mentionCommand.value = componentProps.command
-            updateMentionPos(componentProps.clientRect)
-            mentionOpen.value = true
-          },
-          onUpdate: (componentProps) => {
-            mentionItems.value = componentProps.items as WorkspaceMember[]
-            mentionCommand.value = componentProps.command
-            updateMentionPos(componentProps.clientRect)
-          },
-          onKeyDown: (componentProps) => {
-            // Escape closes the popup without inserting.
-            if (componentProps.event.key === 'Escape') {
-              mentionOpen.value = false
-              return true
-            }
-            // Defer arrow keys / Enter / Tab to the list component.
-            return mentionListRef.value?.onKeyDown(componentProps.event) ?? false
-          },
-          onExit: () => {
-            mentionOpen.value = false
-            mentionItems.value = []
-            mentionCommand.value = null
-          },
-        }),
+      onUpdate: (cp: unknown) => {
+        const p = cp as {
+          items: WorkspaceMember[]
+          command: typeof mentionCommand.value
+          clientRect?: () => DOMRect | null
+        }
+        mentionItems.value = p.items
+        mentionCommand.value = p.command
+        updateMentionPos(p.clientRect)
+      },
+      onKeyDown: (cp: unknown) => {
+        const p = cp as { event: KeyboardEvent }
+        // Escape closes the popup without inserting.
+        if (p.event.key === 'Escape') {
+          mentionOpen.value = false
+          return true
+        }
+        // Defer arrow keys / Enter / Tab to the list component.
+        return mentionListRef.value?.onKeyDown(p.event) ?? false
+      },
+      onExit: () => {
+        mentionOpen.value = false
+        mentionItems.value = []
+        mentionCommand.value = null
       },
     }),
-  )
+  }
 }
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const extensions: any[] = [
+  StarterKit,
+  Placeholder.configure({ placeholder: props.placeholder }),
+  Mention.configure(mentionConfig),
+]
 
 function updateMentionPos(rect: (() => DOMRect | null) | null | undefined) {
   if (!rect) return
@@ -174,6 +203,20 @@ watch(
 )
 
 onBeforeUnmount(() => editor.value?.destroy())
+
+// Expose the editor instance + a couple of helpers so parents that need
+// imperative control (e.g. comment composers reading the doc on submit
+// and clearing on success) can bypass the v-model round-trip.
+defineExpose({
+  /** Current document as JSON. Returns null if the editor isn't mounted yet. */
+  getJSON: () => editor.value?.getJSON() ?? null,
+  /** True if the editor has no meaningful content (empty doc / single empty paragraph). */
+  isEmpty: () => editor.value?.isEmpty ?? true,
+  /** Clear and reset to an empty paragraph. */
+  clear: () => editor.value?.commands.clearContent(true),
+  /** Move focus into the editor. */
+  focus: () => editor.value?.commands.focus(),
+})
 
 // Toolbar handlers — `editor.value` may be null for one tick during mount.
 function toggleBold() {

@@ -179,6 +179,7 @@ export type Database = {
       }
       pages: {
         Row: {
+          body: Json | null
           created_at: string
           id: string
           position: number
@@ -186,6 +187,7 @@ export type Database = {
           workspace_id: string
         }
         Insert: {
+          body?: Json | null
           created_at?: string
           id?: string
           position?: number
@@ -193,6 +195,7 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          body?: Json | null
           created_at?: string
           id?: string
           position?: number
@@ -272,36 +275,36 @@ export type Database = {
           created_by: string | null
           description: Json | null
           id: string
-          page_id: string
           position: number
           priority: Database['public']['Enums']['task_priority']
           status: Database['public']['Enums']['task_status']
           title: string
           updated_at: string
+          workspace_id: string
         }
         Insert: {
           created_at?: string
           created_by?: string | null
           description?: Json | null
           id?: string
-          page_id: string
           position?: number
           priority?: Database['public']['Enums']['task_priority']
           status?: Database['public']['Enums']['task_status']
           title: string
           updated_at?: string
+          workspace_id: string
         }
         Update: {
           created_at?: string
           created_by?: string | null
           description?: Json | null
           id?: string
-          page_id?: string
           position?: number
           priority?: Database['public']['Enums']['task_priority']
           status?: Database['public']['Enums']['task_status']
           title?: string
           updated_at?: string
+          workspace_id?: string
         }
         Relationships: [
           {
@@ -312,10 +315,10 @@ export type Database = {
             referencedColumns: ['id']
           },
           {
-            foreignKeyName: 'tasks_page_id_fkey'
-            columns: ['page_id']
+            foreignKeyName: 'tasks_workspace_id_fkey'
+            columns: ['workspace_id']
             isOneToOne: false
-            referencedRelation: 'pages'
+            referencedRelation: 'workspaces'
             referencedColumns: ['id']
           },
         ]

@@ -2,7 +2,6 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useWorkspacesStore, type Workspace } from '@/stores/workspaces'
-import { usePagesStore } from '@/stores/pages'
 import { useAuth } from '@/composables/useAuth'
 import { useWorkspaceRealtime } from '@/composables/useWorkspaceRealtime'
 import PageSidebar from '@/components/workspace/PageSidebar.vue'
@@ -13,7 +12,6 @@ import TaskDetail from '@/components/tasks/TaskDetail.vue'
 const route = useRoute()
 const router = useRouter()
 const workspaces = useWorkspacesStore()
-const pages = usePagesStore()
 const { user, signOut } = useAuth()
 
 const workspace = ref<Workspace | null>(null)
@@ -53,7 +51,10 @@ const id = computed(() => String(route.params.id))
 const realtimeWorkspaceId = computed(() => workspace.value?.id ?? null)
 useWorkspaceRealtime(realtimeWorkspaceId)
 
-const activePage = computed(() => pages.list.find((p) => p.id === activePageId.value) ?? null)
+// `activePage` (the page currently selected in the legacy sidebar) is
+// no longer used now that tasks live at the workspace level. The
+// activePageId state stays for the sidebar's selection highlight; the
+// new layout shell (Phase 3.5 §3) replaces both.
 
 async function load() {
   loading.value = true
@@ -189,25 +190,15 @@ watch(id, load)
         </header>
 
         <section class="flex min-h-0 flex-1 flex-col">
+          <!-- After the 0010 reshape: one kanban per workspace, scoped by
+               workspace_id. Notion-style pages live alongside (Phase 3.5
+               §5a) but no longer contain tasks. -->
           <TaskList
-            v-if="activePage"
-            :key="activePage.id"
-            :page-id="activePage.id"
+            :key="workspace.id"
+            :workspace-id="workspace.id"
             :read-only="readOnly"
             @open="onOpenTask"
           />
-          <div v-else class="flex flex-1 items-center justify-center px-6">
-            <div class="max-w-md text-center">
-              <p class="text-sm font-medium text-ink">No page selected</p>
-              <p class="mt-1 text-sm text-muted">
-                {{
-                  isOwner
-                    ? 'Create or select a page in the sidebar to manage tasks.'
-                    : 'Pick a page in the sidebar to see its tasks and add comments.'
-                }}
-              </p>
-            </div>
-          </div>
         </section>
       </div>
     </div>

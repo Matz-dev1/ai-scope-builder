@@ -12,7 +12,7 @@ import TaskCard from './TaskCard.vue'
 
 const props = withDefaults(
   defineProps<{
-    pageId: string
+    workspaceId: string
     /** When true: hide '+ New task', composer, drag handles, delete.
      * Clients can still click cards to open the detail drawer (where
      * they can read everything and post comments). */
@@ -64,13 +64,13 @@ watch(
 )
 
 onMounted(() => {
-  tasks.loadByPage(props.pageId)
+  tasks.loadByWorkspace(props.workspaceId)
 })
 
 watch(
-  () => props.pageId,
+  () => props.workspaceId,
   (next, prev) => {
-    if (next && next !== prev) tasks.loadByPage(next)
+    if (next && next !== prev) tasks.loadByWorkspace(next)
   },
 )
 
@@ -101,7 +101,7 @@ async function submitComposer() {
   }
   createError.value = ''
   try {
-    await tasks.create({ pageId: props.pageId, title })
+    await tasks.create({ workspaceId: props.workspaceId, title })
     draftTitle.value = ''
     // Keep the composer open so the user can rapid-fire add multiple tasks.
     nextTick(() => composerInputRef.value?.focus())

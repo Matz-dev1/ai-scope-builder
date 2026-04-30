@@ -1,19 +1,42 @@
-import { ref } from 'vue'
+import { ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
 import { supabase } from '@/lib/supabase'
-import type { Database } from '@/lib/types'
+import type { Json } from '@/lib/types'
 
-export type Page = Database['public']['Tables']['pages']['Row']
+/**
+ * Concrete shape of public.pages. Defined as a flat interface for the
+ * same TS2589 reasons as the tasks store — kept aligned manually with
+ * src/lib/types.ts.
+ *
+ * After the 0010 reshape, body is the Notion-style rich content.
+ */
+export interface Page {
+  id: string
+  workspace_id: string
+  title: string
+  position: number
+  body: Json | null
+  created_at: string
+}
+
+interface PageInsert {
+  workspace_id: string
+  title?: string
+  position?: number
+  body?: Json | null
+}
 
 /**
  * Cache of pages for a single workspace at a time.
  *
- * The store assumes the active workspace is the one most recently passed
- * to `loadByWorkspace` — calling it with a different ID resets the cache.
- * Realtime subscriptions land in Phase 3.
+ * Pages are now Notion-style rich docs (each has a body). Calling
+ * `loadByWorkspace` with a different ID resets the cache. Realtime is
+ * wired via useWorkspaceRealtime.
  */
 export const usePagesStore = defineStore('pages', () => {
-  const list = ref<Page[]>([])
+  // shallowRef to avoid the UnwrapRef<Page[]> recursion that hits TS2589.
+  // Mutations always reassign list.value (never mutate slots in place).
+  const list = shallowRef<Page[]>([])
   const workspaceId = ref<string | null>(null)
   const loading = ref(false)
   const error = ref<string | null>(null)
@@ -43,32 +66,30 @@ export const usePagesStore = defineStore('pages', () => {
 
   /** Create a new page at the end of the list. */
   async function create(wsId: string, title = 'Untitled') {
-    const nextPos = list.value.length ? Math.max(...list.value.map((p) => p.position)) + 1 : 0
+    let maxPos = -1
+    for (const p of list.value) if (p.position > maxPos) maxPos = p.position
+    const nextPos = maxPos + 1
 
-    const { data, error: err } = await supabase
-      .from('pages')
-      .insert({ workspace_id: wsId, title, position: nextPos })
-      .select()
-      .single()
+    const row: PageInsert = { workspace_id: wsId, title, position: nextPos }
+    const { data, error: err } = await supabase.from('pages').insert(row).select().single<Page>()
 
     if (err) throw err
-    list.value = [...list.value, data]
-    return data
+    if (!data) throw new Error('Insert returned no row')
+    const newPage: Page = data as Page
+    list.value = list.value.concat([newPage])
+    return newPage
   }
 
   /** Rename a page in place. Optimistic — local state updates first. */
   async function rename(id: string, title: string) {
     const trimmed = title.trim() || 'Untitled'
-    const idx = list.value.findIndex((p) => p.id === id)
-    const previous = idx >= 0 ? list.value[idx].title : ''
-
-    if (idx >= 0) list.value[idx] = { ...list.value[idx], title: trimmed }
+    const previous = list.value
+    list.value = previous.map((p) => (p.id === id ? { ...p, title: trimmed } : p))
 
     const { error: err } = await supabase.from('pages').update({ title: trimmed }).eq('id', id)
 
     if (err) {
-      // Revert optimistic write
-      if (idx >= 0) list.value[idx] = { ...list.value[idx], title: previous }
+      list.value = previous
       throw err
     }
   }

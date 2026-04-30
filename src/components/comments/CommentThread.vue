@@ -138,8 +138,11 @@ async function onRemove(id: string) {
       </p>
     </header>
 
-    <!-- Existing comments, oldest -> newest -->
-    <div v-if="list.length > 0" class="flex flex-col gap-4">
+    <!-- Existing comments, oldest -> newest. The list has its own scroll
+         region with a max-height so the composer stays in view no matter
+         how many comments accumulate. pr-1 keeps the scrollbar from
+         clipping reaction pills. -->
+    <div v-if="list.length > 0" class="flex max-h-[18rem] flex-col gap-4 overflow-y-auto pr-1">
       <CommentItem
         v-for="comment in list"
         :key="comment.id"

@@ -17,7 +17,7 @@ export type TaskPriority = 'low' | 'medium' | 'high'
  */
 export interface Task {
   id: string
-  page_id: string
+  workspace_id: string
   title: string
   description: Json | null
   status: TaskStatus
@@ -29,7 +29,7 @@ export interface Task {
 }
 
 interface TaskInsert {
-  page_id: string
+  workspace_id: string
   title: string
   status?: TaskStatus
   priority?: TaskPriority
@@ -65,9 +65,10 @@ export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
 }
 
 /**
- * Cache of tasks for a single page. Like the pages store, calling
- * `loadByPage` with a different ID resets the cache. Realtime subscriptions
- * land in Phase 3.
+ * Cache of tasks for a single workspace. Calling `loadByWorkspace` with
+ * a different ID resets the cache. The store is workspace-scoped (one
+ * kanban per workspace) since the 0010 reshape; the previous page-scoped
+ * model added clutter without solving any real problem.
  */
 export const useTasksStore = defineStore('tasks', () => {
   // shallowRef instead of ref: avoids the UnwrapRef<Task[]> recursion that
@@ -75,23 +76,23 @@ export const useTasksStore = defineStore('tasks', () => {
   // (list.value = ...) for reactivity — push/splice would not notify
   // consumers. All mutators below already follow that pattern.
   const list = shallowRef<Task[]>([])
-  const pageId = ref<string | null>(null)
+  const workspaceId = ref<string | null>(null)
   const loading = ref(false)
   const error = ref<string | null>(null)
 
-  /** Load tasks for a page, ordered by status then position. Idempotent. */
-  async function loadByPage(pId: string) {
-    if (pageId.value !== pId) {
+  /** Load tasks for a workspace, ordered by status then position. Idempotent. */
+  async function loadByWorkspace(wsId: string) {
+    if (workspaceId.value !== wsId) {
       list.value = []
     }
-    pageId.value = pId
+    workspaceId.value = wsId
     loading.value = true
     error.value = null
 
     const { data, error: err } = await supabase
       .from('tasks')
       .select('*')
-      .eq('page_id', pId)
+      .eq('workspace_id', wsId)
       .order('status', { ascending: true })
       .order('position', { ascending: true })
 
@@ -108,7 +109,7 @@ export const useTasksStore = defineStore('tasks', () => {
    * within that status. Optimistic insert via the returned row.
    */
   async function create(input: {
-    pageId: string
+    workspaceId: string
     title: string
     status?: TaskStatus
     priority?: TaskPriority
@@ -130,7 +131,7 @@ export const useTasksStore = defineStore('tasks', () => {
     // Extracted to a typed local to keep Supabase's chained-call type
     // inference shallow enough to compile (TS2589 otherwise).
     const row: TaskInsert = {
-      page_id: input.pageId,
+      workspace_id: input.workspaceId,
       title: input.title,
       status,
       priority: input.priority ?? 'medium',
@@ -241,33 +242,33 @@ export const useTasksStore = defineStore('tasks', () => {
   /** Drop the in-memory cache. Called on sign-out. */
   function reset() {
     list.value = []
-    pageId.value = null
+    workspaceId.value = null
     loading.value = false
     error.value = null
   }
 
   // ----- Realtime apply (called by useWorkspaceRealtime) -----
-  // Tasks list is scoped to one page at a time. Ignore events for tasks
-  // on other pages — when the user navigates to a different page, the
-  // store reloads from scratch via loadByPage.
+  // Tasks list is scoped to one workspace at a time. Ignore events for
+  // tasks in other workspaces — switching workspace triggers a fresh
+  // loadByWorkspace from scratch.
 
   function applyRealtimeInsert(row: Task) {
-    if (pageId.value !== row.page_id) return
+    if (workspaceId.value !== row.workspace_id) return
     if (list.value.some((t) => t.id === row.id)) return
     list.value = list.value.concat([row])
   }
 
   function applyRealtimeUpdate(row: Task) {
-    if (pageId.value !== row.page_id) {
-      // Task moved away from our page (rare — would only happen via
-      // direct DB edit). Drop it from the local list if present.
+    if (workspaceId.value !== row.workspace_id) {
+      // Task moved away from our workspace (only via direct DB edit;
+      // app code can't move tasks across workspaces). Drop it locally.
       if (list.value.some((t) => t.id === row.id)) {
         list.value = list.value.filter((t) => t.id !== row.id)
       }
       return
     }
     if (!list.value.some((t) => t.id === row.id)) {
-      // Task moved INTO our page. Add it.
+      // Task moved INTO our workspace. Add it.
       list.value = list.value.concat([row])
       return
     }
@@ -281,10 +282,10 @@ export const useTasksStore = defineStore('tasks', () => {
 
   return {
     list,
-    pageId,
+    workspaceId,
     loading,
     error,
-    loadByPage,
+    loadByWorkspace,
     create,
     updateField,
     persistOrdering,

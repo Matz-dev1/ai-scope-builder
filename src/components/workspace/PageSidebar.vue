@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
 import { VueDraggable } from 'vue-draggable-plus'
 import { usePagesStore, type Page } from '@/stores/pages'
 
@@ -24,17 +24,20 @@ const emit = defineEmits<{
 
 const pages = usePagesStore()
 
-// Local copy bound to vue-draggable-plus. We mirror the store list and
-// only persist via `pages.reorder()` after the @end event fires, so optimistic
-// reorder feels instant.
-const localList = ref<Page[]>([])
+// Local copy bound to vue-draggable-plus. shallowRef avoids the
+// UnwrapRef<Page[]> recursion that hits TS2589 (same fix as the
+// tasks/pages stores). vue-draggable-plus mutates the array in place
+// during drag — that's fine; we only call .reorder() after @end, and
+// the next pages.list watcher tick reassigns from the canonical store
+// list.
+const localList = shallowRef<Page[]>([])
 
 watch(
   () => pages.list,
   (next) => {
     localList.value = [...next]
   },
-  { immediate: true, deep: true },
+  { immediate: true },
 )
 
 const isEmpty = computed(() => !pages.loading && localList.value.length === 0)

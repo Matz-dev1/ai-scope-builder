@@ -130,6 +130,30 @@ export const usePagesStore = defineStore('pages', () => {
     error.value = null
   }
 
+  // ----- Realtime apply (called by useWorkspaceRealtime) -----
+  // Pages list is scoped to one workspace at a time. Ignore events for
+  // other workspaces. Maintain position-sorted order on insert.
+
+  function applyRealtimeInsert(row: Page) {
+    if (workspaceId.value !== row.workspace_id) return
+    if (list.value.some((p) => p.id === row.id)) return
+    const next = list.value.concat([row]).sort((a, b) => a.position - b.position)
+    list.value = next
+  }
+
+  function applyRealtimeUpdate(row: Page) {
+    if (workspaceId.value !== row.workspace_id) return
+    if (!list.value.some((p) => p.id === row.id)) return
+    list.value = list.value
+      .map((p) => (p.id === row.id ? row : p))
+      .sort((a, b) => a.position - b.position)
+  }
+
+  function applyRealtimeDelete(id: string) {
+    if (!list.value.some((p) => p.id === id)) return
+    list.value = list.value.filter((p) => p.id !== id)
+  }
+
   return {
     list,
     workspaceId,
@@ -141,5 +165,8 @@ export const usePagesStore = defineStore('pages', () => {
     reorder,
     remove,
     reset,
+    applyRealtimeInsert,
+    applyRealtimeUpdate,
+    applyRealtimeDelete,
   }
 })

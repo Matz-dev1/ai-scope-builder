@@ -130,5 +130,58 @@ export const useCommentsStore = defineStore('comments', () => {
     error.value = null
   }
 
-  return { byParent, loading, error, listFor, loadFor, create, remove, reset }
+  // ----- Realtime apply (called by useWorkspaceRealtime) -----
+  // These merge server-broadcast events into the local cache. Idempotent
+  // by id — applying the same event twice is a no-op. The local user's
+  // own writes already updated the cache optimistically; realtime
+  // events for those rows just confirm what's already there (or update
+  // updated_at-like fields if any).
+
+  function applyRealtimeInsert(row: Comment) {
+    const k = parentKey(row.parent_type, row.parent_id)
+    const existing = byParent.value[k] ?? []
+    if (existing.some((c) => c.id === row.id)) return
+    byParent.value = {
+      ...byParent.value,
+      [k]: existing.concat([row]),
+    }
+  }
+
+  function applyRealtimeUpdate(row: Comment) {
+    const k = parentKey(row.parent_type, row.parent_id)
+    const existing = byParent.value[k]
+    if (!existing) return
+    byParent.value = {
+      ...byParent.value,
+      [k]: existing.map((c) => (c.id === row.id ? row : c)),
+    }
+  }
+
+  function applyRealtimeDelete(id: string) {
+    // We don't know the parent from a DELETE payload's `old` reliably
+    // (sometimes Postgres only includes the PK). Walk all keys and drop
+    // the row wherever it's found.
+    const next: Record<string, Comment[]> = {}
+    let changed = false
+    for (const [k, list] of Object.entries(byParent.value)) {
+      const filtered = list.filter((c) => c.id !== id)
+      if (filtered.length !== list.length) changed = true
+      next[k] = filtered
+    }
+    if (changed) byParent.value = next
+  }
+
+  return {
+    byParent,
+    loading,
+    error,
+    listFor,
+    loadFor,
+    create,
+    remove,
+    reset,
+    applyRealtimeInsert,
+    applyRealtimeUpdate,
+    applyRealtimeDelete,
+  }
 })

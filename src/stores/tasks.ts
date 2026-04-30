@@ -246,6 +246,39 @@ export const useTasksStore = defineStore('tasks', () => {
     error.value = null
   }
 
+  // ----- Realtime apply (called by useWorkspaceRealtime) -----
+  // Tasks list is scoped to one page at a time. Ignore events for tasks
+  // on other pages — when the user navigates to a different page, the
+  // store reloads from scratch via loadByPage.
+
+  function applyRealtimeInsert(row: Task) {
+    if (pageId.value !== row.page_id) return
+    if (list.value.some((t) => t.id === row.id)) return
+    list.value = list.value.concat([row])
+  }
+
+  function applyRealtimeUpdate(row: Task) {
+    if (pageId.value !== row.page_id) {
+      // Task moved away from our page (rare — would only happen via
+      // direct DB edit). Drop it from the local list if present.
+      if (list.value.some((t) => t.id === row.id)) {
+        list.value = list.value.filter((t) => t.id !== row.id)
+      }
+      return
+    }
+    if (!list.value.some((t) => t.id === row.id)) {
+      // Task moved INTO our page. Add it.
+      list.value = list.value.concat([row])
+      return
+    }
+    list.value = list.value.map((t) => (t.id === row.id ? row : t))
+  }
+
+  function applyRealtimeDelete(id: string) {
+    if (!list.value.some((t) => t.id === id)) return
+    list.value = list.value.filter((t) => t.id !== id)
+  }
+
   return {
     list,
     pageId,
@@ -257,5 +290,8 @@ export const useTasksStore = defineStore('tasks', () => {
     persistOrdering,
     remove,
     reset,
+    applyRealtimeInsert,
+    applyRealtimeUpdate,
+    applyRealtimeDelete,
   }
 })

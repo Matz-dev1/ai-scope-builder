@@ -172,5 +172,56 @@ export const useFilesStore = defineStore('files', () => {
     error.value = null
   }
 
-  return { byParent, loading, error, listFor, loadFor, upload, remove, signedUrl, reset }
+  // ----- Realtime apply (called by useWorkspaceRealtime) -----
+  // Files cache is keyed by (parent_type, parent_id). Ignore events for
+  // workspace-level files (parent_type/parent_id null) — those land on
+  // a future Files page that doesn't exist yet.
+
+  function applyRealtimeInsert(row: FileRecord) {
+    if (!row.parent_type || !row.parent_id) return
+    const k = parentKey(row.parent_type, row.parent_id)
+    const existing = byParent.value[k] ?? []
+    if (existing.some((f) => f.id === row.id)) return
+    byParent.value = {
+      ...byParent.value,
+      [k]: existing.concat([row]),
+    }
+  }
+
+  function applyRealtimeUpdate(row: FileRecord) {
+    if (!row.parent_type || !row.parent_id) return
+    const k = parentKey(row.parent_type, row.parent_id)
+    const existing = byParent.value[k]
+    if (!existing) return
+    byParent.value = {
+      ...byParent.value,
+      [k]: existing.map((f) => (f.id === row.id ? row : f)),
+    }
+  }
+
+  function applyRealtimeDelete(id: string) {
+    const next: Record<string, FileRecord[]> = {}
+    let changed = false
+    for (const [k, list] of Object.entries(byParent.value)) {
+      const filtered = list.filter((f) => f.id !== id)
+      if (filtered.length !== list.length) changed = true
+      next[k] = filtered
+    }
+    if (changed) byParent.value = next
+  }
+
+  return {
+    byParent,
+    loading,
+    error,
+    listFor,
+    loadFor,
+    upload,
+    remove,
+    signedUrl,
+    reset,
+    applyRealtimeInsert,
+    applyRealtimeUpdate,
+    applyRealtimeDelete,
+  }
 })

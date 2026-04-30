@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useWorkspacesStore, type Workspace } from '@/stores/workspaces'
 import { usePagesStore } from '@/stores/pages'
 import { useAuth } from '@/composables/useAuth'
+import { useWorkspaceRealtime } from '@/composables/useWorkspaceRealtime'
 import PageSidebar from '@/components/workspace/PageSidebar.vue'
 import InvitationsModal from '@/components/workspace/InvitationsModal.vue'
 import TaskList from '@/components/tasks/TaskList.vue'
@@ -45,6 +46,12 @@ function onCloseTask() {
 }
 
 const id = computed(() => String(route.params.id))
+
+// Subscribe to realtime updates for this workspace. The composable
+// manages its own teardown when workspaceId changes or this view
+// unmounts.
+const realtimeWorkspaceId = computed(() => workspace.value?.id ?? null)
+useWorkspaceRealtime(realtimeWorkspaceId)
 
 const activePage = computed(() => pages.list.find((p) => p.id === activePageId.value) ?? null)
 

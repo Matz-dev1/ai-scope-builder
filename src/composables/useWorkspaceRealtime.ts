@@ -1,0 +1,179 @@
+import { onUnmounted, watch, type Ref } from 'vue'
+import type { RealtimeChannel } from '@supabase/supabase-js'
+import { supabase } from '@/lib/supabase'
+import { useTasksStore, type Task } from '@/stores/tasks'
+import { useCommentsStore, type Comment } from '@/stores/comments'
+import { usePagesStore, type Page } from '@/stores/pages'
+import { useFilesStore, type FileRecord } from '@/stores/files'
+
+/**
+ * Subscribe to realtime updates on a workspace's content tables.
+ *
+ * Handles tasks / comments / pages / files. Events are dispatched into
+ * the corresponding Pinia stores via their applyRealtime{Insert,Update,
+ * Delete} methods, which are idempotent — applying our own writes
+ * (which already updated optimistically) is a no-op.
+ *
+ * Tear-down:
+ *  - Channel removed when workspaceId changes (followed by re-subscribe
+ *    if the new id is non-null).
+ *  - Channel removed on component unmount.
+ *
+ * RLS still gates which broadcasts each subscriber receives, so a
+ * client only sees events for workspaces they have access to.
+ */
+export function useWorkspaceRealtime(workspaceId: Ref<string | null>) {
+  const tasks = useTasksStore()
+  const comments = useCommentsStore()
+  const pages = usePagesStore()
+  const files = useFilesStore()
+
+  let channel: RealtimeChannel | null = null
+
+  function teardown() {
+    if (channel) {
+      supabase.removeChannel(channel)
+      channel = null
+    }
+  }
+
+  function subscribe(id: string) {
+    teardown()
+
+    channel = supabase
+      .channel(`workspace:${id}`)
+      // Comments — filtered to this workspace (denormalized workspace_id).
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'comments',
+          filter: `workspace_id=eq.${id}`,
+        },
+        (payload) => comments.applyRealtimeInsert(payload.new as Comment),
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'comments',
+          filter: `workspace_id=eq.${id}`,
+        },
+        (payload) => comments.applyRealtimeUpdate(payload.new as Comment),
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'comments',
+          filter: `workspace_id=eq.${id}`,
+        },
+        (payload) => {
+          const old = payload.old as Partial<Comment>
+          if (old.id) comments.applyRealtimeDelete(old.id)
+        },
+      )
+      // Pages — filtered to this workspace.
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'pages',
+          filter: `workspace_id=eq.${id}`,
+        },
+        (payload) => pages.applyRealtimeInsert(payload.new as Page),
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'pages',
+          filter: `workspace_id=eq.${id}`,
+        },
+        (payload) => pages.applyRealtimeUpdate(payload.new as Page),
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'pages',
+          filter: `workspace_id=eq.${id}`,
+        },
+        (payload) => {
+          const old = payload.old as Partial<Page>
+          if (old.id) pages.applyRealtimeDelete(old.id)
+        },
+      )
+      // Tasks — no workspace filter (tasks have page_id, not workspace_id).
+      // RLS still gates events to tasks the user can see; the store
+      // additionally filters by current pageId in its apply methods.
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'tasks' }, (payload) =>
+        tasks.applyRealtimeInsert(payload.new as Task),
+      )
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'tasks' }, (payload) =>
+        tasks.applyRealtimeUpdate(payload.new as Task),
+      )
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'tasks' }, (payload) => {
+        const old = payload.old as Partial<Task>
+        if (old.id) tasks.applyRealtimeDelete(old.id)
+      })
+      // Files — filtered to this workspace.
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'files',
+          filter: `workspace_id=eq.${id}`,
+        },
+        (payload) => files.applyRealtimeInsert(payload.new as FileRecord),
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'files',
+          filter: `workspace_id=eq.${id}`,
+        },
+        (payload) => files.applyRealtimeUpdate(payload.new as FileRecord),
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'files',
+          filter: `workspace_id=eq.${id}`,
+        },
+        (payload) => {
+          const old = payload.old as Partial<FileRecord>
+          if (old.id) files.applyRealtimeDelete(old.id)
+        },
+      )
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          console.info(`[realtime] subscribed to workspace:${id}`)
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          console.warn(`[realtime] ${status} on workspace:${id}`)
+        }
+      })
+  }
+
+  watch(
+    workspaceId,
+    (id) => {
+      if (id) subscribe(id)
+      else teardown()
+    },
+    { immediate: true },
+  )
+
+  onUnmounted(teardown)
+}

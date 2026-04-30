@@ -26,13 +26,28 @@ const routes: RouteRecordRaw[] = [
     meta: { public: true },
   },
   {
+    // Auth landing after sign-in. Picks the user's first workspace, or
+    // shows an empty state if they have none. The legacy dashboard
+    // (card grid) is gone — workspace switching now lives on the rail
+    // inside the shell.
     path: '/',
-    name: 'dashboard',
-    component: () => import('@/views/dashboard/DashboardView.vue'),
+    name: 'home',
+    component: () => import('@/views/HomeView.vue'),
   },
   {
+    // Shorthand — drop straight into Tasks, the most common section.
     path: '/w/:id',
-    name: 'workspace',
+    redirect: (to) => ({
+      name: 'workspace-section',
+      params: { id: to.params.id, section: 'tasks' },
+    }),
+  },
+  {
+    // The actual workspace shell. The :section param drives which view
+    // renders inside the main panel (Tasks / Pages / Files / Preview /
+    // Settings). Falls back to 'tasks' for unknown values.
+    path: '/w/:id/:section',
+    name: 'workspace-section',
     component: () => import('@/views/workspace/WorkspaceView.vue'),
   },
 ]
@@ -52,7 +67,7 @@ router.beforeEach((to) => {
 
   // Already signed in → don't waste time on the login screen.
   if (to.name === 'login' && auth.isAuthenticated) {
-    return { name: 'dashboard' }
+    return { name: 'home' }
   }
 })
 

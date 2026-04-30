@@ -1,13 +1,27 @@
 <script setup lang="ts">
+/**
+ * Workspace shell — the canonical app layout post-§3 reshape.
+ *
+ * Three columns:
+ *  1. WorkspacesRail (64px)  — switch between workspaces
+ *  2. SectionsSidebar (220px) — Tasks / Pages / Files / Preview / Settings
+ *  3. main panel              — the active section's content
+ *
+ * Routed via /w/:id/:section. Section is a string param (no enum) so we
+ * can add new sections without router changes; unknown values fall back
+ * to TasksSection.
+ */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useWorkspacesStore, type Workspace } from '@/stores/workspaces'
 import { useAuth } from '@/composables/useAuth'
 import { useWorkspaceRealtime } from '@/composables/useWorkspaceRealtime'
-import PageSidebar from '@/components/workspace/PageSidebar.vue'
+import WorkspacesRail from '@/components/workspace/WorkspacesRail.vue'
+import SectionsSidebar from '@/components/workspace/SectionsSidebar.vue'
 import InvitationsModal from '@/components/workspace/InvitationsModal.vue'
-import TaskList from '@/components/tasks/TaskList.vue'
 import TaskDetail from '@/components/tasks/TaskDetail.vue'
+import TasksSection from '@/components/sections/TasksSection.vue'
+import ComingSoonSection from '@/components/sections/ComingSoonSection.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -18,32 +32,19 @@ const workspace = ref<Workspace | null>(null)
 const loading = ref(true)
 const notFound = ref(false)
 
-/** Active page within this workspace. URL-driven routing comes in Phase 3. */
-const activePageId = ref<string | null>(null)
-
 /** ID of the task currently open in the detail drawer, or null. */
 const activeTaskId = ref<string | null>(null)
 
 /** Whether the "Invite client" modal is open. */
 const invitationsOpen = ref(false)
 
-/** Whether the dashboard should be reachable from this view. Owners get
- * a "← Workspaces" back button + the dashboard route; clients (who
- * don't own anything) just get a sign-out option. */
 const isOwner = computed(
   () => !!workspace.value && !!user.value && workspace.value.owner_id === user.value.id,
 )
 const readOnly = computed(() => !isOwner.value)
 
-function onOpenTask(taskId: string) {
-  activeTaskId.value = taskId
-}
-
-function onCloseTask() {
-  activeTaskId.value = null
-}
-
 const id = computed(() => String(route.params.id))
+const section = computed(() => (route.params.section as string | undefined) ?? 'tasks')
 
 // Subscribe to realtime updates for this workspace. The composable
 // manages its own teardown when workspaceId changes or this view
@@ -51,16 +52,10 @@ const id = computed(() => String(route.params.id))
 const realtimeWorkspaceId = computed(() => workspace.value?.id ?? null)
 useWorkspaceRealtime(realtimeWorkspaceId)
 
-// `activePage` (the page currently selected in the legacy sidebar) is
-// no longer used now that tasks live at the workspace level. The
-// activePageId state stays for the sidebar's selection highlight; the
-// new layout shell (Phase 3.5 §3) replaces both.
-
 async function load() {
   loading.value = true
   notFound.value = false
   workspace.value = null
-  activePageId.value = null
   const found = await workspaces.getById(id.value)
   if (!found) {
     notFound.value = true
@@ -70,8 +65,12 @@ async function load() {
   loading.value = false
 }
 
-function onSelectPage(pageId: string) {
-  activePageId.value = pageId || null
+function onOpenTask(taskId: string) {
+  activeTaskId.value = taskId
+}
+
+function onCloseTask() {
+  activeTaskId.value = null
 }
 
 const signingOut = ref(false)
@@ -80,6 +79,7 @@ async function onSignOut() {
   signingOut.value = true
   try {
     await signOut()
+    workspaces.reset()
     await router.replace('/login')
   } finally {
     signingOut.value = false
@@ -91,16 +91,19 @@ watch(id, load)
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-50">
-    <!-- Loading -->
-    <div v-if="loading" class="flex h-screen items-center justify-center text-sm text-muted">
+  <div class="flex h-screen bg-slate-50">
+    <!-- Workspaces rail (always visible, even during loading) -->
+    <WorkspacesRail />
+
+    <!-- Loading the active workspace -->
+    <div v-if="loading" class="flex flex-1 items-center justify-center text-sm text-muted">
       Loading workspace…
     </div>
 
     <!-- Not found / no access -->
     <div
       v-else-if="notFound"
-      class="flex h-screen flex-col items-center justify-center gap-3 text-center"
+      class="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center"
     >
       <p class="text-lg font-medium text-ink">Workspace not found</p>
       <p class="max-w-sm text-sm text-muted">
@@ -112,7 +115,7 @@ watch(id, load)
         class="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition hover:bg-brand/90"
         @click="router.replace('/')"
       >
-        Back to dashboard
+        Back to home
       </button>
       <button
         v-else
@@ -125,83 +128,73 @@ watch(id, load)
     </div>
 
     <!-- Shell -->
-    <div v-else-if="workspace" class="flex h-screen">
-      <!-- Sidebar -->
-      <aside class="flex w-56 shrink-0 flex-col border-r border-slate-200 bg-white">
-        <div class="flex h-14 shrink-0 items-center gap-2 border-b border-slate-200 px-4">
-          <button
-            v-if="isOwner"
-            type="button"
-            class="text-sm text-muted transition hover:text-ink"
-            aria-label="Back to dashboard"
-            @click="router.push('/')"
-          >
-            ← Workspaces
-          </button>
-          <span v-else class="text-xs font-medium text-muted">Guest workspace</span>
-        </div>
-        <PageSidebar
-          :workspace-id="workspace.id"
-          :active-page-id="activePageId"
-          :read-only="readOnly"
-          @select="onSelectPage"
-        />
-      </aside>
+    <template v-else-if="workspace">
+      <SectionsSidebar
+        :workspace="workspace"
+        :is-owner="isOwner"
+        @open-invitations="invitationsOpen = true"
+      />
 
-      <!-- Main -->
-      <div class="flex min-w-0 flex-1 flex-col">
+      <main class="flex min-w-0 flex-1 flex-col">
+        <!-- Top bar shows section title + guest indicator. The big
+             workspace name lives in the SectionsSidebar header. -->
         <header
-          class="flex h-14 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-6"
+          class="flex h-12 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-5"
         >
-          <div class="min-w-0">
-            <h1 class="truncate font-semibold text-ink">{{ workspace.name }}</h1>
-            <p v-if="workspace.staging_url" class="truncate text-xs text-muted">
-              {{ workspace.staging_url }}
-            </p>
-          </div>
-          <div class="flex items-center gap-3">
-            <span v-if="!isOwner" class="hidden text-xs text-muted sm:inline">
-              {{ user?.email }}
-            </span>
-            <button
-              v-if="isOwner"
-              type="button"
-              class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-ink transition hover:border-brand hover:text-brand"
-              @click="invitationsOpen = true"
-            >
-              + Invite client
-            </button>
-            <button
-              v-else
-              type="button"
-              :disabled="signingOut"
-              class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-muted transition hover:bg-slate-50 disabled:opacity-60"
-              @click="onSignOut"
-            >
-              {{ signingOut ? 'Signing out…' : 'Sign out' }}
-            </button>
+          <h1 class="text-sm font-semibold capitalize text-ink">
+            {{ section.replace('-', ' ') }}
+          </h1>
+          <div class="flex items-center gap-2">
             <span
               v-if="!isOwner"
-              class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800"
+              class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800"
             >
               Guest · read + comment
             </span>
           </div>
         </header>
 
-        <section class="flex min-h-0 flex-1 flex-col">
-          <!-- After the 0010 reshape: one kanban per workspace, scoped by
-               workspace_id. Notion-style pages live alongside (Phase 3.5
-               §5a) but no longer contain tasks. -->
-          <TaskList
-            :key="workspace.id"
+        <!-- Active section -->
+        <div class="flex min-h-0 flex-1 flex-col">
+          <TasksSection
+            v-if="
+              section === 'tasks' ||
+              (section !== 'pages' &&
+                section !== 'files' &&
+                section !== 'preview' &&
+                section !== 'settings')
+            "
             :workspace-id="workspace.id"
             :read-only="readOnly"
-            @open="onOpenTask"
+            @open-task="onOpenTask"
           />
-        </section>
-      </div>
-    </div>
+          <ComingSoonSection
+            v-else-if="section === 'pages'"
+            title="Pages"
+            description="Notion-style rich documents for briefs, design specs, and references. You'll be able to embed live task views inside any page."
+            emoji="📄"
+          />
+          <ComingSoonSection
+            v-else-if="section === 'files'"
+            title="Files"
+            description="Workspace-level file library — everything uploaded to any task in one place, searchable and filterable."
+            emoji="📁"
+          />
+          <ComingSoonSection
+            v-else-if="section === 'preview'"
+            title="Live preview"
+            description="Embed the staging site here and let your client click any element to pin a comment to it. Word-style commentary on a real, breathing page."
+            emoji="🖥️"
+          />
+          <ComingSoonSection
+            v-else-if="section === 'settings'"
+            title="Settings"
+            description="Rename the workspace, set the staging URL, manage invitations from one place, and archive when you're done."
+            emoji="⚙️"
+          />
+        </div>
+      </main>
+    </template>
 
     <!-- Task detail drawer (teleports to body) -->
     <TaskDetail

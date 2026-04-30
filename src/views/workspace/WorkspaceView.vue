@@ -5,6 +5,7 @@ import { useWorkspacesStore, type Workspace } from '@/stores/workspaces'
 import { usePagesStore } from '@/stores/pages'
 import PageSidebar from '@/components/workspace/PageSidebar.vue'
 import TaskList from '@/components/tasks/TaskList.vue'
+import TaskDetail from '@/components/tasks/TaskDetail.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -18,10 +19,15 @@ const notFound = ref(false)
 /** Active page within this workspace. URL-driven routing comes in Phase 3. */
 const activePageId = ref<string | null>(null)
 
-/** When the user clicks a task card. Detail panel ships in §4.5. */
-function onOpenTask(id: string) {
-  // Detail panel lands in §4.5; for now we just log the intent.
-  console.info('[workspace] open task', id)
+/** ID of the task currently open in the detail drawer, or null. */
+const activeTaskId = ref<string | null>(null)
+
+function onOpenTask(taskId: string) {
+  activeTaskId.value = taskId
+}
+
+function onCloseTask() {
+  activeTaskId.value = null
 }
 
 const id = computed(() => String(route.params.id))
@@ -108,7 +114,7 @@ watch(id, load)
             </p>
           </div>
           <span class="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800">
-            Phase 2 — kanban live · detail panel next
+            Phase 2 — task detail live · comments next
           </span>
         </header>
 
@@ -130,5 +136,8 @@ watch(id, load)
         </section>
       </div>
     </div>
+
+    <!-- Task detail drawer (teleports to body) -->
+    <TaskDetail v-if="activeTaskId" :task-id="activeTaskId" @close="onCloseTask" />
   </div>
 </template>

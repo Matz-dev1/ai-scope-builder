@@ -14,28 +14,39 @@ import Placeholder from '@tiptap/extension-placeholder'
  * Used in two places: task descriptions (Phase 2 §4.5) and comment bodies
  * (Phase 2 §4.7). Same component, same toolbar.
  */
-const props = defineProps<{
-  modelValue: object | null
-  placeholder?: string
-  editable?: boolean
-  /** Hide the toolbar — useful for read-only views or compact composers. */
-  minimal?: boolean
-}>()
+// withDefaults is required for boolean props because Vue 3 coerces a
+// missing boolean prop to `false`, not `undefined` — so a plain
+// `editable?: boolean` declaration would default to false. That bit us
+// once: the editor mounted with contenteditable="false" and silently
+// refused input.
+const props = withDefaults(
+  defineProps<{
+    modelValue: object | null
+    placeholder?: string
+    editable?: boolean
+    /** Hide the toolbar — useful for read-only views or compact composers. */
+    minimal?: boolean
+  }>(),
+  {
+    editable: true,
+    minimal: false,
+    placeholder: 'Write something…',
+  },
+)
 
 const emit = defineEmits<{ 'update:modelValue': [value: object] }>()
 
 const editor = useEditor({
   content: props.modelValue ?? undefined,
-  editable: props.editable ?? true,
-  extensions: [
-    StarterKit,
-    Placeholder.configure({
-      placeholder: props.placeholder ?? 'Write something…',
-    }),
-  ],
+  editable: props.editable,
+  extensions: [StarterKit, Placeholder.configure({ placeholder: props.placeholder })],
   editorProps: {
     attributes: {
-      class: 'prose prose-sm max-w-none focus:outline-none min-h-[3rem] px-3 py-2 text-ink',
+      // The contenteditable element. min-h-[8rem] gives a generous click
+      // target. focus:outline-none avoids the browser's default focus ring
+      // (we render our own via the wrapper). cursor-text reinforces that
+      // this is a typing surface.
+      class: 'min-h-[8rem] cursor-text px-3 py-2 text-sm text-ink focus:outline-none',
     },
   },
   onUpdate: ({ editor }) => {
@@ -57,7 +68,7 @@ watch(
 
 watch(
   () => props.editable,
-  (next) => editor.value?.setEditable(next ?? true),
+  (next) => editor.value?.setEditable(next),
 )
 
 onBeforeUnmount(() => editor.value?.destroy())
@@ -94,7 +105,7 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
 </script>
 
 <template>
-  <div class="flex flex-col rounded-lg border border-slate-300 bg-white">
+  <div class="flex flex-col overflow-hidden rounded-lg border border-slate-300 bg-white">
     <!-- Toolbar -->
     <div
       v-if="!minimal && editor"
@@ -188,7 +199,14 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
       </button>
     </div>
 
-    <EditorContent :editor="editor" />
+    <!-- Only mount EditorContent once the editor instance exists.
+         Tiptap v3's useEditor returns a ShallowRef<Editor | undefined>;
+         binding null/undefined to EditorContent at first render seems to
+         leave it in a non-interactive state on some setups. -->
+    <EditorContent v-if="editor" :editor="editor" />
+    <div v-else class="min-h-[8rem] cursor-text px-3 py-2 text-sm italic text-muted">
+      Loading editor…
+    </div>
   </div>
 </template>
 

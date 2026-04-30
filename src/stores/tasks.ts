@@ -159,9 +159,12 @@ export const useTasksStore = defineStore('tasks', () => {
     id: string,
     patch: Partial<Pick<Task, 'title' | 'description' | 'status' | 'priority'>>,
   ) {
-    const idx = list.value.findIndex((t) => t.id === id)
-    const previous = idx >= 0 ? { ...list.value[idx] } : null
-    if (idx >= 0) list.value[idx] = { ...list.value[idx], ...patch }
+    // shallowRef only notifies on `.value = ...` reassignments. Index
+    // mutations like list.value[idx] = ... are silent — consumers
+    // (TaskList watch, TaskDetail computed) wouldn't see the update
+    // until the next reassignment. So always replace the whole array.
+    const previous = list.value
+    list.value = previous.map((t) => (t.id === id ? { ...t, ...patch } : t))
 
     const update: TaskUpdate = patch
     const { data, error: err } = await supabase
@@ -172,10 +175,17 @@ export const useTasksStore = defineStore('tasks', () => {
       .single<Task>()
 
     if (err) {
-      if (idx >= 0 && previous) list.value[idx] = previous
+      // Revert.
+      list.value = previous
       throw err
     }
-    if (idx >= 0 && data) list.value[idx] = data
+
+    // Replace the in-memory row with the canonical server row (it has the
+    // bumped updated_at). Reassign the array, not the slot.
+    if (data) {
+      const fresh: Task = data as Task
+      list.value = list.value.map((t) => (t.id === id ? fresh : t))
+    }
   }
 
   /**

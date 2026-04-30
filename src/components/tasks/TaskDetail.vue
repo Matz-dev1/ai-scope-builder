@@ -110,18 +110,26 @@ const PRIORITIES: { value: TaskPriority; label: string; class: string }[] = [
 
 <template>
   <Teleport to="body">
+    <!-- Backdrop on its own positioned layer. backdrop-blur removed —
+         it creates its own stacking context that competes with the drawer
+         and was eating pointer events. Plain dim is fine. -->
     <div
       v-if="task"
-      class="fixed inset-0 z-40 flex justify-end"
+      class="fixed inset-0 z-40 bg-slate-900/30"
+      aria-hidden="true"
+      @click="emit('close')"
+    />
+    <!-- Drawer on a higher z-layer, anchored to the right of the viewport.
+         Does NOT contain the backdrop, so there is no parent-child
+         stacking ambiguity. -->
+    <aside
+      v-if="task"
+      class="fixed top-0 right-0 z-50 flex h-full w-full max-w-xl flex-col bg-white shadow-2xl"
       role="dialog"
       aria-modal="true"
       @keydown="onKeydown"
     >
-      <!-- Backdrop -->
-      <div class="absolute inset-0 bg-slate-900/30 backdrop-blur-sm" @click="emit('close')" />
-
-      <!-- Drawer -->
-      <aside class="relative flex h-full w-full max-w-xl flex-col bg-white shadow-2xl" @click.stop>
+      <div class="flex h-full flex-col">
         <header
           class="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-3"
         >
@@ -206,7 +214,7 @@ const PRIORITIES: { value: TaskPriority; label: string; class: string }[] = [
             </p>
           </div>
         </section>
-      </aside>
-    </div>
+      </div>
+    </aside>
   </Teleport>
 </template>

@@ -31,11 +31,21 @@ export const useAuthStore = defineStore('auth', () => {
       console.error('[auth] getSession failed:', error)
     }
 
+    // Diagnostic: prove whether localStorage is actually persisting tokens
+    // across page refreshes. Remove once we trust persistence works.
+    console.info(
+      '[auth] init',
+      data.session
+        ? `restored session for ${data.session.user.email}`
+        : 'no session found in storage',
+    )
+
     session.value = data.session
     user.value = data.session?.user ?? null
     loading.value = false
 
-    supabase.auth.onAuthStateChange((_event, newSession) => {
+    supabase.auth.onAuthStateChange((event, newSession) => {
+      console.info('[auth] state change:', event, newSession ? newSession.user.email : 'no user')
       session.value = newSession
       user.value = newSession?.user ?? null
     })

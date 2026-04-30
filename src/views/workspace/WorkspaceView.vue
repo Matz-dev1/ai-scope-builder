@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useWorkspacesStore, type Workspace } from '@/stores/workspaces'
 import { usePagesStore } from '@/stores/pages'
 import PageSidebar from '@/components/workspace/PageSidebar.vue'
+import InvitationsModal from '@/components/workspace/InvitationsModal.vue'
 import TaskList from '@/components/tasks/TaskList.vue'
 import TaskDetail from '@/components/tasks/TaskDetail.vue'
 
@@ -21,6 +22,9 @@ const activePageId = ref<string | null>(null)
 
 /** ID of the task currently open in the detail drawer, or null. */
 const activeTaskId = ref<string | null>(null)
+
+/** Whether the "Invite client" modal is open. */
+const invitationsOpen = ref(false)
 
 function onOpenTask(taskId: string) {
   activeTaskId.value = taskId
@@ -113,9 +117,18 @@ watch(id, load)
               {{ workspace.staging_url }}
             </p>
           </div>
-          <span class="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800">
-            Phase 2 — task detail live · comments next
-          </span>
+          <div class="flex items-center gap-3">
+            <button
+              type="button"
+              class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-ink transition hover:border-brand hover:text-brand"
+              @click="invitationsOpen = true"
+            >
+              + Invite client
+            </button>
+            <span class="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800">
+              Phase 3 — invites live · client landing next
+            </span>
+          </div>
         </header>
 
         <section class="flex min-h-0 flex-1 flex-col">
@@ -143,6 +156,14 @@ watch(id, load)
       :task-id="activeTaskId"
       :workspace-id="workspace.id"
       @close="onCloseTask"
+    />
+
+    <!-- Invitations modal -->
+    <InvitationsModal
+      v-if="workspace"
+      :open="invitationsOpen"
+      :workspace-id="workspace.id"
+      @close="invitationsOpen = false"
     />
   </div>
 </template>

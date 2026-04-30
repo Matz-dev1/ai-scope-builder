@@ -373,6 +373,15 @@ export type Database = {
       }
       is_owner: { Args: { ws: string }; Returns: boolean }
       shares_workspace_with: { Args: { other_user: string }; Returns: boolean }
+      workspace_members: {
+        Args: { ws: string }
+        Returns: {
+          display_name: string
+          email: string
+          is_owner: boolean
+          user_id: string
+        }[]
+      }
     }
     Enums: {
       task_priority: 'low' | 'medium' | 'high'

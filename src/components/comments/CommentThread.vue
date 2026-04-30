@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import { useCommentsStore, type CommentParentType } from '@/stores/comments'
+import { useReactionsStore } from '@/stores/reactions'
 import type { Json } from '@/lib/types'
 import CommentItem from './CommentItem.vue'
 import RichEditor from '@/components/ui/RichEditor.vue'
@@ -12,21 +13,40 @@ const props = defineProps<{
 }>()
 
 const comments = useCommentsStore()
+const reactions = useReactionsStore()
 
 const list = comments.listFor(props.parentType, props.parentId)
 
-onMounted(() => {
-  comments.loadFor(props.parentType, props.parentId)
-})
+async function loadAll() {
+  await comments.loadFor(props.parentType, props.parentId)
+  // Bulk-load reactions for all comments now visible — saves N
+  // round-trips and keeps the bar usable immediately.
+  const ids = list.value.map((c) => c.id)
+  if (ids.length > 0) await reactions.loadForComments(ids)
+}
+
+onMounted(loadAll)
 
 // Reload when navigating between parents (e.g. opening a different task).
 watch(
   () => [props.parentType, props.parentId],
   ([nextType, nextId], [prevType, prevId]) => {
     if (nextType !== prevType || nextId !== prevId) {
-      comments.loadFor(nextType as CommentParentType, nextId)
+      loadAll()
     }
   },
+)
+
+// When new comments arrive (via realtime or our own create), pull
+// their reactions in. Only fetches missing IDs — already-loaded
+// comments are skipped.
+watch(
+  list,
+  (next) => {
+    const missing = next.map((c) => c.id).filter((id) => !(id in reactions.byComment))
+    if (missing.length > 0) reactions.loadForComments(missing)
+  },
+  { flush: 'post' },
 )
 
 // ---------- composer ----------
@@ -102,7 +122,11 @@ async function onRemove(id: string) {
 
     <!-- Composer -->
     <div class="flex flex-col gap-2">
-      <RichEditor v-model="draft" placeholder="Leave a comment…" />
+      <RichEditor
+        v-model="draft"
+        placeholder="Leave a comment… (type @ to mention)"
+        :workspace-id="props.workspaceId"
+      />
       <p v-if="errorMsg" class="text-sm text-red-600" role="alert">{{ errorMsg }}</p>
       <div class="flex justify-end">
         <button

@@ -5,6 +5,7 @@ import { useTasksStore, type Task } from '@/stores/tasks'
 import { useCommentsStore, type Comment } from '@/stores/comments'
 import { usePagesStore, type Page } from '@/stores/pages'
 import { useFilesStore, type FileRecord } from '@/stores/files'
+import { useReactionsStore, type Reaction } from '@/stores/reactions'
 
 /**
  * Subscribe to realtime updates on a workspace's content tables.
@@ -27,6 +28,7 @@ export function useWorkspaceRealtime(workspaceId: Ref<string | null>) {
   const comments = useCommentsStore()
   const pages = usePagesStore()
   const files = useFilesStore()
+  const reactions = useReactionsStore()
 
   let channel: RealtimeChannel | null = null
 
@@ -156,6 +158,18 @@ export function useWorkspaceRealtime(workspaceId: Ref<string | null>) {
           const old = payload.old as Partial<FileRecord>
           if (old.id) files.applyRealtimeDelete(old.id)
         },
+      )
+      // Reactions — no workspace filter (table doesn't carry workspace_id).
+      // RLS gates events to comments the user can see.
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'reactions' },
+        (payload) => reactions.applyRealtimeInsert(payload.new as Reaction),
+      )
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'reactions' },
+        (payload) => reactions.applyRealtimeDelete(payload.old as Partial<Reaction>),
       )
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') {

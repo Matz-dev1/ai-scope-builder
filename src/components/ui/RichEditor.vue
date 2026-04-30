@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useEditor, EditorContent } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
+import Mention from '@tiptap/extension-mention'
+import { useMembersStore, type WorkspaceMember } from '@/stores/members'
+import MentionList from '@/components/comments/MentionList.vue'
 
 /**
  * Generic Tiptap-backed rich editor.
@@ -26,11 +29,15 @@ const props = withDefaults(
     editable?: boolean
     /** Hide the toolbar — useful for read-only views or compact composers. */
     minimal?: boolean
+    /** When set, enables @mentions powered by the workspace_members RPC.
+     * Required for the comment composer; not needed for read-only renders. */
+    workspaceId?: string
   }>(),
   {
     editable: true,
     minimal: false,
     placeholder: 'Write something…',
+    workspaceId: undefined,
   },
 )
 
@@ -45,10 +52,95 @@ const contentClass = computed(() =>
     : 'px-3 py-2 text-sm text-ink focus:outline-none',
 )
 
+// ---------- @mention popup state ----------
+// Only used when props.workspaceId is set. The Tiptap Mention extension
+// drives this via its `suggestion` callbacks; we render the popup
+// ourselves with a Teleport + MentionList component.
+const members = useMembersStore()
+const mentionItems = ref<WorkspaceMember[]>([])
+const mentionOpen = ref(false)
+const mentionPos = ref<{ top: number; left: number }>({ top: 0, left: 0 })
+const mentionListRef = ref<InstanceType<typeof MentionList> | null>(null)
+// Tiptap calls .command() to insert the mention. We capture it here
+// so MentionList can call it when the user picks an item.
+const mentionCommand = shallowRef<((attrs: { id: string; label: string }) => void) | null>(null)
+
+// Build the extensions array. Mention is opt-in via workspaceId.
+// Tiptap mixes Extensions (StarterKit, Placeholder) and Nodes (Mention)
+// in the same array. Typed as any[] because the union type is awkward
+// and Tiptap accepts both at runtime.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const extensions: any[] = [StarterKit, Placeholder.configure({ placeholder: props.placeholder })]
+
+if (props.workspaceId) {
+  // Make sure the member list is loaded before someone tries to mention.
+  members.loadByWorkspace(props.workspaceId)
+
+  extensions.push(
+    Mention.configure({
+      HTMLAttributes: { class: 'asb-mention' },
+      // What to render when serializing back to text (for emails, etc.).
+      // Tiptap stores both id (user_id or email) and label (display name).
+      renderText({ node }) {
+        return `@${node.attrs.label ?? node.attrs.id}`
+      },
+      suggestion: {
+        char: '@',
+        // Synchronous filter — relies on members.search returning fast
+        // from the in-memory cache loaded above.
+        items: ({ query }) => {
+          if (!props.workspaceId) return []
+          return members.search(props.workspaceId, query, 5)
+        },
+        // Tiptap calls these four callbacks during the lifecycle of one
+        // mention attempt: start typing → updates → keypresses → exit.
+        render: () => ({
+          onStart: (componentProps) => {
+            mentionItems.value = componentProps.items as WorkspaceMember[]
+            mentionCommand.value = componentProps.command
+            updateMentionPos(componentProps.clientRect)
+            mentionOpen.value = true
+          },
+          onUpdate: (componentProps) => {
+            mentionItems.value = componentProps.items as WorkspaceMember[]
+            mentionCommand.value = componentProps.command
+            updateMentionPos(componentProps.clientRect)
+          },
+          onKeyDown: (componentProps) => {
+            // Escape closes the popup without inserting.
+            if (componentProps.event.key === 'Escape') {
+              mentionOpen.value = false
+              return true
+            }
+            // Defer arrow keys / Enter / Tab to the list component.
+            return mentionListRef.value?.onKeyDown(componentProps.event) ?? false
+          },
+          onExit: () => {
+            mentionOpen.value = false
+            mentionItems.value = []
+            mentionCommand.value = null
+          },
+        }),
+      },
+    }),
+  )
+}
+
+function updateMentionPos(rect: (() => DOMRect | null) | null | undefined) {
+  if (!rect) return
+  const r = rect()
+  if (!r) return
+  // Position the popup just below the @ caret.
+  mentionPos.value = {
+    top: r.bottom + 4,
+    left: r.left,
+  }
+}
+
 const editor = useEditor({
   content: props.modelValue ?? undefined,
   editable: props.editable,
-  extensions: [StarterKit, Placeholder.configure({ placeholder: props.placeholder })],
+  extensions,
   editorProps: {
     attributes: {
       class: contentClass.value,
@@ -218,6 +310,19 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
       Loading editor…
     </div>
   </div>
+
+  <!-- @mention popup. Teleported to body so it isn't clipped by the
+       editor's overflow-hidden. Position is fixed coordinates from the
+       caret rect so it follows scrolling within the drawer. -->
+  <Teleport to="body">
+    <div
+      v-if="mentionOpen && mentionCommand"
+      class="fixed z-50"
+      :style="{ top: `${mentionPos.top}px`, left: `${mentionPos.left}px` }"
+    >
+      <MentionList ref="mentionListRef" :items="mentionItems" :command="mentionCommand" />
+    </div>
+  </Teleport>
 </template>
 
 <style scoped>
@@ -232,5 +337,16 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
   float: left;
   height: 0;
   pointer-events: none;
+}
+
+/* Mention chip rendering. The Mention extension wraps each mention in
+   a <span data-type="mention"> with our HTMLAttributes class. */
+:deep(.asb-mention) {
+  background: #ede9fe;
+  color: #6d28d9;
+  border-radius: 9999px;
+  padding: 1px 6px;
+  font-weight: 500;
+  white-space: nowrap;
 }
 </style>

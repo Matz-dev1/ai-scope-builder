@@ -4,6 +4,7 @@ import { formatDistanceToNow } from 'date-fns'
 import type { Comment } from '@/stores/comments'
 import { useAuth } from '@/composables/useAuth'
 import RichEditor from '@/components/ui/RichEditor.vue'
+import CommentReactions from './CommentReactions.vue'
 
 const props = defineProps<{ comment: Comment }>()
 const emit = defineEmits<{ remove: [id: string] }>()
@@ -67,6 +68,10 @@ const body = computed(() => (props.comment.body ?? null) as object | null)
       </header>
 
       <RichEditor :model-value="body" :editable="false" :minimal="true" />
+
+      <div class="mt-1.5">
+        <CommentReactions :comment-id="comment.id" />
+      </div>
     </div>
   </article>
 </template>

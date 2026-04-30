@@ -3,11 +3,20 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { VueDraggable } from 'vue-draggable-plus'
 import { usePagesStore, type Page } from '@/stores/pages'
 
-const props = defineProps<{
-  workspaceId: string
-  /** ID of the currently open page, or null when none is selected. */
-  activePageId: string | null
-}>()
+// withDefaults because boolean props default to `false` in Vue 3 — using
+// it here for clarity (readOnly defaulting to false IS what we want, but
+// we make it explicit so future-me doesn't go hunting for the default).
+const props = withDefaults(
+  defineProps<{
+    workspaceId: string
+    /** ID of the currently open page, or null when none is selected. */
+    activePageId: string | null
+    /** When true: hide '+ New page', drag handles, rename and delete.
+     * Used for invited clients — they can navigate pages but not edit them. */
+    readOnly?: boolean
+  }>(),
+  { readOnly: false },
+)
 
 const emit = defineEmits<{
   select: [pageId: string]
@@ -120,6 +129,7 @@ async function onDelete(page: Page) {
     <div class="flex items-center justify-between px-2">
       <p class="text-xs font-semibold uppercase tracking-wider text-muted">Pages</p>
       <button
+        v-if="!props.readOnly"
         type="button"
         class="rounded p-1 text-muted transition hover:bg-slate-100 hover:text-ink disabled:opacity-50"
         title="New page"
@@ -136,13 +146,14 @@ async function onDelete(page: Page) {
     <p v-if="pages.loading" class="px-2 text-xs italic text-muted">Loading…</p>
 
     <p v-else-if="isEmpty" class="px-2 text-xs italic text-muted">
-      No pages yet. Click + to create one.
+      {{ props.readOnly ? 'No pages yet.' : 'No pages yet. Click + to create one.' }}
     </p>
 
     <VueDraggable
       v-else
       v-model="localList"
       :animation="150"
+      :disabled="props.readOnly"
       handle=".page-handle"
       class="flex flex-col gap-0.5"
       @end="onDragEnd"
@@ -154,6 +165,7 @@ async function onDelete(page: Page) {
         :class="page.id === activePageId ? 'bg-brand/10 text-brand' : 'text-ink hover:bg-slate-100'"
       >
         <span
+          v-if="!props.readOnly"
           class="page-handle cursor-grab select-none px-1 text-muted opacity-0 transition group-hover:opacity-100 active:cursor-grabbing"
           aria-hidden="true"
           title="Drag to reorder"
@@ -162,7 +174,7 @@ async function onDelete(page: Page) {
         </span>
 
         <input
-          v-if="renamingId === page.id"
+          v-if="!props.readOnly && renamingId === page.id"
           ref="renameInputRef"
           v-model="renameDraft"
           type="text"
@@ -176,14 +188,15 @@ async function onDelete(page: Page) {
           v-else
           type="button"
           class="min-w-0 flex-1 truncate text-left"
-          :title="`${page.title} (double-click to rename)`"
+          :title="props.readOnly ? page.title : `${page.title} (double-click to rename)`"
           @click="emit('select', page.id)"
-          @dblclick="startRename(page.id, page.title)"
+          @dblclick="!props.readOnly && startRename(page.id, page.title)"
         >
           {{ page.title }}
         </button>
 
         <button
+          v-if="!props.readOnly"
           type="button"
           class="rounded p-0.5 text-muted opacity-0 transition hover:bg-slate-200 hover:text-red-600 group-hover:opacity-100"
           aria-label="Delete page"

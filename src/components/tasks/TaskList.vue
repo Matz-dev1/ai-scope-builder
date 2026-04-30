@@ -10,7 +10,16 @@ import {
 } from '@/stores/tasks'
 import TaskCard from './TaskCard.vue'
 
-const props = defineProps<{ pageId: string }>()
+const props = withDefaults(
+  defineProps<{
+    pageId: string
+    /** When true: hide '+ New task', composer, drag handles, delete.
+     * Clients can still click cards to open the detail drawer (where
+     * they can read everything and post comments). */
+    readOnly?: boolean
+  }>(),
+  { readOnly: false },
+)
 const emit = defineEmits<{ open: [id: string] }>()
 
 const tasks = useTasksStore()
@@ -158,6 +167,7 @@ const totalTasks = computed(() => tasks.list.length)
     <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-6 py-3">
       <p class="text-sm text-muted">{{ totalTasks }} task<span v-if="totalTasks !== 1">s</span></p>
       <button
+        v-if="!props.readOnly"
         type="button"
         class="rounded-lg bg-brand px-3 py-1.5 text-sm font-medium text-white transition hover:bg-brand/90"
         @click="openComposer"
@@ -191,8 +201,8 @@ const totalTasks = computed(() => tasks.list.length)
           <span class="text-xs text-muted">{{ columns[status].length }}</span>
         </header>
 
-        <!-- Inline composer pinned to the Idea column -->
-        <div v-if="status === 'idea' && composerOpen" class="px-2 pb-2">
+        <!-- Inline composer pinned to the Idea column. Owner only. -->
+        <div v-if="!props.readOnly && status === 'idea' && composerOpen" class="px-2 pb-2">
           <form
             class="rounded-md bg-white p-2 shadow-sm ring-1 ring-brand/30"
             @submit.prevent="submitComposer"
@@ -229,6 +239,7 @@ const totalTasks = computed(() => tasks.list.length)
           v-model="columns[status]"
           :group="{ name: 'tasks', pull: true, put: true }"
           :animation="150"
+          :disabled="props.readOnly"
           ghost-class="opacity-50"
           chosen-class="ring-2 ring-brand"
           class="flex min-h-12 flex-1 flex-col gap-2 px-2 pb-3"
@@ -238,6 +249,7 @@ const totalTasks = computed(() => tasks.list.length)
             v-for="task in columns[status]"
             :key="task.id"
             :task="task"
+            :read-only="props.readOnly"
             @open="(id) => emit('open', id)"
             @remove="onRemove"
           />

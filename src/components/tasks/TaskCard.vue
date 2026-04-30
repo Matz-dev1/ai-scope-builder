@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { Task, TaskPriority } from '@/stores/tasks'
 
-const props = defineProps<{ task: Task }>()
+const props = withDefaults(defineProps<{ task: Task; readOnly?: boolean }>(), { readOnly: false })
 const emit = defineEmits<{ open: [id: string]; remove: [id: string] }>()
 
 const PRIORITY_DOT: Record<TaskPriority, { class: string; label: string }> = {
@@ -27,6 +27,7 @@ const dot = computed(() => PRIORITY_DOT[props.task.priority])
     />
     <p class="min-w-0 flex-1 break-words text-ink">{{ task.title }}</p>
     <button
+      v-if="!props.readOnly"
       type="button"
       class="rounded p-0.5 text-muted opacity-0 transition hover:bg-slate-100 hover:text-red-600 group-hover:opacity-100"
       aria-label="Delete task"

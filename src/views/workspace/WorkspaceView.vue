@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useWorkspacesStore, type Workspace } from '@/stores/workspaces'
 import { usePagesStore } from '@/stores/pages'
+import { useAuth } from '@/composables/useAuth'
 import PageSidebar from '@/components/workspace/PageSidebar.vue'
 import InvitationsModal from '@/components/workspace/InvitationsModal.vue'
 import TaskList from '@/components/tasks/TaskList.vue'
@@ -12,6 +13,7 @@ const route = useRoute()
 const router = useRouter()
 const workspaces = useWorkspacesStore()
 const pages = usePagesStore()
+const { user, signOut } = useAuth()
 
 const workspace = ref<Workspace | null>(null)
 const loading = ref(true)
@@ -25,6 +27,14 @@ const activeTaskId = ref<string | null>(null)
 
 /** Whether the "Invite client" modal is open. */
 const invitationsOpen = ref(false)
+
+/** Whether the dashboard should be reachable from this view. Owners get
+ * a "← Workspaces" back button + the dashboard route; clients (who
+ * don't own anything) just get a sign-out option. */
+const isOwner = computed(
+  () => !!workspace.value && !!user.value && workspace.value.owner_id === user.value.id,
+)
+const readOnly = computed(() => !isOwner.value)
 
 function onOpenTask(taskId: string) {
   activeTaskId.value = taskId
@@ -56,6 +66,18 @@ function onSelectPage(pageId: string) {
   activePageId.value = pageId || null
 }
 
+const signingOut = ref(false)
+async function onSignOut() {
+  if (signingOut.value) return
+  signingOut.value = true
+  try {
+    await signOut()
+    await router.replace('/login')
+  } finally {
+    signingOut.value = false
+  }
+}
+
 onMounted(load)
 watch(id, load)
 </script>
@@ -77,11 +99,20 @@ watch(id, load)
         It may have been deleted, or you don't have access to it.
       </p>
       <button
+        v-if="isOwner"
         type="button"
         class="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition hover:bg-brand/90"
         @click="router.replace('/')"
       >
         Back to dashboard
+      </button>
+      <button
+        v-else
+        type="button"
+        class="rounded-lg border border-slate-300 px-4 py-2 text-sm text-muted transition hover:bg-slate-50"
+        @click="onSignOut"
+      >
+        Sign out
       </button>
     </div>
 
@@ -91,6 +122,7 @@ watch(id, load)
       <aside class="flex w-56 shrink-0 flex-col border-r border-slate-200 bg-white">
         <div class="flex h-14 shrink-0 items-center gap-2 border-b border-slate-200 px-4">
           <button
+            v-if="isOwner"
             type="button"
             class="text-sm text-muted transition hover:text-ink"
             aria-label="Back to dashboard"
@@ -98,10 +130,12 @@ watch(id, load)
           >
             ← Workspaces
           </button>
+          <span v-else class="text-xs font-medium text-muted">Guest workspace</span>
         </div>
         <PageSidebar
           :workspace-id="workspace.id"
           :active-page-id="activePageId"
+          :read-only="readOnly"
           @select="onSelectPage"
         />
       </aside>
@@ -118,15 +152,31 @@ watch(id, load)
             </p>
           </div>
           <div class="flex items-center gap-3">
+            <span v-if="!isOwner" class="hidden text-xs text-muted sm:inline">
+              {{ user?.email }}
+            </span>
             <button
+              v-if="isOwner"
               type="button"
               class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-ink transition hover:border-brand hover:text-brand"
               @click="invitationsOpen = true"
             >
               + Invite client
             </button>
-            <span class="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800">
-              Phase 3 — invites live · client landing next
+            <button
+              v-else
+              type="button"
+              :disabled="signingOut"
+              class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-muted transition hover:bg-slate-50 disabled:opacity-60"
+              @click="onSignOut"
+            >
+              {{ signingOut ? 'Signing out…' : 'Sign out' }}
+            </button>
+            <span
+              v-if="!isOwner"
+              class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800"
+            >
+              Guest · read + comment
             </span>
           </div>
         </header>
@@ -136,13 +186,18 @@ watch(id, load)
             v-if="activePage"
             :key="activePage.id"
             :page-id="activePage.id"
+            :read-only="readOnly"
             @open="onOpenTask"
           />
           <div v-else class="flex flex-1 items-center justify-center px-6">
             <div class="max-w-md text-center">
               <p class="text-sm font-medium text-ink">No page selected</p>
               <p class="mt-1 text-sm text-muted">
-                Create or select a page in the sidebar to manage tasks.
+                {{
+                  isOwner
+                    ? 'Create or select a page in the sidebar to manage tasks.'
+                    : 'Pick a page in the sidebar to see its tasks and add comments.'
+                }}
               </p>
             </div>
           </div>
@@ -155,12 +210,13 @@ watch(id, load)
       v-if="activeTaskId && workspace"
       :task-id="activeTaskId"
       :workspace-id="workspace.id"
+      :read-only="readOnly"
       @close="onCloseTask"
     />
 
-    <!-- Invitations modal -->
+    <!-- Invitations modal — owner only -->
     <InvitationsModal
-      v-if="workspace"
+      v-if="workspace && isOwner"
       :open="invitationsOpen"
       :workspace-id="workspace.id"
       @close="invitationsOpen = false"

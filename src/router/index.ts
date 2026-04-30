@@ -17,6 +17,15 @@ const routes: RouteRecordRaw[] = [
     meta: { public: true },
   },
   {
+    // Client onboarding via invite link. Public route — visitors hit
+    // it before authentication. The view itself drives the magic-link
+    // flow + token redemption + redirect into /w/:workspace_id.
+    path: '/c/:token',
+    name: 'client-landing',
+    component: () => import('@/views/client/ClientLandingView.vue'),
+    meta: { public: true },
+  },
+  {
     path: '/',
     name: 'dashboard',
     component: () => import('@/views/dashboard/DashboardView.vue'),

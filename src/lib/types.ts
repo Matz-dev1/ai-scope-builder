@@ -361,6 +361,16 @@ export type Database = {
     }
     Functions: {
       has_workspace_access: { Args: { ws: string }; Returns: boolean }
+      invitation_by_token: {
+        Args: { invite_token: string }
+        Returns: {
+          email: string
+          expires_at: string
+          is_active: boolean
+          workspace_id: string
+          workspace_name: string
+        }[]
+      }
       is_owner: { Args: { ws: string }; Returns: boolean }
       shares_workspace_with: { Args: { other_user: string }; Returns: boolean }
     }

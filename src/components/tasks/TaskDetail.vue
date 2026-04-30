@@ -13,7 +13,17 @@ import RichEditor from '@/components/ui/RichEditor.vue'
 import CommentThread from '@/components/comments/CommentThread.vue'
 import FileDropzone from '@/components/ui/FileDropzone.vue'
 
-const props = defineProps<{ taskId: string; workspaceId: string }>()
+const props = withDefaults(
+  defineProps<{
+    taskId: string
+    workspaceId: string
+    /** When true: title is read-only, status/priority pills are disabled,
+     * description editor is read-only. Comments + reactions + file
+     * uploads stay enabled — that's how clients participate. */
+    readOnly?: boolean
+  }>(),
+  { readOnly: false },
+)
 const emit = defineEmits<{ close: [] }>()
 
 const tasks = useTasksStore()
@@ -152,7 +162,8 @@ const PRIORITIES: { value: TaskPriority; label: string; class: string }[] = [
             v-model="titleDraft"
             type="text"
             placeholder="Untitled"
-            class="w-full rounded-md border-transparent bg-transparent px-1 py-1 text-xl font-semibold text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+            :readonly="props.readOnly"
+            class="w-full rounded-md border-transparent bg-transparent px-1 py-1 text-xl font-semibold text-ink outline-none read-only:cursor-default focus:border-brand focus:ring-2 focus:ring-brand/20 read-only:focus:ring-0"
           />
 
           <!-- Status / priority / meta -->
@@ -163,11 +174,12 @@ const PRIORITIES: { value: TaskPriority; label: string; class: string }[] = [
                 v-for="s in TASK_STATUSES"
                 :key="s"
                 type="button"
-                class="rounded-full border px-2 py-0.5 text-xs transition"
+                :disabled="props.readOnly"
+                class="rounded-full border px-2 py-0.5 text-xs transition disabled:cursor-not-allowed disabled:opacity-60"
                 :class="
                   task.status === s
                     ? 'border-brand bg-brand text-white'
-                    : 'border-slate-300 text-muted hover:bg-slate-100'
+                    : 'border-slate-300 text-muted enabled:hover:bg-slate-100'
                 "
                 @click="setStatus(s)"
               >
@@ -181,11 +193,12 @@ const PRIORITIES: { value: TaskPriority; label: string; class: string }[] = [
                 v-for="p in PRIORITIES"
                 :key="p.value"
                 type="button"
-                class="flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs transition"
+                :disabled="props.readOnly"
+                class="flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs transition disabled:cursor-not-allowed disabled:opacity-60"
                 :class="
                   task.priority === p.value
                     ? 'border-brand bg-brand/10 text-brand'
-                    : 'border-slate-300 text-muted hover:bg-slate-100'
+                    : 'border-slate-300 text-muted enabled:hover:bg-slate-100'
                 "
                 @click="setPriority(p.value)"
               >
@@ -205,6 +218,8 @@ const PRIORITIES: { value: TaskPriority; label: string; class: string }[] = [
             </p>
             <RichEditor
               v-model="descriptionDraft"
+              :editable="!props.readOnly"
+              :minimal="props.readOnly"
               placeholder="Notes, requirements, acceptance criteria…"
             />
           </div>

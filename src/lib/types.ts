@@ -83,6 +83,8 @@ export type Database = {
           created_at: string
           id: string
           mime: string | null
+          parent_id: string | null
+          parent_type: string | null
           size_bytes: number | null
           storage_path: string
           uploaded_by: string | null
@@ -92,6 +94,8 @@ export type Database = {
           created_at?: string
           id?: string
           mime?: string | null
+          parent_id?: string | null
+          parent_type?: string | null
           size_bytes?: number | null
           storage_path: string
           uploaded_by?: string | null
@@ -101,6 +105,8 @@ export type Database = {
           created_at?: string
           id?: string
           mime?: string | null
+          parent_id?: string | null
+          parent_type?: string | null
           size_bytes?: number | null
           storage_path?: string
           uploaded_by?: string | null

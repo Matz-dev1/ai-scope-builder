@@ -11,6 +11,7 @@ import {
 import type { Json } from '@/lib/types'
 import RichEditor from '@/components/ui/RichEditor.vue'
 import CommentThread from '@/components/comments/CommentThread.vue'
+import FileDropzone from '@/components/ui/FileDropzone.vue'
 
 const props = defineProps<{ taskId: string; workspaceId: string }>()
 const emit = defineEmits<{ close: [] }>()
@@ -215,10 +216,8 @@ const PRIORITIES: { value: TaskPriority; label: string; class: string }[] = [
             :workspace-id="props.workspaceId"
           />
 
-          <!-- Attachments placeholder until §4.8 -->
-          <div class="rounded-md border-2 border-dashed border-slate-200 p-3 text-center">
-            <p class="text-xs italic text-muted">Attachments land in §4.8</p>
-          </div>
+          <!-- Attachments -->
+          <FileDropzone :workspace-id="props.workspaceId" parent-type="task" :parent-id="task.id" />
         </section>
       </div>
     </aside>

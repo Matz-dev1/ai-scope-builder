@@ -3,14 +3,21 @@
 // "Initialising login role..." line that the CLI prints to stdout.
 import { spawnSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 
 const out = './src/lib/types.ts'
 
-// shell:true is required on Windows so npx is resolved via PATHEXT (npx.cmd).
-// Args are static here (not user-supplied), so the Node DeprecationWarning
-// about unescaped args is not a security concern in this script.
-const r = spawnSync('npx', ['supabase', 'gen', 'types', 'typescript', '--linked'], {
-  shell: true,
+// Use the locally-installed supabase binary (devDependency) rather than
+// `npx supabase`. npx caches its own copy under %LOCALAPPDATA%\npm-cache,
+// which on Windows is prone to file-locking by Defender / antivirus and
+// fails with "Odmowa dostępu" / Access denied. The local dep is in our
+// own node_modules, owned by the project, and works reliably.
+const cli = resolve(
+  process.cwd(),
+  'node_modules/supabase/bin/supabase' + (process.platform === 'win32' ? '.exe' : ''),
+)
+
+const r = spawnSync(cli, ['gen', 'types', 'typescript', '--linked'], {
   encoding: 'utf8',
 })
 

@@ -1,0 +1,221 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
+import { useFilesStore, type FileParentType, type FileRecord } from '@/stores/files'
+
+const props = defineProps<{
+  workspaceId: string
+  parentType: FileParentType
+  parentId: string
+}>()
+
+const files = useFilesStore()
+
+const list = files.listFor(props.parentType, props.parentId)
+
+onMounted(() => files.loadFor(props.parentType, props.parentId))
+
+watch(
+  () => [props.parentType, props.parentId],
+  ([nextType, nextId], [prevType, prevId]) => {
+    if (nextType !== prevType || nextId !== prevId) {
+      files.loadFor(nextType as FileParentType, nextId)
+    }
+  },
+)
+
+// ---------- upload UI ----------
+const dragOver = ref(false)
+const uploading = ref(false)
+const uploadError = ref('')
+
+async function handleFiles(fileList: FileList | File[]) {
+  if (!fileList.length || uploading.value) return
+  uploading.value = true
+  uploadError.value = ''
+  try {
+    for (const file of fileList) {
+      await files.upload(file, {
+        workspaceId: props.workspaceId,
+        parentType: props.parentType,
+        parentId: props.parentId,
+      })
+    }
+  } catch (err) {
+    uploadError.value = err instanceof Error ? err.message : 'Upload failed'
+  } finally {
+    uploading.value = false
+  }
+}
+
+function onDrop(e: DragEvent) {
+  dragOver.value = false
+  const dropped = e.dataTransfer?.files
+  if (dropped && dropped.length) handleFiles(dropped)
+}
+
+function onPickerChange(e: Event) {
+  const input = e.target as HTMLInputElement
+  if (input.files) handleFiles(input.files)
+  // Reset so the same file can be re-uploaded.
+  input.value = ''
+}
+
+async function onRemove(file: FileRecord) {
+  if (!confirm('Delete this attachment?')) return
+  try {
+    await files.remove(file)
+  } catch (err) {
+    console.error('[files] remove failed:', err)
+  }
+}
+
+// ---------- previews ----------
+/** Map file id -> resolved signed URL. Refreshed on file list change. */
+const signedUrls = ref<Record<string, string>>({})
+
+watch(
+  list,
+  async (next) => {
+    const newMap: Record<string, string> = {}
+    await Promise.all(
+      next.map(async (f) => {
+        const existing = signedUrls.value[f.id]
+        if (existing) {
+          newMap[f.id] = existing
+          return
+        }
+        const url = await files.signedUrl(f.storage_path)
+        if (url) newMap[f.id] = url
+      }),
+    )
+    signedUrls.value = newMap
+  },
+  { immediate: true },
+)
+
+function kindOf(file: FileRecord): 'image' | 'video' | 'audio' | 'other' {
+  const m = file.mime ?? ''
+  if (m.startsWith('image/')) return 'image'
+  if (m.startsWith('video/')) return 'video'
+  if (m.startsWith('audio/')) return 'audio'
+  return 'other'
+}
+
+function fileName(file: FileRecord): string {
+  // storage_path = "<workspace_id>/<file_id>.<ext>" — there's no original
+  // name in the DB. Show "<file_id>.<ext>" so the user can at least tell
+  // them apart. Phase 2.5+ will store the original name in metadata.
+  const slash = file.storage_path.lastIndexOf('/')
+  return slash >= 0 ? file.storage_path.slice(slash + 1) : file.storage_path
+}
+
+function humanSize(bytes: number | null): string {
+  if (bytes == null) return ''
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}
+
+const hasFiles = computed(() => list.value.length > 0)
+</script>
+
+<template>
+  <section class="flex flex-col gap-3">
+    <header class="flex items-baseline justify-between">
+      <p class="text-xs font-semibold uppercase tracking-wider text-muted">Attachments</p>
+      <p v-if="hasFiles" class="text-xs text-muted">
+        {{ list.length }} file<span v-if="list.length !== 1">s</span>
+      </p>
+    </header>
+
+    <!-- Existing files -->
+    <ul v-if="hasFiles" class="grid grid-cols-2 gap-2">
+      <li
+        v-for="file in list"
+        :key="file.id"
+        class="group relative overflow-hidden rounded-lg ring-1 ring-slate-200"
+      >
+        <div class="aspect-video bg-slate-100">
+          <template v-if="kindOf(file) === 'image' && signedUrls[file.id]">
+            <img
+              :src="signedUrls[file.id]"
+              :alt="fileName(file)"
+              class="h-full w-full object-cover"
+              loading="lazy"
+            />
+          </template>
+          <template v-else-if="kindOf(file) === 'video' && signedUrls[file.id]">
+            <video
+              :src="signedUrls[file.id]"
+              class="h-full w-full object-cover"
+              controls
+              preload="metadata"
+            />
+          </template>
+          <template v-else-if="kindOf(file) === 'audio' && signedUrls[file.id]">
+            <div class="flex h-full items-center justify-center px-2">
+              <audio :src="signedUrls[file.id]" controls class="w-full" />
+            </div>
+          </template>
+          <template v-else>
+            <div class="flex h-full flex-col items-center justify-center text-muted">
+              <span class="text-2xl" aria-hidden="true">📄</span>
+              <span class="mt-1 text-[10px] uppercase">{{ file.mime ?? 'file' }}</span>
+            </div>
+          </template>
+        </div>
+
+        <div
+          class="flex items-center justify-between gap-1 border-t border-slate-200 bg-white px-2 py-1"
+        >
+          <a
+            v-if="signedUrls[file.id]"
+            :href="signedUrls[file.id]"
+            :download="fileName(file)"
+            target="_blank"
+            rel="noopener"
+            class="min-w-0 flex-1 truncate text-xs text-muted hover:text-brand"
+            :title="fileName(file)"
+          >
+            {{ fileName(file) }}
+          </a>
+          <span v-else class="min-w-0 flex-1 truncate text-xs text-muted">
+            {{ fileName(file) }}
+          </span>
+          <span class="shrink-0 text-[10px] text-muted">{{ humanSize(file.size_bytes) }}</span>
+          <button
+            type="button"
+            class="rounded p-0.5 text-muted opacity-0 transition hover:bg-slate-100 hover:text-red-600 group-hover:opacity-100"
+            aria-label="Delete attachment"
+            title="Delete"
+            @click="onRemove(file)"
+          >
+            ×
+          </button>
+        </div>
+      </li>
+    </ul>
+
+    <!-- Dropzone -->
+    <label
+      class="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed px-4 py-6 text-center transition"
+      :class="
+        dragOver
+          ? 'border-brand bg-brand/5 text-brand'
+          : 'border-slate-300 text-muted hover:border-brand/50 hover:bg-slate-50'
+      "
+      @dragenter.prevent="dragOver = true"
+      @dragover.prevent="dragOver = true"
+      @dragleave.prevent="dragOver = false"
+      @drop.prevent="onDrop"
+    >
+      <input type="file" multiple class="sr-only" @change="onPickerChange" />
+      <span class="text-sm font-medium">
+        {{ uploading ? 'Uploading…' : 'Drop files here or click to upload' }}
+      </span>
+      <span class="text-xs">Images, video, audio, anything else.</span>
+    </label>
+
+    <p v-if="uploadError" class="text-sm text-red-600" role="alert">{{ uploadError }}</p>
+  </section>
+</template>

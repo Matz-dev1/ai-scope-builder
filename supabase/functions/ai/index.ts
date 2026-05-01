@@ -20,19 +20,26 @@
  *      recent comments (last 50). This is what makes the AI
  *      actually useful — it can answer "what did the client
  *      flag last?" or "summarize the homepage scope".
- *   5. Call OpenAI (gpt-4o-mini). Insert/update the assistant
- *      row with the response, status='complete'. On failure,
- *      flip status='failed' with the error.
+ *   5. Call Google Gemini (gemini-1.5-flash). Insert/update the
+ *      assistant row with the response, status='complete'. On
+ *      failure, flip status='failed' with the error.
  *   6. Return the assistant row to the caller (the realtime
  *      UPDATE will arrive in parallel; the response is for
  *      callers that want a synchronous result).
  *
+ * Why Gemini over OpenAI: Google's free tier on
+ * gemini-1.5-flash doesn't require billing setup (1500
+ * requests/day, 15/min). Quality is on par with gpt-4o-mini for
+ * chat / summarization. Swapping back to OpenAI is mostly
+ * replacing callGemini with the previous callOpenAi shape.
+ *
  * Env vars (Edge Function secrets):
  *   SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY —
  *     auto-populated.
- *   OPENAI_API_KEY — required. Set this in the Supabase dashboard
- *     (Edge Functions → Secrets) before invoking.
- *   OPENAI_MODEL — optional override; defaults to gpt-4o-mini.
+ *   GOOGLE_API_KEY — required. Get one (no billing) at
+ *     https://aistudio.google.com/apikey, then set in the
+ *     Supabase dashboard (Edge Functions → Secrets).
+ *   GOOGLE_MODEL — optional override; defaults to gemini-1.5-flash.
  */
 
 // deno-lint-ignore-file no-explicit-any
@@ -42,8 +49,8 @@ import { createClient } from 'jsr:@supabase/supabase-js@2'
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? ''
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-const OPENAI_API_KEY = Deno.env.get('OPENAI_API_KEY') ?? ''
-const OPENAI_MODEL = Deno.env.get('OPENAI_MODEL') ?? 'gpt-4o-mini'
+const GOOGLE_API_KEY = Deno.env.get('GOOGLE_API_KEY') ?? ''
+const GOOGLE_MODEL = Deno.env.get('GOOGLE_MODEL') ?? 'gemini-1.5-flash'
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -57,8 +64,13 @@ interface AiRequest {
   content: string
 }
 
-interface OpenAiMessage {
-  role: 'system' | 'user' | 'assistant'
+/** Conversation turn shape we hand to callGemini. Matches our
+ * historical OpenAI-flavored shape; the Gemini call translates
+ * the role names ('assistant' → 'model') and wraps `content` in
+ * Gemini's {parts: [{text}]} envelope. Keeping our internal
+ * shape simple makes it easy to switch providers again later. */
+interface ChatTurn {
+  role: 'user' | 'assistant'
   content: string
 }
 
@@ -70,8 +82,8 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: 'Method not allowed' }, 405)
   }
 
-  if (!OPENAI_API_KEY) {
-    return jsonResponse({ error: 'OPENAI_API_KEY is not configured on the server' }, 500)
+  if (!GOOGLE_API_KEY) {
+    return jsonResponse({ error: 'GOOGLE_API_KEY is not configured on the server' }, 500)
   }
 
   // ----- 1. Authn -----
@@ -189,22 +201,21 @@ Deno.serve(async (req) => {
     .limit(40)
   if (histErr) return failAssistant(histErr.message)
 
-  const historyMessages: OpenAiMessage[] = (history ?? [])
+  const historyTurns: ChatTurn[] = (history ?? [])
     .filter((m) => m.status === 'complete')
     .map((m) => ({
       role: m.role === 'user' ? 'user' : 'assistant',
       content: m.content,
     }))
 
-  // ----- 7. Call OpenAI -----
+  // ----- 7. Call Gemini -----
   const systemPrompt = buildSystemPrompt(scope, ws.name, context)
-  const messages: OpenAiMessage[] = [{ role: 'system', content: systemPrompt }, ...historyMessages]
 
   let assistantText: string
   try {
-    assistantText = await callOpenAi(messages)
+    assistantText = await callGemini(systemPrompt, historyTurns)
   } catch (err: any) {
-    return failAssistant(`OpenAI call failed: ${err?.message ?? 'unknown'}`)
+    return failAssistant(`Gemini call failed: ${err?.message ?? 'unknown'}`)
   }
 
   // ----- 8. Update placeholder with the response -----
@@ -381,30 +392,61 @@ function tiptapToText(node: any): string {
 }
 
 /**
- * Call OpenAI's chat-completions endpoint. v1 is non-streaming;
- * we send the whole message array and read the whole response.
+ * Call Google Gemini's generateContent endpoint. Differences from
+ * OpenAI's API:
+ *  - System prompt goes in `systemInstruction` (its own field)
+ *    rather than as the first message.
+ *  - Assistant role is named "model" not "assistant".
+ *  - Each turn's content goes in {parts: [{text}]} rather than a
+ *    plain `content` string.
+ *  - Temperature etc. live under `generationConfig`.
+ *
+ * The translation happens here so the rest of the function keeps
+ * dealing with our internal ChatTurn shape.
+ *
+ * Non-streaming for v1.
  */
-async function callOpenAi(messages: OpenAiMessage[]): Promise<string> {
-  const resp = await fetch('https://api.openai.com/v1/chat/completions', {
+async function callGemini(systemPrompt: string, turns: ChatTurn[]): Promise<string> {
+  // Gemini disallows an assistant ("model") turn at the very start
+  // of the contents array. Drop any leading model turns to be
+  // safe (shouldn't happen given how we build history, but cheap
+  // to guard against).
+  let i = 0
+  while (i < turns.length && turns[i].role !== 'user') i++
+  const contents = turns.slice(i).map((t) => ({
+    role: t.role === 'user' ? 'user' : 'model',
+    parts: [{ text: t.content }],
+  }))
+
+  const url =
+    `https://generativelanguage.googleapis.com/v1beta/models/${GOOGLE_MODEL}:generateContent` +
+    `?key=${encodeURIComponent(GOOGLE_API_KEY)}`
+
+  const resp = await fetch(url, {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${OPENAI_API_KEY}`,
-      'Content-Type': 'application/json',
-    },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      model: OPENAI_MODEL,
-      messages,
-      temperature: 0.7,
+      systemInstruction: { parts: [{ text: systemPrompt }] },
+      contents,
+      generationConfig: {
+        temperature: 0.7,
+      },
     }),
   })
+
   if (!resp.ok) {
     const text = await resp.text()
-    throw new Error(`OpenAI ${resp.status}: ${text.slice(0, 400)}`)
+    throw new Error(`Gemini ${resp.status}: ${text.slice(0, 400)}`)
   }
   const json: any = await resp.json()
-  const content = json?.choices?.[0]?.message?.content
+  const content: string | undefined = json?.candidates?.[0]?.content?.parts?.[0]?.text
   if (typeof content !== 'string' || !content) {
-    throw new Error('OpenAI returned no content')
+    // Gemini returns finishReason='SAFETY' or similar on blocked
+    // outputs — surface that as a useful error.
+    const reason = json?.candidates?.[0]?.finishReason
+    throw new Error(
+      reason ? `Gemini returned no content (finishReason=${reason})` : 'Gemini returned no content',
+    )
   }
   return content
 }

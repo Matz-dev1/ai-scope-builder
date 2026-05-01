@@ -226,9 +226,11 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string | null
+          height_pct: number | null
           id: string
           resolved: boolean
           url: string
+          width_pct: number | null
           workspace_id: string
           x_pct: number
           y_pct: number
@@ -236,9 +238,11 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by?: string | null
+          height_pct?: number | null
           id?: string
           resolved?: boolean
           url: string
+          width_pct?: number | null
           workspace_id: string
           x_pct: number
           y_pct: number
@@ -246,9 +250,11 @@ export type Database = {
         Update: {
           created_at?: string
           created_by?: string | null
+          height_pct?: number | null
           id?: string
           resolved?: boolean
           url?: string
+          width_pct?: number | null
           workspace_id?: string
           x_pct?: number
           y_pct?: number

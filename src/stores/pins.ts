@@ -16,6 +16,11 @@ export interface PreviewPin {
   x_pct: number
   /** Vertical position as a percentage of the iframe viewport height (0-100). */
   y_pct: number
+  /** Width as a percentage of the iframe viewport width. NULL for
+   * point pins; non-null for rectangle (region) pins. Paired with
+   * height_pct via DB CHECK — either both set or both null. */
+  width_pct: number | null
+  height_pct: number | null
   resolved: boolean
   created_at: string
 }
@@ -26,7 +31,16 @@ interface PinInsert {
   url: string
   x_pct: number
   y_pct: number
+  width_pct?: number | null
+  height_pct?: number | null
   resolved?: boolean
+}
+
+/** True when the pin defines a rectangle. Use this to render region
+ * vs point variants without re-checking both dimension fields each
+ * time. */
+export function isRegionPin(pin: PreviewPin): boolean {
+  return pin.width_pct !== null && pin.height_pct !== null
 }
 
 interface PinUpdate {
@@ -68,12 +82,17 @@ export const usePinsStore = defineStore('pins', () => {
   }
 
   /** Drop a new pin. Returns the inserted row so the caller can
-   * immediately open its comment thread. */
+   * immediately open its comment thread. Set widthPct + heightPct
+   * (both required together) to create a region/rectangle pin
+   * anchored at (xPct, yPct) as the top-left corner. Omit them for
+   * a point pin. */
   async function create(args: {
     workspaceId: string
     url: string
     xPct: number
     yPct: number
+    widthPct?: number | null
+    heightPct?: number | null
   }): Promise<PreviewPin> {
     const { data: userResp } = await supabase.auth.getUser()
     const createdBy = userResp.user?.id ?? null
@@ -83,6 +102,8 @@ export const usePinsStore = defineStore('pins', () => {
       url: args.url,
       x_pct: args.xPct,
       y_pct: args.yPct,
+      width_pct: args.widthPct ?? null,
+      height_pct: args.heightPct ?? null,
     }
     const { data, error: err } = await supabase
       .from('preview_pins')

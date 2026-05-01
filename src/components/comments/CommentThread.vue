@@ -15,7 +15,13 @@ const props = defineProps<{
 const comments = useCommentsStore()
 const reactions = useReactionsStore()
 
-const list = comments.listFor(props.parentType, props.parentId)
+// list is a fresh computed that reads props.parentType / .parentId
+// on every access. The previous version used comments.listFor(),
+// which captures the values at setup time — when the parent
+// switched (e.g. clicking between preview pins) the computed kept
+// returning the FIRST parent's comments. Reading props.* inside the
+// computed body fixes the binding to the current props.
+const list = computed(() => comments.byParent[`${props.parentType}:${props.parentId}`] ?? [])
 
 async function loadAll() {
   await comments.loadFor(props.parentType, props.parentId)

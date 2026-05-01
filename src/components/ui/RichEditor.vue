@@ -6,7 +6,6 @@ import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
 import Mention from '@tiptap/extension-mention'
 import CodeBlock from '@tiptap/extension-code-block'
-import { BubbleMenuPlugin } from '@tiptap/extension-bubble-menu'
 import { DragHandle } from '@tiptap/extension-drag-handle-vue-3'
 import CodeBlockView from '@/components/ui/CodeBlockView.vue'
 import { useMembersStore, type WorkspaceMember } from '@/stores/members'
@@ -531,6 +530,82 @@ function applyMark(mark: 'bold' | 'italic' | 'strike' | 'code') {
   closeBlockMenu()
 }
 
+/** Convert the block under the drag handle to another type. Heading
+ * is parameterized by level; the rest are fixed. We use setNode for
+ * paragraph/heading (clean replace) and toggleX for list/quote/code-
+ * block since those wrap rather than replace. */
+type TurnIntoTarget =
+  | 'paragraph'
+  | 'h1'
+  | 'h2'
+  | 'h3'
+  | 'bulletList'
+  | 'orderedList'
+  | 'blockquote'
+  | 'codeBlock'
+
+function turnInto(target: TurnIntoTarget) {
+  const ed = editor.value
+  const pos = dragNodePos.value
+  if (!ed || pos === null) {
+    closeBlockMenu()
+    return
+  }
+  // Place cursor inside the block first; commands operate on the
+  // current selection's parent node.
+  const chain = ed
+    .chain()
+    .focus()
+    .setTextSelection(pos + 1)
+  switch (target) {
+    case 'paragraph':
+      chain.setNode('paragraph').run()
+      break
+    case 'h1':
+      chain.setNode('heading', { level: 1 }).run()
+      break
+    case 'h2':
+      chain.setNode('heading', { level: 2 }).run()
+      break
+    case 'h3':
+      chain.setNode('heading', { level: 3 }).run()
+      break
+    case 'bulletList':
+      chain.toggleBulletList().run()
+      break
+    case 'orderedList':
+      chain.toggleOrderedList().run()
+      break
+    case 'blockquote':
+      chain.toggleBlockquote().run()
+      break
+    case 'codeBlock':
+      chain.toggleCodeBlock().run()
+      break
+  }
+  closeBlockMenu()
+}
+
+/** Insert a serialized copy of the block immediately after the
+ * original. Works for atomic blocks (image, taskEmbed, pageLink)
+ * and content blocks alike — Tiptap handles the schema round-trip. */
+function duplicateBlock() {
+  const ed = editor.value
+  const pos = dragNodePos.value
+  if (!ed || pos === null) {
+    closeBlockMenu()
+    return
+  }
+  const node = ed.state.doc.nodeAt(pos)
+  if (!node) {
+    closeBlockMenu()
+    return
+  }
+  const insertAt = pos + node.nodeSize
+  ed.chain().focus().insertContentAt(insertAt, node.toJSON()).run()
+  closeBlockMenu()
+}
+
 function deleteBlock() {
   const ed = editor.value
   const pos = dragNodePos.value
@@ -541,43 +616,6 @@ function deleteBlock() {
   ed.chain().focus().setNodeSelection(pos).deleteSelection().run()
   closeBlockMenu()
 }
-
-// ---------- bubble menu (page-canvas only) ----------
-// In bare mode the inline toolbar above the body is hidden — the
-// bubble menu replaces it. We register the plugin imperatively after
-// both the editor instance and our menu element are mounted, since
-// useEditor's instance ref isn't populated at script-setup time.
-const bubbleEl = ref<HTMLElement | null>(null)
-let bubbleRegistered = false
-
-watch(
-  [editor, bubbleEl],
-  ([ed, el]) => {
-    if (!props.bare || bubbleRegistered) return
-    if (!ed || !el) return
-    ed.registerPlugin(
-      BubbleMenuPlugin({
-        pluginKey: 'asbBubbleMenu',
-        editor: ed,
-        element: el,
-        // Show only on a real text selection inside an editable doc,
-        // and never inside code blocks (no formatting available there).
-        shouldShow: ({ editor: e, from, to }) => {
-          if (!e.isEditable) return false
-          if (from === to) return false
-          if (e.isActive('codeBlock')) return false
-          return true
-        },
-        options: {
-          placement: 'top',
-          offset: 8,
-        },
-      }),
-    )
-    bubbleRegistered = true
-  },
-  { immediate: true },
-)
 
 onBeforeUnmount(() => {
   closeBlockMenu()
@@ -611,17 +649,11 @@ function toggleStrike() {
 function toggleCode() {
   editor.value?.chain().focus().toggleCode().run()
 }
-function toggleHeading(level: 1 | 2 | 3) {
-  editor.value?.chain().focus().toggleHeading({ level }).run()
-}
 function toggleBulletList() {
   editor.value?.chain().focus().toggleBulletList().run()
 }
 function toggleOrderedList() {
   editor.value?.chain().focus().toggleOrderedList().run()
-}
-function toggleBlockquote() {
-  editor.value?.chain().focus().toggleBlockquote().run()
 }
 
 const BTN_BASE =
@@ -631,8 +663,9 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
 
 <template>
   <div :class="wrapperClass">
-    <!-- Inline toolbar — hidden in bare (page-canvas) mode where the
-         floating bubble menu + slash command take its place.
+    <!-- Inline toolbar — hidden in bare (page-canvas) mode, which
+         drives all formatting through the per-block ⋯ menu and the
+         slash command instead.
          CRITICAL: every button uses @mousedown.prevent to keep the
          editor focused. Without it, clicking a button blurs the
          editor before the click handler runs, the selection
@@ -641,8 +674,8 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
          with no selection still affects future typing — block
          commands need a real selection in the doc.
          Toolbar is intentionally compact: marks + lists only.
-         Headings, blockquotes and code blocks live in pages
-         (bubble menu + slash command) where they belong. -->
+         Headings, blockquotes and code blocks live in pages where
+         they belong. -->
     <div v-if="!minimal && !bare && editor" :class="toolbarClass">
       <button
         type="button"
@@ -749,15 +782,25 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
       </button>
     </DragHandle>
 
-    <!-- Block-options popover. Items operate on the block currently
-         under the drag handle (captured via onNodeChange). -->
+    <!-- Block-options popover. The single canonical formatting
+         surface for the page editor — the bubble-on-selection
+         menu was removed in favor of this. Sections:
+           Format        — apply marks to the whole block
+           Turn into     — convert the block to a different type
+           Actions       — duplicate, delete
+         Keyboard shortcuts (Ctrl/Cmd+B, etc.) still work for
+         in-text mark toggling on a partial selection — Tiptap
+         binds those by default. -->
     <Teleport to="body">
       <div
         v-if="blockMenuOpen"
         data-block-menu="true"
-        class="fixed z-50 flex w-44 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+        class="fixed z-50 flex max-h-[24rem] w-56 flex-col overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
         :style="{ top: `${blockMenuPos.top}px`, left: `${blockMenuPos.left}px` }"
       >
+        <p class="px-3 pt-1 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted">
+          Format
+        </p>
         <button
           type="button"
           class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-slate-50"
@@ -794,7 +837,97 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
           <span aria-hidden="true" class="w-5 font-mono text-[11px]">{ }</span>
           <span>Inline code</span>
         </button>
+
         <div class="my-1 border-t border-slate-200" />
+        <p class="px-3 pt-1 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted">
+          Turn into
+        </p>
+        <button
+          type="button"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-slate-50"
+          @mousedown.prevent
+          @click="turnInto('paragraph')"
+        >
+          <span aria-hidden="true" class="w-5 text-xs">¶</span>
+          <span>Text</span>
+        </button>
+        <button
+          type="button"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-slate-50"
+          @mousedown.prevent
+          @click="turnInto('h1')"
+        >
+          <span aria-hidden="true" class="w-5 text-xs font-bold">H1</span>
+          <span>Heading 1</span>
+        </button>
+        <button
+          type="button"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-slate-50"
+          @mousedown.prevent
+          @click="turnInto('h2')"
+        >
+          <span aria-hidden="true" class="w-5 text-xs font-bold">H2</span>
+          <span>Heading 2</span>
+        </button>
+        <button
+          type="button"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-slate-50"
+          @mousedown.prevent
+          @click="turnInto('h3')"
+        >
+          <span aria-hidden="true" class="w-5 text-xs font-bold">H3</span>
+          <span>Heading 3</span>
+        </button>
+        <button
+          type="button"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-slate-50"
+          @mousedown.prevent
+          @click="turnInto('bulletList')"
+        >
+          <span aria-hidden="true" class="w-5">•</span>
+          <span>Bulleted list</span>
+        </button>
+        <button
+          type="button"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-slate-50"
+          @mousedown.prevent
+          @click="turnInto('orderedList')"
+        >
+          <span aria-hidden="true" class="w-5 text-xs">1.</span>
+          <span>Numbered list</span>
+        </button>
+        <button
+          type="button"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-slate-50"
+          @mousedown.prevent
+          @click="turnInto('blockquote')"
+        >
+          <span aria-hidden="true" class="w-5">❝</span>
+          <span>Quote</span>
+        </button>
+        <button
+          type="button"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-slate-50"
+          @mousedown.prevent
+          @click="turnInto('codeBlock')"
+        >
+          <span aria-hidden="true" class="w-5 font-mono text-[11px]">{ }</span>
+          <span>Code block</span>
+        </button>
+
+        <div class="my-1 border-t border-slate-200" />
+        <p class="px-3 pt-1 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted">
+          Actions
+        </p>
+        <button
+          type="button"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-slate-50"
+          @mousedown.prevent
+          @click="duplicateBlock"
+        >
+          <span aria-hidden="true" class="w-5">⧉</span>
+          <span>Duplicate</span>
+        </button>
         <button
           type="button"
           class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-red-600 transition hover:bg-red-50"
@@ -807,90 +940,6 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
       </div>
     </Teleport>
   </div>
-
-  <!-- Bubble menu — only used in bare mode. The DOM element is always
-       in the page so BubbleMenuPlugin has something to position; the
-       plugin toggles its own `display: none` based on shouldShow.
-       Teleported to body so it isn't clipped by ancestor overflow. -->
-  <Teleport to="body">
-    <div
-      v-show="bare"
-      ref="bubbleEl"
-      class="z-50 flex items-center gap-0.5 rounded-lg border border-slate-200 bg-white px-1 py-1 shadow-lg"
-    >
-      <button
-        v-if="editor"
-        type="button"
-        :class="[BTN_BASE, editor.isActive('bold') && BTN_ACTIVE]"
-        title="Bold"
-        @mousedown.prevent
-        @click="toggleBold"
-      >
-        <span class="font-bold">B</span>
-      </button>
-      <button
-        v-if="editor"
-        type="button"
-        :class="[BTN_BASE, editor.isActive('italic') && BTN_ACTIVE]"
-        title="Italic"
-        @mousedown.prevent
-        @click="toggleItalic"
-      >
-        <span class="italic">I</span>
-      </button>
-      <button
-        v-if="editor"
-        type="button"
-        :class="[BTN_BASE, editor.isActive('strike') && BTN_ACTIVE]"
-        title="Strikethrough"
-        @mousedown.prevent
-        @click="toggleStrike"
-      >
-        <span class="line-through">S</span>
-      </button>
-      <button
-        v-if="editor"
-        type="button"
-        :class="[BTN_BASE, editor.isActive('code') && BTN_ACTIVE]"
-        title="Inline code"
-        @mousedown.prevent
-        @click="toggleCode"
-      >
-        <span class="font-mono text-[11px]">{ }</span>
-      </button>
-      <span aria-hidden="true" class="mx-0.5 w-px self-stretch bg-slate-200" />
-      <button
-        v-if="editor"
-        type="button"
-        :class="[BTN_BASE, editor.isActive('heading', { level: 1 }) && BTN_ACTIVE]"
-        title="Heading 1"
-        @mousedown.prevent
-        @click="toggleHeading(1)"
-      >
-        H1
-      </button>
-      <button
-        v-if="editor"
-        type="button"
-        :class="[BTN_BASE, editor.isActive('heading', { level: 2 }) && BTN_ACTIVE]"
-        title="Heading 2"
-        @mousedown.prevent
-        @click="toggleHeading(2)"
-      >
-        H2
-      </button>
-      <button
-        v-if="editor"
-        type="button"
-        :class="[BTN_BASE, editor.isActive('blockquote') && BTN_ACTIVE]"
-        title="Quote"
-        @mousedown.prevent
-        @click="toggleBlockquote"
-      >
-        ❝
-      </button>
-    </div>
-  </Teleport>
 
   <!-- Slash command popup — appears when the user types `/` in bare
        mode. Same positioning approach as the mention popup. -->

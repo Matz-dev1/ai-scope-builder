@@ -95,6 +95,25 @@ export const usePagesStore = defineStore('pages', () => {
   }
 
   /**
+   * Persist a page's rich body (Tiptap JSON). Optimistic — local state
+   * updates first, then writes to the row, reverting on failure.
+   *
+   * The editor debounces calls before invoking this; we don't add
+   * additional throttling here.
+   */
+  async function updateBody(id: string, body: Json | null) {
+    const previous = list.value
+    list.value = previous.map((p) => (p.id === id ? { ...p, body } : p))
+
+    const { error: err } = await supabase.from('pages').update({ body }).eq('id', id)
+
+    if (err) {
+      list.value = previous
+      throw err
+    }
+  }
+
+  /**
    * Persist a new ordering. Receives the post-drop array of page IDs.
    * Optimistically reorders the local list, then sends one UPDATE per
    * row whose position changed.
@@ -183,6 +202,7 @@ export const usePagesStore = defineStore('pages', () => {
     loadByWorkspace,
     create,
     rename,
+    updateBody,
     reorder,
     remove,
     reset,

@@ -1,18 +1,25 @@
 <script setup lang="ts">
+/**
+ * Sidebar list of pages inside the Pages section.
+ *
+ * Mirrors the legacy PageSidebar (which was used when pages contained
+ * tasks) but lives under the new section shell — its only job here is to
+ * pick which Notion-style page is open in PageEditor. Parent owns the
+ * active-page state via the `?p=<id>` query param.
+ *
+ * Drag-reorder uses vue-draggable-plus. The local copy is a shallowRef
+ * + reassignment to dodge the same TS2589 trap the stores hit.
+ */
 import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
 import { VueDraggable } from 'vue-draggable-plus'
 import { usePagesStore, type Page } from '@/stores/pages'
 
-// withDefaults because boolean props default to `false` in Vue 3 — using
-// it here for clarity (readOnly defaulting to false IS what we want, but
-// we make it explicit so future-me doesn't go hunting for the default).
 const props = withDefaults(
   defineProps<{
     workspaceId: string
-    /** ID of the currently open page, or null when none is selected. */
+    /** Currently open page, or null when none is selected. */
     activePageId: string | null
-    /** When true: hide '+ New page', drag handles, rename and delete.
-     * Used for invited clients — they can navigate pages but not edit them. */
+    /** Hide +New / drag handles / rename / delete for invited clients. */
     readOnly?: boolean
   }>(),
   { readOnly: false },
@@ -20,16 +27,15 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   select: [pageId: string]
+  /** Fired after a brand-new page is created so the parent can route to it. */
+  created: [pageId: string]
 }>()
 
 const pages = usePagesStore()
 
-// Local copy bound to vue-draggable-plus. shallowRef avoids the
-// UnwrapRef<Page[]> recursion that hits TS2589 (same fix as the
-// tasks/pages stores). vue-draggable-plus mutates the array in place
-// during drag — that's fine; we only call .reorder() after @end, and
-// the next pages.list watcher tick reassigns from the canonical store
-// list.
+// shallowRef + spread — vue-draggable-plus mutates in place during drag,
+// which is fine because we only fire pages.reorder() on @end and the
+// canonical store list re-syncs via the watcher below.
 const localList = shallowRef<Page[]>([])
 
 watch(
@@ -63,8 +69,8 @@ async function onNewPage() {
   createError.value = ''
   try {
     const created = await pages.create(props.workspaceId, 'Untitled')
-    emit('select', created.id)
-    // Drop the user straight into rename mode.
+    emit('created', created.id)
+    // Drop the user straight into rename mode after the route flips.
     await nextTick()
     startRename(created.id, created.title)
   } catch (err) {
@@ -117,7 +123,7 @@ async function onDragEnd() {
 
 // ---------- delete ----------
 async function onDelete(page: Page) {
-  if (!confirm(`Delete "${page.title}"? Tasks on this page will also be deleted.`)) return
+  if (!confirm(`Delete "${page.title}"? This cannot be undone.`)) return
   try {
     await pages.remove(page.id)
     if (props.activePageId === page.id) emit('select', '')
@@ -128,8 +134,8 @@ async function onDelete(page: Page) {
 </script>
 
 <template>
-  <nav class="flex flex-col gap-2 px-3 py-4">
-    <div class="flex items-center justify-between px-2">
+  <aside class="flex h-full w-60 shrink-0 flex-col border-r border-slate-200 bg-white">
+    <header class="flex shrink-0 items-center justify-between border-b border-slate-200 px-3 py-2">
       <p class="text-xs font-semibold uppercase tracking-wider text-muted">Pages</p>
       <button
         v-if="!props.readOnly"
@@ -142,13 +148,15 @@ async function onDelete(page: Page) {
         <span aria-hidden="true">+</span>
         <span class="sr-only">New page</span>
       </button>
-    </div>
+    </header>
 
-    <p v-if="createError" class="px-2 text-xs text-red-600" role="alert">{{ createError }}</p>
+    <p v-if="createError" class="px-3 py-2 text-xs text-red-600" role="alert">
+      {{ createError }}
+    </p>
 
-    <p v-if="pages.loading" class="px-2 text-xs italic text-muted">Loading…</p>
+    <p v-if="pages.loading" class="px-3 py-2 text-xs italic text-muted">Loading…</p>
 
-    <p v-else-if="isEmpty" class="px-2 text-xs italic text-muted">
+    <p v-else-if="isEmpty" class="px-3 py-2 text-xs italic text-muted">
       {{ props.readOnly ? 'No pages yet.' : 'No pages yet. Click + to create one.' }}
     </p>
 
@@ -158,7 +166,7 @@ async function onDelete(page: Page) {
       :animation="150"
       :disabled="props.readOnly"
       handle=".page-handle"
-      class="flex flex-col gap-0.5"
+      class="flex flex-col gap-0.5 overflow-y-auto px-2 py-2"
       @end="onDragEnd"
     >
       <div
@@ -210,5 +218,5 @@ async function onDelete(page: Page) {
         </button>
       </div>
     </VueDraggable>
-  </nav>
+  </aside>
 </template>

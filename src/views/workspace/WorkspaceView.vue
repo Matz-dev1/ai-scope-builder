@@ -21,6 +21,7 @@ import SectionsSidebar from '@/components/workspace/SectionsSidebar.vue'
 import InvitationsModal from '@/components/workspace/InvitationsModal.vue'
 import TaskDetail from '@/components/tasks/TaskDetail.vue'
 import TasksSection from '@/components/sections/TasksSection.vue'
+import PagesSection from '@/components/sections/PagesSection.vue'
 import ComingSoonSection from '@/components/sections/ComingSoonSection.vue'
 
 const route = useRoute()
@@ -168,11 +169,10 @@ watch(id, load)
             :read-only="readOnly"
             @open-task="onOpenTask"
           />
-          <ComingSoonSection
+          <PagesSection
             v-else-if="section === 'pages'"
-            title="Pages"
-            description="Notion-style rich documents for briefs, design specs, and references. You'll be able to embed live task views inside any page."
-            emoji="📄"
+            :workspace-id="workspace.id"
+            :read-only="readOnly"
           />
           <ComingSoonSection
             v-else-if="section === 'files'"

@@ -257,10 +257,16 @@ const CodeBlockWithEditor = CodeBlock.extend({
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const extensions: any[] = [
-  // StarterKit ships its own codeBlock; turn it off in bare mode and
-  // register the CodeMirror-backed one instead. Non-bare contexts
-  // keep StarterKit's default for size + simplicity.
-  props.bare ? StarterKit.configure({ codeBlock: false }) : StarterKit,
+  // StarterKit (Tiptap 3) ships its own codeBlock, link, AND underline.
+  // We register custom-configured Link (autolink, target=_blank, asb-link
+  // class) and Underline below, so the bundled ones must be turned off
+  // here — otherwise Tiptap warns "Duplicate extension names found:
+  // ['link', 'underline']" and the duplicate registration can shadow
+  // our config silently. codeBlock is only swapped in bare mode (we
+  // replace it with the CodeMirror-backed NodeView there).
+  props.bare
+    ? StarterKit.configure({ codeBlock: false, link: false, underline: false })
+    : StarterKit.configure({ link: false, underline: false }),
   Placeholder.configure({ placeholder: props.placeholder }),
   Mention.configure(mentionConfig),
   // PageLink is always registered so saved docs can re-render their

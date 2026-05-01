@@ -57,8 +57,16 @@ const router = createRouter({
   routes,
 })
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   const auth = useAuthStore()
+
+  // Block the initial navigation until auth has read localStorage.
+  // Without this, a hard refresh on a protected URL races with
+  // authStore.init() in main.ts and the guard sees user.value = null
+  // before getSession() resolves — bouncing the user to /login with a
+  // redirect param even though they're signed in. init() is idempotent
+  // and deduped, so subsequent calls are a no-op.
+  await auth.init()
 
   // Protected route, no user → bounce to /login (preserve where they were going).
   if (!to.meta.public && !auth.isAuthenticated) {

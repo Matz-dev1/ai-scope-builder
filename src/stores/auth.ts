@@ -19,38 +19,36 @@ export const useAuthStore = defineStore('auth', () => {
   const session = ref<Session | null>(null)
   const loading = ref(true)
   const initialized = ref(false)
+  // In-flight init promise. Multiple callers (main.ts pre-mount and
+  // the router guard) hit init() in parallel; without dedupe each
+  // would run getSession() and subscribe its own onAuthStateChange.
+  let initPromise: Promise<void> | null = null
 
   const isAuthenticated = computed(() => user.value !== null)
 
-  /** Read existing session and start listening for auth events. Idempotent. */
-  async function init() {
-    if (initialized.value) return
+  /** Read existing session and start listening for auth events. Idempotent
+   * AND deduped — concurrent callers all await the same in-flight promise. */
+  function init(): Promise<void> {
+    if (initialized.value) return Promise.resolve()
+    if (initPromise) return initPromise
+    initPromise = (async () => {
+      const { data, error } = await supabase.auth.getSession()
+      if (error) {
+        console.error('[auth] getSession failed:', error)
+      }
 
-    const { data, error } = await supabase.auth.getSession()
-    if (error) {
-      console.error('[auth] getSession failed:', error)
-    }
+      session.value = data.session
+      user.value = data.session?.user ?? null
+      loading.value = false
 
-    // Diagnostic: prove whether localStorage is actually persisting tokens
-    // across page refreshes. Remove once we trust persistence works.
-    console.info(
-      '[auth] init',
-      data.session
-        ? `restored session for ${data.session.user.email}`
-        : 'no session found in storage',
-    )
+      supabase.auth.onAuthStateChange((_event, newSession) => {
+        session.value = newSession
+        user.value = newSession?.user ?? null
+      })
 
-    session.value = data.session
-    user.value = data.session?.user ?? null
-    loading.value = false
-
-    supabase.auth.onAuthStateChange((event, newSession) => {
-      console.info('[auth] state change:', event, newSession ? newSession.user.email : 'no user')
-      session.value = newSession
-      user.value = newSession?.user ?? null
-    })
-
-    initialized.value = true
+      initialized.value = true
+    })()
+    return initPromise
   }
 
   /**

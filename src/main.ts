@@ -9,11 +9,10 @@ const app = createApp(App)
 app.use(createPinia())
 app.use(router)
 
-// Read the existing session (if any) before first render so route guards
-// don't have to deal with an indeterminate auth state. Mount even if
-// auth init fails — the app can show an error UI.
+// Kick off auth init eagerly so the in-flight promise is hot by the
+// time the router guard awaits it. The guard itself is what gates
+// protected routes — see router/index.ts. Errors land in console.
 const authStore = useAuthStore()
-authStore
-  .init()
-  .catch((err) => console.error('[main] auth init failed:', err))
-  .finally(() => app.mount('#app'))
+authStore.init().catch((err) => console.error('[main] auth init failed:', err))
+
+app.mount('#app')

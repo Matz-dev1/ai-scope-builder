@@ -79,6 +79,46 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
     return data
   }
 
+  /** Rename a workspace. Owner-only via RLS. Optimistic; revert on
+   * failure. */
+  async function updateName(id: string, name: string) {
+    const trimmed = name.trim()
+    if (!trimmed) throw new Error('Workspace name cannot be empty')
+    const previous = list.value
+    list.value = previous.map((w) => (w.id === id ? { ...w, name: trimmed } : w))
+
+    const { data, error: err } = await supabase
+      .from('workspaces')
+      .update({ name: trimmed })
+      .eq('id', id)
+      .select()
+      .single()
+
+    if (err) {
+      list.value = previous
+      throw err
+    }
+    return data
+  }
+
+  /** Permanently delete a workspace. Owner-only via RLS. Cascades to
+   * all dependent rows (tasks, pages, comments, files metadata,
+   * snapshots, pins, invitations, AI messages) via FK ON DELETE
+   * CASCADE. Storage objects under <wsId>/ are NOT cleaned up by
+   * the cascade — they're orphans after the row vanishes. We
+   * accept that for now; a periodic janitor or storage trigger can
+   * sweep them later. */
+  async function remove(id: string) {
+    const previous = list.value
+    list.value = previous.filter((w) => w.id !== id)
+
+    const { error: err } = await supabase.from('workspaces').delete().eq('id', id)
+    if (err) {
+      list.value = previous
+      throw err
+    }
+  }
+
   /** Update the workspace's staging_url. Owner-only via RLS. Optimistic;
    * revert on failure. Returns the updated row. */
   async function updateStagingUrl(id: string, stagingUrl: string | null) {
@@ -107,5 +147,16 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
     error.value = null
   }
 
-  return { list, loading, error, loadList, create, getById, updateStagingUrl, reset }
+  return {
+    list,
+    loading,
+    error,
+    loadList,
+    create,
+    getById,
+    updateName,
+    updateStagingUrl,
+    remove,
+    reset,
+  }
 })

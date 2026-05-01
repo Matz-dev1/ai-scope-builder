@@ -24,6 +24,7 @@ import TasksSection from '@/components/sections/TasksSection.vue'
 import PagesSection from '@/components/sections/PagesSection.vue'
 import PreviewSection from '@/components/sections/PreviewSection.vue'
 import AISection from '@/components/sections/AISection.vue'
+import SettingsSection from '@/components/sections/SettingsSection.vue'
 import ComingSoonSection from '@/components/sections/ComingSoonSection.vue'
 
 const route = useRoute()
@@ -201,11 +202,10 @@ watch(id, load)
             :is-owner="isOwner"
             :read-only="readOnly"
           />
-          <ComingSoonSection
+          <SettingsSection
             v-else-if="section === 'settings'"
-            title="Settings"
-            description="Rename the workspace, set the staging URL, manage invitations from one place, and archive when you're done."
-            emoji="⚙️"
+            :workspace="workspace"
+            :is-owner="isOwner"
           />
         </div>
       </main>

@@ -14,6 +14,7 @@ import MentionList from '@/components/comments/MentionList.vue'
 import SlashMenu from '@/components/ui/SlashMenu.vue'
 import { PageLink } from '@/components/ui/PageLink'
 import { TaskEmbed } from '@/components/ui/TaskEmbed'
+import { ImageNode } from '@/components/ui/ImageNode'
 import { SlashCommand, SLASH_ITEMS, type SlashItem } from '@/components/ui/SlashCommand'
 
 /**
@@ -234,6 +235,8 @@ const extensions: any[] = [
   // TaskEmbed is the same story — register the node always so saved
   // docs round-trip through setContent without losing the block.
   TaskEmbed,
+  // ImageNode same — stored docs need the schema to round-trip.
+  ImageNode,
 ]
 
 if (props.bare) {
@@ -261,6 +264,27 @@ function buildSlashItems(): SlashItem[] {
           .focus()
           .deleteRange(range)
           .insertContent({ type: 'taskEmbed', attrs: { workspaceId: wsId } })
+          .run()
+      },
+    })
+    items.push({
+      id: 'image',
+      title: 'Image',
+      description: 'Paste a URL or upload an image',
+      icon: '🖼️',
+      keywords: ['image', 'picture', 'photo', 'img', 'upload'],
+      // Inserts an empty image placeholder; the NodeView itself shows
+      // the URL/upload picker UI. Once the user fills it in, the node
+      // updates its own attrs and re-renders as the resolved image.
+      command: ({ editor, range }) => {
+        editor
+          .chain()
+          .focus()
+          .deleteRange(range)
+          .insertContent({
+            type: 'image',
+            attrs: { src: null, storagePath: null, alt: null },
+          })
           .run()
       },
     })

@@ -1,0 +1,236 @@
+<script setup lang="ts">
+/**
+ * NodeView for the `image` block. Two states in one component:
+ *
+ *  1. Empty placeholder — the node is freshly inserted (no src, no
+ *     storagePath). Renders an inline picker with a URL field and a
+ *     drag-drop zone. Choosing either path calls updateAttributes()
+ *     to populate the node, which flips us to state 2.
+ *
+ *  2. Resolved image — the node has either an external src or a
+ *     storagePath in our workspace bucket. Stored uploads need to be
+ *     signed before <img> can render; we resolve once on mount and
+ *     re-resolve when storagePath changes.
+ *
+ * Storing the storagePath (rather than a long-lived URL) means the
+ * image keeps working even after signed-URL TTLs expire — every load
+ * re-signs against the live bucket.
+ */
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { NodeViewWrapper } from '@tiptap/vue-3'
+import { useFilesStore } from '@/stores/files'
+
+interface ImageAttrs {
+  src: string | null
+  storagePath: string | null
+  alt: string | null
+}
+
+const props = defineProps<{
+  node: { attrs: ImageAttrs }
+  updateAttributes: (attrs: Partial<ImageAttrs>) => void
+  deleteNode: () => void
+  editor: { isEditable: boolean }
+}>()
+
+const route = useRoute()
+const files = useFilesStore()
+
+const editable = computed(() => props.editor.isEditable)
+
+// Workspace + page context — needed for upload routing. Page id lives
+// in the route query so the image attaches to the correct host.
+const workspaceId = computed(() => String(route.params.id ?? ''))
+const pageId = computed(() => {
+  const raw = route.query.p
+  return typeof raw === 'string' ? raw : null
+})
+
+// ---------- resolved src ----------
+// Public-internet URLs (state 2a) render as-is; storagePath uploads
+// (state 2b) need a signed URL we re-fetch on mount and on path
+// change. Failing to resolve = treat the chip as broken (state 3).
+const resolvedSrc = ref<string | null>(null)
+const resolveError = ref<string | null>(null)
+
+async function resolve() {
+  resolveError.value = null
+  if (props.node.attrs.src) {
+    resolvedSrc.value = props.node.attrs.src
+    return
+  }
+  if (props.node.attrs.storagePath) {
+    const url = await files.signedUrl(props.node.attrs.storagePath)
+    if (url) {
+      resolvedSrc.value = url
+    } else {
+      resolveError.value = 'Image unavailable'
+      resolvedSrc.value = null
+    }
+    return
+  }
+  resolvedSrc.value = null
+}
+
+onMounted(resolve)
+watch(
+  () => [props.node.attrs.src, props.node.attrs.storagePath],
+  () => {
+    void resolve()
+  },
+)
+
+const isEmpty = computed(() => !props.node.attrs.src && !props.node.attrs.storagePath)
+
+// ---------- URL path ----------
+const urlDraft = ref('')
+function commitUrl() {
+  const next = urlDraft.value.trim()
+  if (!next) return
+  props.updateAttributes({ src: next, storagePath: null })
+}
+
+// ---------- file-upload path ----------
+const uploading = ref(false)
+const uploadError = ref<string | null>(null)
+const dropActive = ref(false)
+const fileInputRef = ref<HTMLInputElement | null>(null)
+
+function pickFile() {
+  fileInputRef.value?.click()
+}
+
+async function uploadFile(file: File) {
+  if (uploading.value) return
+  uploadError.value = null
+  if (!file.type.startsWith('image/')) {
+    uploadError.value = 'Only image files are supported here.'
+    return
+  }
+  if (!workspaceId.value || !pageId.value) {
+    uploadError.value = 'Cannot upload outside a page.'
+    return
+  }
+  uploading.value = true
+  try {
+    const rec = await files.upload(file, {
+      workspaceId: workspaceId.value,
+      parentType: 'page',
+      parentId: pageId.value,
+    })
+    props.updateAttributes({ src: null, storagePath: rec.storage_path })
+  } catch (err) {
+    uploadError.value = err instanceof Error ? err.message : 'Upload failed'
+  } finally {
+    uploading.value = false
+  }
+}
+
+function onFileChange(e: Event) {
+  const target = e.target as HTMLInputElement
+  const file = target.files?.[0]
+  if (file) void uploadFile(file)
+  target.value = ''
+}
+
+function onDrop(e: DragEvent) {
+  e.preventDefault()
+  dropActive.value = false
+  const file = e.dataTransfer?.files?.[0]
+  if (file) void uploadFile(file)
+}
+</script>
+
+<template>
+  <NodeViewWrapper as="div" class="my-3">
+    <!-- State 1: empty placeholder picker -->
+    <div
+      v-if="isEmpty && editable"
+      class="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3"
+    >
+      <p class="mb-2 text-xs font-medium text-muted">Add an image</p>
+
+      <div class="flex flex-col gap-2 sm:flex-row">
+        <!-- URL -->
+        <form class="flex flex-1 gap-2" @submit.prevent="commitUrl">
+          <input
+            v-model="urlDraft"
+            type="url"
+            placeholder="Paste an image URL"
+            class="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-sm outline-none focus:ring-2 focus:ring-brand/20"
+          />
+          <button
+            type="submit"
+            class="rounded-md bg-brand px-3 py-1 text-sm font-medium text-white transition hover:bg-brand/90 disabled:opacity-50"
+            :disabled="!urlDraft.trim()"
+          >
+            Embed
+          </button>
+        </form>
+
+        <!-- Upload / drop -->
+        <div
+          class="flex flex-1 cursor-pointer items-center justify-center rounded-md border border-slate-300 bg-white px-3 py-1 text-center text-sm transition"
+          :class="
+            dropActive
+              ? 'border-brand bg-brand/5 text-brand'
+              : 'text-muted hover:border-brand hover:text-brand'
+          "
+          @click="pickFile"
+          @dragenter.prevent="dropActive = true"
+          @dragover.prevent="dropActive = true"
+          @dragleave.prevent="dropActive = false"
+          @drop="onDrop"
+        >
+          <span v-if="uploading">Uploading…</span>
+          <span v-else>Drop file or click to upload</span>
+        </div>
+        <input
+          ref="fileInputRef"
+          type="file"
+          accept="image/*"
+          class="hidden"
+          @change="onFileChange"
+        />
+      </div>
+
+      <p v-if="uploadError" class="mt-2 text-xs text-red-600" role="alert">{{ uploadError }}</p>
+
+      <button
+        type="button"
+        class="mt-2 text-xs text-muted underline-offset-2 hover:text-ink hover:underline"
+        @click="deleteNode()"
+      >
+        Cancel
+      </button>
+    </div>
+
+    <!-- State 1 (read-only) — guests just see a placeholder -->
+    <div
+      v-else-if="isEmpty"
+      class="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-4 text-center text-xs italic text-muted"
+    >
+      Empty image
+    </div>
+
+    <!-- State 3: error -->
+    <div
+      v-else-if="resolveError"
+      class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+      role="alert"
+    >
+      {{ resolveError }}
+    </div>
+
+    <!-- State 2: rendered image -->
+    <div v-else-if="resolvedSrc" class="overflow-hidden rounded-lg border border-slate-200">
+      <img
+        :src="resolvedSrc"
+        :alt="node.attrs.alt ?? ''"
+        class="block max-h-[70vh] w-full object-contain"
+        draggable="false"
+      />
+    </div>
+  </NodeViewWrapper>
+</template>

@@ -5,9 +5,9 @@ import { supabase } from '@/lib/supabase'
 /**
  * Files are polymorphic via parent_type / parent_id (mirrors comments).
  * NULL parent_type = workspace-level file (a future "Files" page).
- * 'task' / 'pin' / 'ai_message' = attached to that record.
+ * 'task' / 'pin' / 'ai_message' / 'page' = attached to that record.
  */
-export type FileParentType = 'task' | 'pin' | 'ai_message'
+export type FileParentType = 'task' | 'pin' | 'ai_message' | 'page'
 
 export interface FileRecord {
   id: string

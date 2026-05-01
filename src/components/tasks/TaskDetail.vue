@@ -245,12 +245,13 @@ const PRIORITIES: { value: TaskPriority; label: string; class: string }[] = [
             <dd class="text-xs text-muted">{{ updatedRel }}</dd>
           </dl>
 
-          <!-- Description: rendered preview by default; click Edit to
-               swap in the editable RichEditor with toolbar. Done
-               commits and switches back. The save itself is debounced
-               on every keystroke (scheduleSave), so Done is purely
-               about the editing affordance — the data is already
-               persisting. -->
+          <!-- Description editor — uses the same bare/page-canvas mode
+               as Pages. That gives task descriptions the slash command,
+               3-dot block menu, drag handle, @mentions, page-link
+               picker, code blocks, todo lists, etc. — i.e. everything
+               a Notion-style page can do. The view (read-only) state
+               also renders bare so the layout doesn't jump between
+               edit and view, just the affordances disappear. -->
           <div>
             <div class="mb-2 flex items-center justify-between">
               <p class="text-xs font-semibold uppercase tracking-wider text-muted">Description</p>
@@ -272,13 +273,18 @@ const PRIORITIES: { value: TaskPriority; label: string; class: string }[] = [
               </button>
             </div>
 
-            <!-- Editing -->
-            <RichEditor
-              v-if="descriptionEditing"
-              v-model="descriptionDraft"
-              :workspace-id="props.workspaceId"
-              placeholder="Notes, requirements, acceptance criteria…"
-            />
+            <!-- Editing — bare canvas with a comfortable min-height so
+                 an empty description still has a real click target.
+                 px-2 gives the drag handle a sliver of room without
+                 pushing content far in. -->
+            <div v-if="descriptionEditing" class="flex min-h-[10rem] flex-col px-2">
+              <RichEditor
+                v-model="descriptionDraft"
+                :workspace-id="props.workspaceId"
+                bare
+                placeholder="Notes, requirements, acceptance criteria. Use @ to mention or / for blocks."
+              />
+            </div>
 
             <!-- View — empty state -->
             <p
@@ -288,16 +294,17 @@ const PRIORITIES: { value: TaskPriority; label: string; class: string }[] = [
               No description yet.
             </p>
 
-            <!-- View — rendered preview. Same RichEditor in read-only
-                 minimal mode so links / lists / mentions render
-                 exactly as they do in edit mode. -->
-            <RichEditor
-              v-else
-              :model-value="descriptionDraft"
-              :editable="false"
-              minimal
-              :workspace-id="props.workspaceId"
-            />
+            <!-- View — rendered preview, same bare styling as edit.
+                 editable=false hides the drag handle and block menu
+                 automatically (they only mount when editor.isEditable). -->
+            <div v-else class="px-2">
+              <RichEditor
+                :model-value="descriptionDraft"
+                :editable="false"
+                :workspace-id="props.workspaceId"
+                bare
+              />
+            </div>
           </div>
 
           <!-- Comments -->

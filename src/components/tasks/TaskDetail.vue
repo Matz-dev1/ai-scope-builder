@@ -35,6 +35,11 @@ const task = computed(() => tasks.list.find((t) => t.id === props.taskId) ?? nul
 const titleDraft = ref('')
 const descriptionDraft = ref<object | null>(null)
 
+/** Description editor is in view-mode by default — the description
+ * shows as a rendered preview, click Edit to switch to the toolbar
+ * editor. Same UX pattern as Notion/Confluence task descriptions. */
+const descriptionEditing = ref(false)
+
 /** Track which task we're currently editing so we don't push stale drafts
  * back into the store after the drawer switches to a different task. */
 const driverTaskId = ref<string | null>(null)
@@ -52,10 +57,39 @@ watch(
       titleDraft.value = next.title
       descriptionDraft.value = (next.description as object | null) ?? null
       driverTaskId.value = next.id
+      // Reset view mode whenever we switch to a different task — never
+      // carry an in-progress edit across tasks.
+      descriptionEditing.value = false
     }
   },
   { immediate: true },
 )
+
+/** True when the stored description is missing or only an empty doc.
+ * We can't just check for null — Tiptap saves an empty paragraph as
+ * `{type:'doc', content:[{type:'paragraph'}]}`, which is non-null but
+ * visually empty. */
+const descriptionEmpty = computed(() => {
+  const d = descriptionDraft.value as { content?: { content?: unknown[] }[] } | null
+  if (!d) return true
+  const blocks = d.content
+  if (!blocks || blocks.length === 0) return true
+  // One empty paragraph counts as empty.
+  if (blocks.length === 1) {
+    const inner = blocks[0]?.content
+    if (!inner || inner.length === 0) return true
+  }
+  return false
+})
+
+function startEdit() {
+  if (props.readOnly) return
+  descriptionEditing.value = true
+}
+
+function endEdit() {
+  descriptionEditing.value = false
+}
 
 function scheduleSave(patch: { title?: string; description?: object | null }) {
   const id = driverTaskId.value
@@ -211,16 +245,58 @@ const PRIORITIES: { value: TaskPriority; label: string; class: string }[] = [
             <dd class="text-xs text-muted">{{ updatedRel }}</dd>
           </dl>
 
-          <!-- Description -->
+          <!-- Description: rendered preview by default; click Edit to
+               swap in the editable RichEditor with toolbar. Done
+               commits and switches back. The save itself is debounced
+               on every keystroke (scheduleSave), so Done is purely
+               about the editing affordance — the data is already
+               persisting. -->
           <div>
-            <p class="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">
-              Description
-            </p>
+            <div class="mb-2 flex items-center justify-between">
+              <p class="text-xs font-semibold uppercase tracking-wider text-muted">Description</p>
+              <button
+                v-if="!props.readOnly && !descriptionEditing"
+                type="button"
+                class="text-xs font-medium text-brand transition hover:underline"
+                @click="startEdit"
+              >
+                {{ descriptionEmpty ? '+ Add' : 'Edit' }}
+              </button>
+              <button
+                v-else-if="!props.readOnly && descriptionEditing"
+                type="button"
+                class="text-xs font-medium text-brand transition hover:underline"
+                @click="endEdit"
+              >
+                Done
+              </button>
+            </div>
+
+            <!-- Editing -->
             <RichEditor
+              v-if="descriptionEditing"
               v-model="descriptionDraft"
-              :editable="!props.readOnly"
-              :minimal="props.readOnly"
+              :workspace-id="props.workspaceId"
               placeholder="Notes, requirements, acceptance criteria…"
+            />
+
+            <!-- View — empty state -->
+            <p
+              v-else-if="descriptionEmpty"
+              class="rounded-md border border-dashed border-slate-200 px-3 py-3 text-sm italic text-muted"
+            >
+              No description yet.
+            </p>
+
+            <!-- View — rendered preview. Same RichEditor in read-only
+                 minimal mode so links / lists / mentions render
+                 exactly as they do in edit mode. -->
+            <RichEditor
+              v-else
+              :model-value="descriptionDraft"
+              :editable="false"
+              minimal
+              :workspace-id="props.workspaceId"
             />
           </div>
 

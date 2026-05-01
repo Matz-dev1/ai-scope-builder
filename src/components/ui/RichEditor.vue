@@ -542,12 +542,23 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
 <template>
   <div :class="wrapperClass">
     <!-- Inline toolbar — hidden in bare (page-canvas) mode where the
-         floating bubble menu + slash command take its place. -->
+         floating bubble menu + slash command take its place.
+         CRITICAL: every button uses @mousedown.prevent to keep the
+         editor focused. Without it, clicking a button blurs the
+         editor before the click handler runs, the selection
+         collapses, and block-level commands (lists, etc.) silently
+         no-op. Bold/Italic appeared to work because mark-toggling
+         with no selection still affects future typing — block
+         commands need a real selection in the doc.
+         Toolbar is intentionally compact: marks + lists only.
+         Headings, blockquotes and code blocks live in pages
+         (bubble menu + slash command) where they belong. -->
     <div v-if="!minimal && !bare && editor" :class="toolbarClass">
       <button
         type="button"
         :class="[BTN_BASE, editor.isActive('bold') && BTN_ACTIVE]"
         title="Bold (Ctrl+B)"
+        @mousedown.prevent
         @click="toggleBold"
       >
         <span class="font-bold">B</span>
@@ -556,6 +567,7 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
         type="button"
         :class="[BTN_BASE, editor.isActive('italic') && BTN_ACTIVE]"
         title="Italic (Ctrl+I)"
+        @mousedown.prevent
         @click="toggleItalic"
       >
         <span class="italic">I</span>
@@ -564,6 +576,7 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
         type="button"
         :class="[BTN_BASE, editor.isActive('strike') && BTN_ACTIVE]"
         title="Strikethrough"
+        @mousedown.prevent
         @click="toggleStrike"
       >
         <span class="line-through">S</span>
@@ -572,6 +585,7 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
         type="button"
         :class="[BTN_BASE, editor.isActive('code') && BTN_ACTIVE]"
         title="Inline code"
+        @mousedown.prevent
         @click="toggleCode"
       >
         <span class="font-mono text-[11px]">{ }</span>
@@ -581,35 +595,9 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
 
       <button
         type="button"
-        :class="[BTN_BASE, editor.isActive('heading', { level: 1 }) && BTN_ACTIVE]"
-        title="Heading 1"
-        @click="toggleHeading(1)"
-      >
-        H1
-      </button>
-      <button
-        type="button"
-        :class="[BTN_BASE, editor.isActive('heading', { level: 2 }) && BTN_ACTIVE]"
-        title="Heading 2"
-        @click="toggleHeading(2)"
-      >
-        H2
-      </button>
-      <button
-        type="button"
-        :class="[BTN_BASE, editor.isActive('heading', { level: 3 }) && BTN_ACTIVE]"
-        title="Heading 3"
-        @click="toggleHeading(3)"
-      >
-        H3
-      </button>
-
-      <span aria-hidden="true" class="mx-1 w-px self-stretch bg-slate-200" />
-
-      <button
-        type="button"
         :class="[BTN_BASE, editor.isActive('bulletList') && BTN_ACTIVE]"
         title="Bullet list"
+        @mousedown.prevent
         @click="toggleBulletList"
       >
         •
@@ -618,17 +606,10 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
         type="button"
         :class="[BTN_BASE, editor.isActive('orderedList') && BTN_ACTIVE]"
         title="Numbered list"
+        @mousedown.prevent
         @click="toggleOrderedList"
       >
         1.
-      </button>
-      <button
-        type="button"
-        :class="[BTN_BASE, editor.isActive('blockquote') && BTN_ACTIVE]"
-        title="Quote"
-        @click="toggleBlockquote"
-      >
-        ❝
       </button>
     </div>
 
@@ -655,9 +636,9 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
     <DragHandle
       v-if="bare && editor && editor.isEditable"
       :editor="editor"
-      class="z-30 flex size-5 cursor-grab items-center justify-center rounded text-muted transition hover:bg-slate-100 hover:text-ink active:cursor-grabbing"
+      class="z-30 flex size-7 cursor-grab items-center justify-center rounded-md text-muted transition hover:bg-slate-200 hover:text-ink active:cursor-grabbing"
     >
-      <span aria-hidden="true" class="text-xs leading-none">⋮⋮</span>
+      <span aria-hidden="true" class="text-base leading-none">⋮⋮</span>
     </DragHandle>
   </div>
 
@@ -676,6 +657,7 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
         type="button"
         :class="[BTN_BASE, editor.isActive('bold') && BTN_ACTIVE]"
         title="Bold"
+        @mousedown.prevent
         @click="toggleBold"
       >
         <span class="font-bold">B</span>
@@ -685,6 +667,7 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
         type="button"
         :class="[BTN_BASE, editor.isActive('italic') && BTN_ACTIVE]"
         title="Italic"
+        @mousedown.prevent
         @click="toggleItalic"
       >
         <span class="italic">I</span>
@@ -694,6 +677,7 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
         type="button"
         :class="[BTN_BASE, editor.isActive('strike') && BTN_ACTIVE]"
         title="Strikethrough"
+        @mousedown.prevent
         @click="toggleStrike"
       >
         <span class="line-through">S</span>
@@ -703,6 +687,7 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
         type="button"
         :class="[BTN_BASE, editor.isActive('code') && BTN_ACTIVE]"
         title="Inline code"
+        @mousedown.prevent
         @click="toggleCode"
       >
         <span class="font-mono text-[11px]">{ }</span>
@@ -713,6 +698,7 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
         type="button"
         :class="[BTN_BASE, editor.isActive('heading', { level: 1 }) && BTN_ACTIVE]"
         title="Heading 1"
+        @mousedown.prevent
         @click="toggleHeading(1)"
       >
         H1
@@ -722,6 +708,7 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
         type="button"
         :class="[BTN_BASE, editor.isActive('heading', { level: 2 }) && BTN_ACTIVE]"
         title="Heading 2"
+        @mousedown.prevent
         @click="toggleHeading(2)"
       >
         H2
@@ -731,6 +718,7 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
         type="button"
         :class="[BTN_BASE, editor.isActive('blockquote') && BTN_ACTIVE]"
         title="Quote"
+        @mousedown.prevent
         @click="toggleBlockquote"
       >
         ❝
@@ -796,11 +784,11 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
    subset covering the StarterKit nodes we expose. */
 :deep(.page-prose) {
   font-size: 1rem;
-  line-height: 1.7;
+  line-height: 1.85;
   color: #0f172a;
 }
 :deep(.page-prose > * + *) {
-  margin-top: 0.75rem;
+  margin-top: 0.85rem;
 }
 :deep(.page-prose h1) {
   font-size: 1.875rem;

@@ -23,12 +23,16 @@ const newOpen = ref(false)
 const signingOut = ref(false)
 
 onMounted(async () => {
-  await workspaces.loadList()
-  // If we have any workspaces, drop straight into the most recent one.
-  // The rail handles switching from there.
-  const first = workspaces.list[0]
-  if (first) {
-    router.replace({ name: 'workspace-section', params: { id: first.id, section: 'tasks' } })
+  try {
+    await workspaces.loadList()
+    // If we have any workspaces, drop straight into the most recent one.
+    // The rail handles switching from there.
+    const first = workspaces.list[0]
+    if (first) {
+      router.replace({ name: 'workspace-section', params: { id: first.id, section: 'tasks' } })
+    }
+  } catch (e) {
+    console.error('[HomeView] mount failed', e)
   }
 })
 

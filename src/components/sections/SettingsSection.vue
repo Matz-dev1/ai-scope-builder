@@ -96,11 +96,19 @@ async function commitUrl() {
 }
 
 // ---------- invitations ----------
-onMounted(() => invitations.loadByWorkspace(props.workspace.id))
+onMounted(() => {
+  invitations.loadByWorkspace(props.workspace.id).catch((e) => {
+    console.error('[SettingsSection] loadByWorkspace failed', e)
+  })
+})
 watch(
   () => props.workspace.id,
   (next, prev) => {
-    if (next && next !== prev) invitations.loadByWorkspace(next)
+    if (next && next !== prev) {
+      invitations.loadByWorkspace(next).catch((e) => {
+        console.error('[SettingsSection] loadByWorkspace failed', e)
+      })
+    }
   },
 )
 

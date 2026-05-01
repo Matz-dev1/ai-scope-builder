@@ -80,23 +80,29 @@ function decideNextPhase() {
 }
 
 onMounted(async () => {
-  // If we landed here from a magic-link click, the URL has ?code=. Run
-  // the exchange first so user.value is populated for decideNextPhase.
-  const code = new URL(window.location.href).searchParams.get('code')
-  if (code) {
-    phase.value = 'exchanging'
-    const { error } = await supabase.auth.exchangeCodeForSession(code)
-    if (error) {
-      errorMsg.value = error.message
-      phase.value = 'error'
-      return
+  try {
+    // If we landed here from a magic-link click, the URL has ?code=. Run
+    // the exchange first so user.value is populated for decideNextPhase.
+    const code = new URL(window.location.href).searchParams.get('code')
+    if (code) {
+      phase.value = 'exchanging'
+      const { error } = await supabase.auth.exchangeCodeForSession(code)
+      if (error) {
+        errorMsg.value = error.message
+        phase.value = 'error'
+        return
+      }
+      // Strip the code from the URL so a refresh doesn't re-attempt the
+      // (already-consumed) exchange.
+      window.history.replaceState({}, '', `/c/${token.value}`)
     }
-    // Strip the code from the URL so a refresh doesn't re-attempt the
-    // (already-consumed) exchange.
-    window.history.replaceState({}, '', `/c/${token.value}`)
-  }
 
-  await lookupInvitation()
+    await lookupInvitation()
+  } catch (e) {
+    console.error('[ClientLandingView] mount failed', e)
+    errorMsg.value = e instanceof Error ? e.message : 'Failed to load invitation'
+    phase.value = 'error'
+  }
 })
 
 const sending = ref(false)

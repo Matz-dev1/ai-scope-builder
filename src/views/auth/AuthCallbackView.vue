@@ -7,33 +7,38 @@ const router = useRouter()
 const errorMsg = ref('')
 
 onMounted(async () => {
-  // Magic-link flow (PKCE): the URL contains ?code=... after the redirect.
-  // exchangeCodeForSession swaps it for an access/refresh-token pair and
-  // persists the session via the Supabase client's storage adapter.
-  const url = new URL(window.location.href)
-  const code = url.searchParams.get('code')
-  const errorDescription = url.searchParams.get('error_description')
+  try {
+    // Magic-link flow (PKCE): the URL contains ?code=... after the redirect.
+    // exchangeCodeForSession swaps it for an access/refresh-token pair and
+    // persists the session via the Supabase client's storage adapter.
+    const url = new URL(window.location.href)
+    const code = url.searchParams.get('code')
+    const errorDescription = url.searchParams.get('error_description')
 
-  if (errorDescription) {
-    errorMsg.value = errorDescription
-    return
-  }
+    if (errorDescription) {
+      errorMsg.value = errorDescription
+      return
+    }
 
-  if (!code) {
-    // Either an old hash-based link or a stray hit. Send them home.
+    if (!code) {
+      // Either an old hash-based link or a stray hit. Send them home.
+      await router.replace('/')
+      return
+    }
+
+    const { error } = await supabase.auth.exchangeCodeForSession(code)
+    if (error) {
+      errorMsg.value = error.message
+      return
+    }
+
+    // onAuthStateChange in the auth store will pick up the SIGNED_IN event;
+    // we just send the user to the dashboard.
     await router.replace('/')
-    return
+  } catch (e) {
+    console.error('[AuthCallbackView] mount failed', e)
+    errorMsg.value = e instanceof Error ? e.message : 'Sign-in failed'
   }
-
-  const { error } = await supabase.auth.exchangeCodeForSession(code)
-  if (error) {
-    errorMsg.value = error.message
-    return
-  }
-
-  // onAuthStateChange in the auth store will pick up the SIGNED_IN event;
-  // we just send the user to the dashboard.
-  await router.replace('/')
 })
 </script>
 

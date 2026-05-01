@@ -137,7 +137,9 @@ async function onNewRootPage() {
 }
 
 onMounted(() => {
-  pages.loadByWorkspace(props.workspaceId)
+  pages.loadByWorkspace(props.workspaceId).catch((e) => {
+    console.error('[PagesList] loadByWorkspace failed', e)
+  })
 })
 
 watch(

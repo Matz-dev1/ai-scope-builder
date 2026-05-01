@@ -23,7 +23,11 @@ const formError = ref('')
  * of the modal until they generate another or close the modal. */
 const justCreated = ref<Invitation | null>(null)
 
-const list = computed(() => invitations.listFor(props.workspaceId))
+// Inline-reactive read of the cache instead of the listFor getter so
+// changing props.workspaceId immediately re-targets the computed,
+// matching the documented stale-binding-safe pattern used elsewhere
+// (CommentThread, FileDropzone).
+const list = computed(() => invitations.byWorkspace[props.workspaceId] ?? [])
 
 // Sync the native <dialog> open/close state with the prop, and load
 // invitations when the modal opens.

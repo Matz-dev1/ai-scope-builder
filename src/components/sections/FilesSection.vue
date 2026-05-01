@@ -34,12 +34,20 @@ const props = defineProps<{
 
 const files = useFilesStore()
 
-onMounted(() => files.loadAllForWorkspace(props.workspaceId))
+onMounted(() => {
+  files.loadAllForWorkspace(props.workspaceId).catch((e) => {
+    console.error('[FilesSection] loadAllForWorkspace failed', e)
+  })
+})
 
 watch(
   () => props.workspaceId,
   (next, prev) => {
-    if (next && next !== prev) files.loadAllForWorkspace(next)
+    if (next && next !== prev) {
+      files.loadAllForWorkspace(next).catch((e) => {
+        console.error('[FilesSection] loadAllForWorkspace failed', e)
+      })
+    }
   },
 )
 

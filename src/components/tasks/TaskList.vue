@@ -68,7 +68,9 @@ watch(
 )
 
 onMounted(() => {
-  tasks.loadByWorkspace(props.workspaceId)
+  tasks.loadByWorkspace(props.workspaceId).catch((e) => {
+    console.error('[TaskList] loadByWorkspace failed', e)
+  })
 })
 
 watch(

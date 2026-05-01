@@ -71,18 +71,20 @@ async function commitUrl() {
 }
 
 // ---------- snapshots ----------
-onMounted(() => {
-  snapshots.loadByWorkspace(props.workspace.id)
-  pins.loadByWorkspace(props.workspace.id)
-})
+function loadAll(wsId: string) {
+  snapshots.loadByWorkspace(wsId).catch((e) => {
+    console.error('[PreviewSection] snapshots.loadByWorkspace failed', e)
+  })
+  pins.loadByWorkspace(wsId).catch((e) => {
+    console.error('[PreviewSection] pins.loadByWorkspace failed', e)
+  })
+}
+onMounted(() => loadAll(props.workspace.id))
 
 watch(
   () => props.workspace.id,
   (next, prev) => {
-    if (next && next !== prev) {
-      snapshots.loadByWorkspace(next)
-      pins.loadByWorkspace(next)
-    }
+    if (next && next !== prev) loadAll(next)
   },
 )
 

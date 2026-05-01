@@ -20,13 +20,19 @@ const list = computed(() => {
   return files.byParent[k] ?? []
 })
 
-onMounted(() => files.loadFor(props.parentType, props.parentId))
+onMounted(() => {
+  files.loadFor(props.parentType, props.parentId).catch((e) => {
+    console.error('[FileDropzone] loadFor failed', e)
+  })
+})
 
 watch(
   () => [props.parentType, props.parentId],
   ([nextType, nextId], [prevType, prevId]) => {
     if (nextType !== prevType || nextId !== prevId) {
-      files.loadFor(nextType as FileParentType, nextId)
+      files.loadFor(nextType as FileParentType, nextId).catch((e) => {
+        console.error('[FileDropzone] loadFor failed', e)
+      })
     }
   },
 )

@@ -24,11 +24,15 @@ const reactions = useReactionsStore()
 const list = computed(() => comments.byParent[`${props.parentType}:${props.parentId}`] ?? [])
 
 async function loadAll() {
-  await comments.loadFor(props.parentType, props.parentId)
-  // Bulk-load reactions for all comments now visible — saves N
-  // round-trips and keeps the bar usable immediately.
-  const ids = list.value.map((c) => c.id)
-  if (ids.length > 0) await reactions.loadForComments(ids)
+  try {
+    await comments.loadFor(props.parentType, props.parentId)
+    // Bulk-load reactions for all comments now visible — saves N
+    // round-trips and keeps the bar usable immediately.
+    const ids = list.value.map((c) => c.id)
+    if (ids.length > 0) await reactions.loadForComments(ids)
+  } catch (e) {
+    console.error('[CommentThread] loadAll failed', e)
+  }
 }
 
 onMounted(loadAll)

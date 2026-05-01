@@ -16,7 +16,11 @@ const signingOut = ref(false)
 const activeId = computed(() => (route.params.id as string | undefined) ?? null)
 
 onMounted(() => {
-  if (workspaces.list.length === 0) workspaces.loadList()
+  if (workspaces.list.length === 0) {
+    workspaces.loadList().catch((e) => {
+      console.error('[WorkspacesRail] loadList failed', e)
+    })
+  }
 })
 
 /** Color-stable initials chip per workspace. Hash the id to one of a

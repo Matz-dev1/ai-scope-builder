@@ -77,7 +77,9 @@ onMounted(() => {
   // Lazy-load if the store hasn't been populated yet (e.g. user
   // landed directly on a Pages URL that contains an embed).
   if (workspaceId.value && tasks.workspaceId !== workspaceId.value) {
-    tasks.loadByWorkspace(workspaceId.value)
+    tasks.loadByWorkspace(workspaceId.value).catch((e) => {
+      console.error('[TaskEmbedView] loadByWorkspace failed', e)
+    })
   }
 })
 </script>

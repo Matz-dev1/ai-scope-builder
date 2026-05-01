@@ -48,9 +48,13 @@ const loading = computed(() => aiMessages.loading[loadingKey.value] ?? false)
 
 // ---------- load on mount + scope/workspace changes ----------
 async function loadCurrent() {
-  await aiMessages.loadFor(props.workspaceId, scope.value)
-  await nextTick()
-  scrollToBottom()
+  try {
+    await aiMessages.loadFor(props.workspaceId, scope.value)
+    await nextTick()
+    scrollToBottom()
+  } catch (e) {
+    console.error('[AISection] loadCurrent failed', e)
+  }
 }
 
 onMounted(loadCurrent)

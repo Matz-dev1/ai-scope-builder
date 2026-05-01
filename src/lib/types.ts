@@ -33,6 +33,50 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_messages: {
+        Row: {
+          author_id: string | null
+          content: string
+          created_at: string
+          error: string | null
+          id: string
+          role: string
+          scope: string
+          status: string
+          workspace_id: string
+        }
+        Insert: {
+          author_id?: string | null
+          content: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          role: string
+          scope: string
+          status?: string
+          workspace_id: string
+        }
+        Update: {
+          author_id?: string | null
+          content?: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          role?: string
+          scope?: string
+          status?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'ai_messages_workspace_id_fkey'
+            columns: ['workspace_id']
+            isOneToOne: false
+            referencedRelation: 'workspaces'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       comments: {
         Row: {
           author_id: string | null

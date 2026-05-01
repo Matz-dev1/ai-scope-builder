@@ -8,6 +8,7 @@ import { useFilesStore, type FileRecord } from '@/stores/files'
 import { useReactionsStore, type Reaction } from '@/stores/reactions'
 import { usePinsStore, type PreviewPin } from '@/stores/pins'
 import { useSnapshotsStore, type Snapshot } from '@/stores/snapshots'
+import { useAiMessagesStore, type AiMessage } from '@/stores/aiMessages'
 
 /**
  * Subscribe to realtime updates on a workspace's content tables.
@@ -33,6 +34,7 @@ export function useWorkspaceRealtime(workspaceId: Ref<string | null>) {
   const reactions = useReactionsStore()
   const pins = usePinsStore()
   const snapshots = useSnapshotsStore()
+  const aiMessages = useAiMessagesStore()
 
   let channel: RealtimeChannel | null = null
 
@@ -245,6 +247,43 @@ export function useWorkspaceRealtime(workspaceId: Ref<string | null>) {
         (payload) => {
           const old = payload.old as Partial<Snapshot>
           if (old.id) snapshots.applyRealtimeDelete(old.id)
+        },
+      )
+      // AI messages — INSERT for user/assistant rows; UPDATE for the
+      // pending → complete transition once OpenAI responds. RLS
+      // gates which messages each subscriber sees: clients receive
+      // shared but not private; the owner receives both.
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'ai_messages',
+          filter: `workspace_id=eq.${id}`,
+        },
+        (payload) => aiMessages.applyRealtimeInsert(payload.new as AiMessage),
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'ai_messages',
+          filter: `workspace_id=eq.${id}`,
+        },
+        (payload) => aiMessages.applyRealtimeUpdate(payload.new as AiMessage),
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'ai_messages',
+          filter: `workspace_id=eq.${id}`,
+        },
+        (payload) => {
+          const old = payload.old as Partial<AiMessage>
+          if (old.id) aiMessages.applyRealtimeDelete(old.id)
         },
       )
       .subscribe((status) => {

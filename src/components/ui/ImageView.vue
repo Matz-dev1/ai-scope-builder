@@ -20,6 +20,7 @@ import { computed, inject, onMounted, ref, watch, type ComputedRef } from 'vue'
 import { NodeViewWrapper } from '@tiptap/vue-3'
 import { useFilesStore } from '@/stores/files'
 import type { FileParentType } from '@/stores/files'
+import ImageLightbox from '@/components/ui/ImageLightbox.vue'
 
 interface ImageAttrs {
   src: string | null
@@ -144,6 +145,13 @@ function onDrop(e: DragEvent) {
   const file = e.dataTransfer?.files?.[0]
   if (file) void uploadFile(file)
 }
+
+// ---------- lightbox ----------
+const lightboxOpen = ref(false)
+function openLightbox() {
+  if (!resolvedSrc.value) return
+  lightboxOpen.value = true
+}
 </script>
 
 <template>
@@ -227,14 +235,25 @@ function onDrop(e: DragEvent) {
       {{ resolveError }}
     </div>
 
-    <!-- State 2: rendered image -->
+    <!-- State 2: rendered image. Click opens the lightbox for
+         zoom + pan; that's the canonical way to interact with an
+         embedded image in either edit or read-only mode. -->
     <div v-else-if="resolvedSrc" class="overflow-hidden rounded-lg border border-slate-200">
       <img
         :src="resolvedSrc"
         :alt="node.attrs.alt ?? ''"
-        class="block max-h-[70vh] w-full object-contain"
+        class="block max-h-[70vh] w-full cursor-zoom-in object-contain transition hover:opacity-95"
         draggable="false"
+        @click="openLightbox"
       />
     </div>
+
+    <!-- Lightbox lives outside the rendered image div so its Teleport
+         to body isn't competing with the editor's own stacking. -->
+    <ImageLightbox
+      :src="lightboxOpen ? resolvedSrc : null"
+      :alt="node.attrs.alt"
+      @close="lightboxOpen = false"
+    />
   </NodeViewWrapper>
 </template>

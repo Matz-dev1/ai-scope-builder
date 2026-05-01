@@ -144,23 +144,54 @@ onMounted(() => {
         if (writingToTiptap) return
         syncToTiptap(u.state.doc.toString())
       }),
-      EditorView.theme({
-        '&': { fontSize: '13px' },
-        '.cm-content': {
-          fontFamily:
-            'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace',
-          padding: '8px 0',
+      // Dark theme — code blocks should pop visually as their own
+      // surface, distinct from the page canvas. Colors picked to
+      // pair with the slate-900 wrapper background.
+      EditorView.theme(
+        {
+          '&': {
+            fontSize: '13px',
+            backgroundColor: 'transparent',
+            color: '#e2e8f0',
+          },
+          '.cm-content': {
+            fontFamily:
+              'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace',
+            padding: '10px 0',
+            caretColor: '#e2e8f0',
+          },
+          '.cm-gutters': {
+            backgroundColor: '#020617',
+            color: '#64748b',
+            border: 'none',
+            borderRight: '1px solid #1e293b',
+          },
+          '.cm-activeLineGutter': {
+            backgroundColor: '#0f172a',
+            color: '#cbd5e1',
+          },
+          '.cm-activeLine': {
+            backgroundColor: 'rgba(148, 163, 184, 0.07)',
+          },
+          '.cm-cursor': { borderLeftColor: '#e2e8f0' },
+          '.cm-selectionBackground, ::selection': { backgroundColor: '#334155 !important' },
+          '.cm-matchingBracket': {
+            backgroundColor: 'rgba(148, 163, 184, 0.15)',
+            color: '#facc15',
+          },
+          '.cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]': {
+            backgroundColor: '#334155',
+            color: '#fff',
+          },
+          '.cm-tooltip.cm-tooltip-autocomplete': {
+            backgroundColor: '#0f172a',
+            border: '1px solid #1e293b',
+            color: '#e2e8f0',
+          },
+          '&.cm-focused': { outline: 'none' },
         },
-        '.cm-gutters': {
-          backgroundColor: '#f8fafc',
-          color: '#94a3b8',
-          border: 'none',
-          borderRight: '1px solid #e2e8f0',
-        },
-        '.cm-activeLineGutter': { backgroundColor: '#f1f5f9' },
-        '.cm-activeLine': { backgroundColor: 'rgba(241, 245, 249, 0.4)' },
-        '&.cm-focused': { outline: 'none' },
-      }),
+        { dark: true },
+      ),
     ],
   })
 
@@ -195,7 +226,7 @@ watch(
 <template>
   <NodeViewWrapper
     as="div"
-    class="my-3 overflow-hidden rounded-lg border border-slate-300 bg-white"
+    class="my-3 overflow-hidden rounded-lg border border-slate-800 bg-slate-900 shadow-sm"
     :contenteditable="false"
   >
     <div ref="containerRef" />

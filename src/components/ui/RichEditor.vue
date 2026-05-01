@@ -455,6 +455,93 @@ watch(
   (next) => editor.value?.setEditable(next),
 )
 
+// ---------- block menu (page-canvas only) ----------
+// Tracks the block currently under the drag handle so the "..."
+// menu next to it can apply formatting / delete to the right node.
+// onNodeChange fires whenever the drag handle anchors a different
+// block; we cache pos for use when a menu item fires.
+const dragNodePos = ref<number | null>(null)
+function onDragNodeChange(data: { pos: number }) {
+  dragNodePos.value = data.pos
+}
+
+const blockMenuBtnRef = ref<HTMLElement | null>(null)
+const blockMenuOpen = ref(false)
+const blockMenuPos = ref<{ top: number; left: number }>({ top: 0, left: 0 })
+
+function positionBlockMenu() {
+  const r = blockMenuBtnRef.value?.getBoundingClientRect()
+  if (!r) return
+  // Anchor below the button, slightly indented so the menu visually
+  // hangs off the gutter rather than the column.
+  blockMenuPos.value = { top: r.bottom + 4, left: r.left }
+}
+
+function onBlockMenuOutside(e: MouseEvent) {
+  const path = e.composedPath()
+  for (const el of path) {
+    if (el instanceof HTMLElement && el.dataset.blockMenu === 'true') return
+  }
+  if (blockMenuBtnRef.value && path.includes(blockMenuBtnRef.value)) return
+  closeBlockMenu()
+}
+
+function openBlockMenu() {
+  positionBlockMenu()
+  blockMenuOpen.value = true
+  window.addEventListener('scroll', positionBlockMenu, true)
+  window.addEventListener('resize', positionBlockMenu)
+  document.addEventListener('mousedown', onBlockMenuOutside)
+}
+
+function closeBlockMenu() {
+  blockMenuOpen.value = false
+  window.removeEventListener('scroll', positionBlockMenu, true)
+  window.removeEventListener('resize', positionBlockMenu)
+  document.removeEventListener('mousedown', onBlockMenuOutside)
+}
+
+/** Run a chained editor command against the block currently under
+ * the drag handle, with the block's inline range pre-selected so
+ * mark commands hit the whole block. Returns true when applied. */
+function withBlockSelection(run: (from: number, to: number) => void): boolean {
+  const ed = editor.value
+  const pos = dragNodePos.value
+  if (!ed || pos === null) return false
+  const node = ed.state.doc.nodeAt(pos)
+  if (!node) return false
+  // Block content range — covers the inline text so toggleBold etc.
+  // applies to the entire block. For atomic nodes (image,
+  // taskEmbed) the range is empty, so the mark command is a no-op
+  // but Delete still works because it doesn't depend on this range.
+  const from = pos + 1
+  const to = pos + node.nodeSize - 1
+  run(from, to)
+  return true
+}
+
+function applyMark(mark: 'bold' | 'italic' | 'strike' | 'code') {
+  withBlockSelection((from, to) => {
+    const chain = editor.value!.chain().focus().setTextSelection({ from, to })
+    if (mark === 'bold') chain.toggleBold().run()
+    else if (mark === 'italic') chain.toggleItalic().run()
+    else if (mark === 'strike') chain.toggleStrike().run()
+    else chain.toggleCode().run()
+  })
+  closeBlockMenu()
+}
+
+function deleteBlock() {
+  const ed = editor.value
+  const pos = dragNodePos.value
+  if (!ed || pos === null) {
+    closeBlockMenu()
+    return
+  }
+  ed.chain().focus().setNodeSelection(pos).deleteSelection().run()
+  closeBlockMenu()
+}
+
 // ---------- bubble menu (page-canvas only) ----------
 // In bare mode the inline toolbar above the body is hidden — the
 // bubble menu replaces it. We register the plugin imperatively after
@@ -492,7 +579,10 @@ watch(
   { immediate: true },
 )
 
-onBeforeUnmount(() => editor.value?.destroy())
+onBeforeUnmount(() => {
+  closeBlockMenu()
+  editor.value?.destroy()
+})
 
 // Expose the editor instance + a couple of helpers so parents that need
 // imperative control (e.g. comment composers reading the doc on submit
@@ -629,17 +719,93 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
       Loading editor…
     </div>
 
-    <!-- Block-level drag handle. Floats outside the editor in bare
-         mode, follows the hovered block via floating-ui. The default
-         slot becomes the visible handle. Only mounted when editable
-         + bare so guests don't get a confusing affordance. -->
+    <!-- Block-level gutter — drag handle (⋮⋮) + block menu (⋯).
+         The whole DragHandle root is the floating element, so both
+         buttons sit in the same gutter slot per block. The drag
+         handle has the cursor-grab affordance; the menu button
+         stops mousedown propagation so clicking it doesn't kick off
+         a drag. Only mounted when editable + bare. -->
     <DragHandle
       v-if="bare && editor && editor.isEditable"
       :editor="editor"
-      class="z-30 flex size-7 cursor-grab items-center justify-center rounded-md text-muted transition hover:bg-slate-200 hover:text-ink active:cursor-grabbing"
+      :on-node-change="onDragNodeChange"
+      class="z-30 flex items-center gap-0.5"
     >
-      <span aria-hidden="true" class="text-base leading-none">⋮⋮</span>
+      <span
+        class="flex size-7 cursor-grab items-center justify-center rounded-md text-muted transition hover:bg-slate-200 hover:text-ink active:cursor-grabbing"
+        title="Drag to reorder"
+      >
+        <span aria-hidden="true" class="text-base leading-none">⋮⋮</span>
+      </span>
+      <button
+        ref="blockMenuBtnRef"
+        type="button"
+        class="flex size-7 cursor-pointer items-center justify-center rounded-md text-muted transition hover:bg-slate-200 hover:text-ink"
+        title="Block options"
+        @mousedown.stop
+        @click.stop="openBlockMenu"
+      >
+        <span aria-hidden="true" class="text-base leading-none">⋯</span>
+      </button>
     </DragHandle>
+
+    <!-- Block-options popover. Items operate on the block currently
+         under the drag handle (captured via onNodeChange). -->
+    <Teleport to="body">
+      <div
+        v-if="blockMenuOpen"
+        data-block-menu="true"
+        class="fixed z-50 flex w-44 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+        :style="{ top: `${blockMenuPos.top}px`, left: `${blockMenuPos.left}px` }"
+      >
+        <button
+          type="button"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-slate-50"
+          @mousedown.prevent
+          @click="applyMark('bold')"
+        >
+          <span aria-hidden="true" class="w-5 font-bold">B</span>
+          <span>Bold</span>
+        </button>
+        <button
+          type="button"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-slate-50"
+          @mousedown.prevent
+          @click="applyMark('italic')"
+        >
+          <span aria-hidden="true" class="w-5 italic">I</span>
+          <span>Italic</span>
+        </button>
+        <button
+          type="button"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-slate-50"
+          @mousedown.prevent
+          @click="applyMark('strike')"
+        >
+          <span aria-hidden="true" class="w-5 line-through">S</span>
+          <span>Strikethrough</span>
+        </button>
+        <button
+          type="button"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-slate-50"
+          @mousedown.prevent
+          @click="applyMark('code')"
+        >
+          <span aria-hidden="true" class="w-5 font-mono text-[11px]">{ }</span>
+          <span>Inline code</span>
+        </button>
+        <div class="my-1 border-t border-slate-200" />
+        <button
+          type="button"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-red-600 transition hover:bg-red-50"
+          @mousedown.prevent
+          @click="deleteBlock"
+        >
+          <span aria-hidden="true" class="w-5">×</span>
+          <span>Delete block</span>
+        </button>
+      </div>
+    </Teleport>
   </div>
 
   <!-- Bubble menu — only used in bare mode. The DOM element is always

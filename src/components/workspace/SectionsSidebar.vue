@@ -27,7 +27,7 @@ const SECTIONS: Section[] = [
   { key: 'tasks', label: 'Tasks', icon: '✓' },
   { key: 'pages', label: 'Pages', icon: '📄' },
   { key: 'files', label: 'Files', icon: '📁', soon: true },
-  { key: 'preview', label: 'Live preview', icon: '🖥️', soon: true },
+  { key: 'preview', label: 'Live preview', icon: '🖥️' },
   { key: 'settings', label: 'Settings', icon: '⚙️', ownerOnly: true, soon: true },
 ]
 

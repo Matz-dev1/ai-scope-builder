@@ -6,6 +6,7 @@ import { useCommentsStore, type Comment } from '@/stores/comments'
 import { usePagesStore, type Page } from '@/stores/pages'
 import { useFilesStore, type FileRecord } from '@/stores/files'
 import { useReactionsStore, type Reaction } from '@/stores/reactions'
+import { usePinsStore, type PreviewPin } from '@/stores/pins'
 
 /**
  * Subscribe to realtime updates on a workspace's content tables.
@@ -29,6 +30,7 @@ export function useWorkspaceRealtime(workspaceId: Ref<string | null>) {
   const pages = usePagesStore()
   const files = useFilesStore()
   const reactions = useReactionsStore()
+  const pins = usePinsStore()
 
   let channel: RealtimeChannel | null = null
 
@@ -170,6 +172,41 @@ export function useWorkspaceRealtime(workspaceId: Ref<string | null>) {
         'postgres_changes',
         { event: 'DELETE', schema: 'public', table: 'reactions' },
         (payload) => reactions.applyRealtimeDelete(payload.old as Partial<Reaction>),
+      )
+      // Preview pins — filtered to this workspace. Lets owner ↔ client
+      // tabs sync pins in <2s while the live preview is open.
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'preview_pins',
+          filter: `workspace_id=eq.${id}`,
+        },
+        (payload) => pins.applyRealtimeInsert(payload.new as PreviewPin),
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'preview_pins',
+          filter: `workspace_id=eq.${id}`,
+        },
+        (payload) => pins.applyRealtimeUpdate(payload.new as PreviewPin),
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'preview_pins',
+          filter: `workspace_id=eq.${id}`,
+        },
+        (payload) => {
+          const old = payload.old as Partial<PreviewPin>
+          if (old.id) pins.applyRealtimeDelete(old.id)
+        },
       )
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') {

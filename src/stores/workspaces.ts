@@ -79,6 +79,27 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
     return data
   }
 
+  /** Update the workspace's staging_url. Owner-only via RLS. Optimistic;
+   * revert on failure. Returns the updated row. */
+  async function updateStagingUrl(id: string, stagingUrl: string | null) {
+    const trimmed = stagingUrl?.trim() || null
+    const previous = list.value
+    list.value = previous.map((w) => (w.id === id ? { ...w, staging_url: trimmed } : w))
+
+    const { data, error: err } = await supabase
+      .from('workspaces')
+      .update({ staging_url: trimmed })
+      .eq('id', id)
+      .select()
+      .single()
+
+    if (err) {
+      list.value = previous
+      throw err
+    }
+    return data
+  }
+
   /** Drop the in-memory cache. Called on sign-out so the next user starts clean. */
   function reset() {
     list.value = []
@@ -86,5 +107,5 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
     error.value = null
   }
 
-  return { list, loading, error, loadList, create, getById, reset }
+  return { list, loading, error, loadList, create, getById, updateStagingUrl, reset }
 })

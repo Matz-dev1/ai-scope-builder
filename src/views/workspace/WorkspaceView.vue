@@ -22,6 +22,7 @@ import InvitationsModal from '@/components/workspace/InvitationsModal.vue'
 import TaskDetail from '@/components/tasks/TaskDetail.vue'
 import TasksSection from '@/components/sections/TasksSection.vue'
 import PagesSection from '@/components/sections/PagesSection.vue'
+import PreviewSection from '@/components/sections/PreviewSection.vue'
 import ComingSoonSection from '@/components/sections/ComingSoonSection.vue'
 
 const route = useRoute()
@@ -180,11 +181,11 @@ watch(id, load)
             description="Workspace-level file library — everything uploaded to any task in one place, searchable and filterable."
             emoji="📁"
           />
-          <ComingSoonSection
+          <PreviewSection
             v-else-if="section === 'preview'"
-            title="Live preview"
-            description="Embed the staging site here and let your client click any element to pin a comment to it. Word-style commentary on a real, breathing page."
-            emoji="🖥️"
+            :workspace="workspace"
+            :is-owner="isOwner"
+            :read-only="readOnly"
           />
           <ComingSoonSection
             v-else-if="section === 'settings'"

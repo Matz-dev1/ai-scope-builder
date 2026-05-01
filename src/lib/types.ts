@@ -222,6 +222,47 @@ export type Database = {
           },
         ]
       }
+      preview_pins: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          resolved: boolean
+          url: string
+          workspace_id: string
+          x_pct: number
+          y_pct: number
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          resolved?: boolean
+          url: string
+          workspace_id: string
+          x_pct: number
+          y_pct: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          resolved?: boolean
+          url?: string
+          workspace_id?: string
+          x_pct?: number
+          y_pct?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'preview_pins_workspace_id_fkey'
+            columns: ['workspace_id']
+            isOneToOne: false
+            referencedRelation: 'workspaces'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string

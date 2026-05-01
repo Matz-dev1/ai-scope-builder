@@ -1,0 +1,161 @@
+import { ref, shallowRef } from 'vue'
+import { defineStore } from 'pinia'
+import { supabase } from '@/lib/supabase'
+
+/**
+ * Concrete shape of public.preview_pins, kept aligned with
+ * src/lib/types.ts manually (same TS2589 reasons as the other
+ * stores).
+ */
+export interface PreviewPin {
+  id: string
+  workspace_id: string
+  created_by: string | null
+  url: string
+  /** Horizontal position as a percentage of the iframe viewport width (0-100). */
+  x_pct: number
+  /** Vertical position as a percentage of the iframe viewport height (0-100). */
+  y_pct: number
+  resolved: boolean
+  created_at: string
+}
+
+interface PinInsert {
+  workspace_id: string
+  created_by?: string | null
+  url: string
+  x_pct: number
+  y_pct: number
+  resolved?: boolean
+}
+
+interface PinUpdate {
+  resolved?: boolean
+}
+
+/**
+ * Cache of preview pins for a single workspace at a time.
+ * Realtime keeps the list in sync between owner and client tabs.
+ */
+export const usePinsStore = defineStore('pins', () => {
+  // shallowRef + reassignment pattern to dodge TS2589.
+  const list = shallowRef<PreviewPin[]>([])
+  const workspaceId = ref<string | null>(null)
+  const loading = ref(false)
+  const error = ref<string | null>(null)
+
+  /** Load pins for a workspace, oldest first. Idempotent. */
+  async function loadByWorkspace(wsId: string) {
+    if (workspaceId.value !== wsId) {
+      list.value = []
+    }
+    workspaceId.value = wsId
+    loading.value = true
+    error.value = null
+
+    const { data, error: err } = await supabase
+      .from('preview_pins')
+      .select('*')
+      .eq('workspace_id', wsId)
+      .order('created_at', { ascending: true })
+
+    if (err) {
+      error.value = err.message
+    } else {
+      list.value = (data ?? []) as PreviewPin[]
+    }
+    loading.value = false
+  }
+
+  /** Drop a new pin. Returns the inserted row so the caller can
+   * immediately open its comment thread. */
+  async function create(args: {
+    workspaceId: string
+    url: string
+    xPct: number
+    yPct: number
+  }): Promise<PreviewPin> {
+    const { data: userResp } = await supabase.auth.getUser()
+    const createdBy = userResp.user?.id ?? null
+    const row: PinInsert = {
+      workspace_id: args.workspaceId,
+      created_by: createdBy,
+      url: args.url,
+      x_pct: args.xPct,
+      y_pct: args.yPct,
+    }
+    const { data, error: err } = await supabase
+      .from('preview_pins')
+      .insert(row)
+      .select()
+      .single<PreviewPin>()
+    if (err) throw err
+    if (!data) throw new Error('Insert returned no row')
+    list.value = list.value.concat([data])
+    return data
+  }
+
+  /** Toggle resolved. Optimistic, revert on error. */
+  async function setResolved(id: string, resolved: boolean) {
+    const previous = list.value
+    list.value = previous.map((p) => (p.id === id ? { ...p, resolved } : p))
+    const update: PinUpdate = { resolved }
+    const { error: err } = await supabase.from('preview_pins').update(update).eq('id', id)
+    if (err) {
+      list.value = previous
+      throw err
+    }
+  }
+
+  /** Owner-only delete (RLS-enforced). Optimistic. */
+  async function remove(id: string) {
+    const previous = list.value
+    list.value = previous.filter((p) => p.id !== id)
+    const { error: err } = await supabase.from('preview_pins').delete().eq('id', id)
+    if (err) {
+      list.value = previous
+      throw err
+    }
+  }
+
+  function reset() {
+    list.value = []
+    workspaceId.value = null
+    loading.value = false
+    error.value = null
+  }
+
+  // ----- Realtime apply (called by useWorkspaceRealtime) -----
+
+  function applyRealtimeInsert(row: PreviewPin) {
+    if (workspaceId.value !== row.workspace_id) return
+    if (list.value.some((p) => p.id === row.id)) return
+    list.value = list.value.concat([row])
+  }
+
+  function applyRealtimeUpdate(row: PreviewPin) {
+    if (workspaceId.value !== row.workspace_id) return
+    if (!list.value.some((p) => p.id === row.id)) return
+    list.value = list.value.map((p) => (p.id === row.id ? row : p))
+  }
+
+  function applyRealtimeDelete(id: string) {
+    if (!list.value.some((p) => p.id === id)) return
+    list.value = list.value.filter((p) => p.id !== id)
+  }
+
+  return {
+    list,
+    workspaceId,
+    loading,
+    error,
+    loadByWorkspace,
+    create,
+    setResolved,
+    remove,
+    reset,
+    applyRealtimeInsert,
+    applyRealtimeUpdate,
+    applyRealtimeDelete,
+  }
+})

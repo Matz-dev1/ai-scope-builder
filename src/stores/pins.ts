@@ -11,12 +11,19 @@ export interface PreviewPin {
   id: string
   workspace_id: string
   created_by: string | null
+  /** URL the pin was anchored to. For snapshot pins this is the
+   * captured-page URL; for legacy live-iframe pins it's the
+   * staging URL the user had set when they clicked. */
   url: string
-  /** Horizontal position as a percentage of the iframe viewport width (0-100). */
+  /** Snapshot the pin is anchored to. NULL = legacy live-iframe pin
+   * (pre-snapshot pivot). New pins should always set this so the
+   * coordinates remain stable when the live URL changes. */
+  snapshot_id: string | null
+  /** Horizontal position as a percentage of the snapshot/iframe width (0-100). */
   x_pct: number
-  /** Vertical position as a percentage of the iframe viewport height (0-100). */
+  /** Vertical position as a percentage of the snapshot/iframe height (0-100). */
   y_pct: number
-  /** Width as a percentage of the iframe viewport width. NULL for
+  /** Width as a percentage of the snapshot/iframe width. NULL for
    * point pins; non-null for rectangle (region) pins. Paired with
    * height_pct via DB CHECK — either both set or both null. */
   width_pct: number | null
@@ -29,6 +36,7 @@ interface PinInsert {
   workspace_id: string
   created_by?: string | null
   url: string
+  snapshot_id?: string | null
   x_pct: number
   y_pct: number
   width_pct?: number | null
@@ -89,6 +97,7 @@ export const usePinsStore = defineStore('pins', () => {
   async function create(args: {
     workspaceId: string
     url: string
+    snapshotId?: string | null
     xPct: number
     yPct: number
     widthPct?: number | null
@@ -100,6 +109,7 @@ export const usePinsStore = defineStore('pins', () => {
       workspace_id: args.workspaceId,
       created_by: createdBy,
       url: args.url,
+      snapshot_id: args.snapshotId ?? null,
       x_pct: args.xPct,
       y_pct: args.yPct,
       width_pct: args.widthPct ?? null,

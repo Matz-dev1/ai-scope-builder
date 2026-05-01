@@ -229,6 +229,7 @@ export type Database = {
           height_pct: number | null
           id: string
           resolved: boolean
+          snapshot_id: string | null
           url: string
           width_pct: number | null
           workspace_id: string
@@ -241,6 +242,7 @@ export type Database = {
           height_pct?: number | null
           id?: string
           resolved?: boolean
+          snapshot_id?: string | null
           url: string
           width_pct?: number | null
           workspace_id: string
@@ -253,6 +255,7 @@ export type Database = {
           height_pct?: number | null
           id?: string
           resolved?: boolean
+          snapshot_id?: string | null
           url?: string
           width_pct?: number | null
           workspace_id?: string
@@ -260,6 +263,13 @@ export type Database = {
           y_pct?: number
         }
         Relationships: [
+          {
+            foreignKeyName: 'preview_pins_snapshot_id_fkey'
+            columns: ['snapshot_id']
+            isOneToOne: false
+            referencedRelation: 'workspace_snapshots'
+            referencedColumns: ['id']
+          },
           {
             foreignKeyName: 'preview_pins_workspace_id_fkey'
             columns: ['workspace_id']
@@ -373,6 +383,62 @@ export type Database = {
           },
           {
             foreignKeyName: 'tasks_workspace_id_fkey'
+            columns: ['workspace_id']
+            isOneToOne: false
+            referencedRelation: 'workspaces'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      workspace_snapshots: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          error: string | null
+          id: string
+          image_height: number | null
+          image_width: number | null
+          status: string
+          storage_path: string
+          title: string | null
+          url: string
+          viewport_height: number
+          viewport_width: number
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          error?: string | null
+          id?: string
+          image_height?: number | null
+          image_width?: number | null
+          status?: string
+          storage_path: string
+          title?: string | null
+          url: string
+          viewport_height?: number
+          viewport_width?: number
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          error?: string | null
+          id?: string
+          image_height?: number | null
+          image_width?: number | null
+          status?: string
+          storage_path?: string
+          title?: string | null
+          url?: string
+          viewport_height?: number
+          viewport_width?: number
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'workspace_snapshots_workspace_id_fkey'
             columns: ['workspace_id']
             isOneToOne: false
             referencedRelation: 'workspaces'

@@ -7,6 +7,7 @@ import { usePagesStore, type Page } from '@/stores/pages'
 import { useFilesStore, type FileRecord } from '@/stores/files'
 import { useReactionsStore, type Reaction } from '@/stores/reactions'
 import { usePinsStore, type PreviewPin } from '@/stores/pins'
+import { useSnapshotsStore, type Snapshot } from '@/stores/snapshots'
 
 /**
  * Subscribe to realtime updates on a workspace's content tables.
@@ -31,6 +32,7 @@ export function useWorkspaceRealtime(workspaceId: Ref<string | null>) {
   const files = useFilesStore()
   const reactions = useReactionsStore()
   const pins = usePinsStore()
+  const snapshots = useSnapshotsStore()
 
   let channel: RealtimeChannel | null = null
 
@@ -206,6 +208,43 @@ export function useWorkspaceRealtime(workspaceId: Ref<string | null>) {
         (payload) => {
           const old = payload.old as Partial<PreviewPin>
           if (old.id) pins.applyRealtimeDelete(old.id)
+        },
+      )
+      // Snapshots — capture status flips from 'pending' to 'ready'/
+      // 'failed' as the Edge Function makes progress, plus inserts
+      // when a new snapshot is captured and deletes when one is
+      // removed. Filtered to this workspace.
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'workspace_snapshots',
+          filter: `workspace_id=eq.${id}`,
+        },
+        (payload) => snapshots.applyRealtimeInsert(payload.new as Snapshot),
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'workspace_snapshots',
+          filter: `workspace_id=eq.${id}`,
+        },
+        (payload) => snapshots.applyRealtimeUpdate(payload.new as Snapshot),
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'workspace_snapshots',
+          filter: `workspace_id=eq.${id}`,
+        },
+        (payload) => {
+          const old = payload.old as Partial<Snapshot>
+          if (old.id) snapshots.applyRealtimeDelete(old.id)
         },
       )
       .subscribe((status) => {

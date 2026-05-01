@@ -171,7 +171,7 @@ const STATUS_BADGE: Record<
           <button
             type="submit"
             :disabled="submitting || !email.trim()"
-            class="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-60"
+            class="btn-primary px-4 py-2 text-sm"
           >
             {{ submitting ? 'Generating…' : 'Generate invite link' }}
           </button>

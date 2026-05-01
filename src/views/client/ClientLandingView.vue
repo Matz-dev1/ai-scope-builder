@@ -161,11 +161,7 @@ async function onSignOutAndRetry() {
             >. Sign out and try again.
           </p>
         </div>
-        <button
-          type="button"
-          class="w-full rounded-lg bg-brand px-4 py-2 font-medium text-white transition hover:bg-brand/90"
-          @click="onSignOutAndRetry"
-        >
+        <button type="button" class="btn-primary w-full px-4 py-2" @click="onSignOutAndRetry">
           Sign out
         </button>
       </div>
@@ -184,7 +180,7 @@ async function onSignOutAndRetry() {
         <button
           type="button"
           :disabled="sending"
-          class="w-full rounded-lg bg-brand px-4 py-2 font-medium text-white transition hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-60"
+          class="btn-primary w-full px-4 py-2"
           @click="sendMagicLink"
         >
           {{ sending ? 'Sending…' : 'Send my sign-in link' }}

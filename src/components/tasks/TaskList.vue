@@ -138,7 +138,7 @@ const totalTasks = computed(() => tasks.list.length)
 <template>
   <div class="flex h-full flex-col">
     <!-- Toolbar -->
-    <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-6 py-3">
+    <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-2">
       <p class="text-sm text-muted">
         {{ totalTasks }} task<span v-if="totalTasks !== 1">s</span>
         <span class="ml-2 text-xs italic text-muted"> · click a task to change its status </span>
@@ -146,7 +146,7 @@ const totalTasks = computed(() => tasks.list.length)
       <button
         v-if="!props.readOnly"
         type="button"
-        class="rounded-lg bg-brand px-3 py-1.5 text-sm font-medium text-white transition hover:bg-brand/90"
+        class="btn-primary px-3 py-1.5 text-sm"
         @click="openComposer"
       >
         + New task

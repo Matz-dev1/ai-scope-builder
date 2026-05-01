@@ -66,11 +66,7 @@ async function onSignOut() {
       </p>
 
       <div class="mt-6 flex flex-col items-center gap-3">
-        <button
-          type="button"
-          class="rounded-lg bg-brand px-4 py-2 font-medium text-white transition hover:bg-brand/90"
-          @click="newOpen = true"
-        >
+        <button type="button" class="btn-primary px-4 py-2" @click="newOpen = true">
           + Create a workspace
         </button>
         <button

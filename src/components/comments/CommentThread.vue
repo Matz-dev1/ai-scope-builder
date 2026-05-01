@@ -172,7 +172,7 @@ async function onRemove(id: string) {
         <button
           type="button"
           :disabled="submitting || composerEmpty"
-          class="rounded-lg bg-brand px-3 py-1.5 text-sm font-medium text-white transition hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-60"
+          class="btn-primary px-3 py-1.5 text-sm"
           @click="submit"
         >
           {{ submitting ? 'Posting…' : 'Post comment' }}

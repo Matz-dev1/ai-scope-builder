@@ -47,10 +47,7 @@ onMounted(async () => {
       <template v-else>
         <p class="text-lg font-medium text-red-600">Sign-in failed</p>
         <p class="mt-1 max-w-md text-sm text-muted">{{ errorMsg }}</p>
-        <RouterLink
-          to="/login"
-          class="mt-4 inline-block rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand/90"
-        >
+        <RouterLink to="/login" class="btn-primary mt-4 inline-block px-4 py-2 text-sm">
           Try again
         </RouterLink>
       </template>

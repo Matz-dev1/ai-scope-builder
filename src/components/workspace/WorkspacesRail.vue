@@ -70,31 +70,39 @@ async function onSignOut() {
 </script>
 
 <template>
+  <!-- Workspaces rail. Same dark surface as the SectionsSidebar so
+       the entire left strip reads as one cohesive dev-tool panel. -->
   <aside
-    class="flex h-full w-16 shrink-0 flex-col items-center border-r border-slate-200 bg-slate-900 py-3 text-white"
+    class="flex h-full w-14 shrink-0 flex-col items-center bg-[color:var(--color-surface-dark)] py-2.5 text-white"
   >
-    <!-- Brand mark + Home link -->
+    <!-- Brand mark + Home link. The dot is a brand→accent gradient
+         when the user is on the home view, just a flat brand chip
+         otherwise. -->
     <RouterLink
       to="/"
-      class="mb-3 flex size-10 items-center justify-center rounded-lg transition hover:bg-white/10"
-      :class="{ 'bg-white/15': !activeId }"
+      class="mb-2.5 flex size-9 items-center justify-center rounded-md transition hover:bg-white/5"
+      :class="{ 'bg-white/8': !activeId }"
       title="Home"
     >
-      <span class="size-2 rounded-full bg-brand" aria-hidden="true" />
+      <span
+        class="size-3 rounded-full"
+        :class="!activeId ? 'gradient-brand shadow-[0_0_8px_rgba(217,70,239,0.5)]' : 'bg-brand'"
+        aria-hidden="true"
+      />
     </RouterLink>
 
-    <hr class="mb-3 w-8 border-white/10" aria-hidden="true" />
+    <hr class="mb-2.5 w-6 border-white/10" aria-hidden="true" />
 
     <!-- Workspace chips -->
-    <ul class="flex flex-1 flex-col items-center gap-2 overflow-y-auto">
+    <ul class="flex flex-1 flex-col items-center gap-1.5 overflow-y-auto">
       <li v-for="ws in workspaces.list" :key="ws.id">
         <button
           type="button"
-          class="flex size-10 items-center justify-center rounded-lg text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          class="flex size-9 items-center justify-center rounded-md text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           :class="[
             chipFor(ws.id),
             activeId === ws.id
-              ? 'ring-2 ring-white ring-offset-2 ring-offset-slate-900'
+              ? 'ring-2 ring-white/80 ring-offset-2 ring-offset-[color:var(--color-surface-dark)]'
               : 'hover:opacity-80',
           ]"
           :title="ws.name"
@@ -107,7 +115,7 @@ async function onSignOut() {
       <li>
         <button
           type="button"
-          class="flex size-10 items-center justify-center rounded-lg text-lg text-white/70 transition hover:bg-white/10 hover:text-white"
+          class="flex size-9 items-center justify-center rounded-md text-base text-white/60 transition hover:bg-white/5 hover:text-white"
           title="New workspace"
           @click="newOpen = true"
         >
@@ -117,16 +125,16 @@ async function onSignOut() {
     </ul>
 
     <!-- Footer: user + sign out -->
-    <div class="mt-2 flex flex-col items-center gap-2">
+    <div class="mt-2 flex flex-col items-center gap-1.5">
       <span
-        class="flex size-8 items-center justify-center rounded-full bg-white/10 text-[10px] font-semibold"
+        class="flex size-7 items-center justify-center rounded-full bg-white/8 text-[10px] font-semibold"
         :title="user?.email ?? ''"
       >
         {{ user?.email?.charAt(0).toUpperCase() ?? '?' }}
       </span>
       <button
         type="button"
-        class="text-[10px] text-white/60 transition hover:text-white disabled:opacity-50"
+        class="text-[10px] uppercase tracking-wider text-white/50 transition hover:text-white disabled:opacity-50"
         :disabled="signingOut"
         @click="onSignOut"
       >

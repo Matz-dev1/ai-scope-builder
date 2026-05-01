@@ -52,11 +52,7 @@ function tryAgain() {
           />
         </label>
 
-        <button
-          type="submit"
-          :disabled="submitting"
-          class="w-full rounded-lg bg-brand px-4 py-2 font-medium text-white transition hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-60"
-        >
+        <button type="submit" :disabled="submitting" class="btn-primary w-full px-4 py-2">
           {{ submitting ? 'Sending…' : 'Send magic link' }}
         </button>
 

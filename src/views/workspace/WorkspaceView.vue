@@ -122,7 +122,7 @@ watch(id, load)
       <button
         v-if="isOwner"
         type="button"
-        class="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition hover:bg-brand/90"
+        class="btn-primary px-4 py-2 text-sm"
         @click="router.replace('/')"
       >
         Back to home
@@ -149,7 +149,7 @@ watch(id, load)
         <!-- Top bar shows section title + guest indicator. The big
              workspace name lives in the SectionsSidebar header. -->
         <header
-          class="flex h-12 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-5"
+          class="flex h-10 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4"
         >
           <h1 class="text-sm font-semibold capitalize text-ink">
             {{ section.replace('-', ' ') }}

@@ -172,11 +172,7 @@ function openLightbox() {
             placeholder="Paste an image URL"
             class="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-sm outline-none focus:ring-2 focus:ring-brand/20"
           />
-          <button
-            type="submit"
-            class="rounded-md bg-brand px-3 py-1 text-sm font-medium text-white transition hover:bg-brand/90 disabled:opacity-50"
-            :disabled="!urlDraft.trim()"
-          >
+          <button type="submit" class="btn-primary px-3 py-1 text-sm" :disabled="!urlDraft.trim()">
             Embed
           </button>
         </form>

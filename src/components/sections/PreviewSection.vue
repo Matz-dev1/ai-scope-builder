@@ -376,7 +376,7 @@ async function deleteSnapshot(snap: Snapshot) {
   <div class="flex h-full min-w-0 flex-1 flex-col">
     <!-- Toolbar -->
     <header
-      class="flex shrink-0 flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-5 py-2.5"
+      class="flex shrink-0 flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-4 py-2"
     >
       <div class="flex min-w-0 flex-1 items-center gap-2">
         <span class="text-xs font-semibold uppercase tracking-wider text-muted">URL</span>
@@ -419,7 +419,7 @@ async function deleteSnapshot(snap: Snapshot) {
       <button
         v-if="isOwner"
         type="button"
-        class="rounded-md bg-brand px-3 py-1 text-xs font-medium text-white transition hover:bg-brand/90"
+        class="btn-primary px-3 py-1 text-xs"
         @click="openCapture"
       >
         + Capture
@@ -481,7 +481,7 @@ async function deleteSnapshot(snap: Snapshot) {
         <button
           v-if="isOwner"
           type="button"
-          class="mt-4 rounded-md bg-brand px-4 py-2 text-sm font-medium text-white transition hover:bg-brand/90"
+          class="btn-primary mt-4 px-4 py-2 text-sm"
           @click="openCapture"
         >
           + Capture page
@@ -821,7 +821,7 @@ async function deleteSnapshot(snap: Snapshot) {
               </button>
               <button
                 type="submit"
-                class="rounded-md bg-brand px-3 py-1.5 text-sm font-medium text-white transition hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-60"
+                class="btn-primary px-3 py-1.5 text-sm"
                 :disabled="capturing || !captureUrl.trim()"
               >
                 {{ capturing ? 'Capturing…' : 'Capture' }}

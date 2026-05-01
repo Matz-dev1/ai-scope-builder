@@ -111,7 +111,7 @@ async function onSubmit() {
         <button
           type="submit"
           :disabled="submitting || !name.trim()"
-          class="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-60"
+          class="btn-primary px-4 py-2 text-sm"
         >
           {{ submitting ? 'Creating…' : 'Create workspace' }}
         </button>

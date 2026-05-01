@@ -41,8 +41,15 @@ const { user, signOut } = useAuth()
 const loading = ref(true)
 const notFound = ref(false)
 
-/** ID of the task currently open in the detail drawer, or null. */
-const activeTaskId = ref<string | null>(null)
+/** ID of the task currently open in the detail drawer, or null.
+ * Driven by ?t=… in the URL so notification deep-links open the
+ * right task automatically. Two-way: opening from a kanban card
+ * sets the URL; closing clears it. */
+const activeTaskId = computed<string | null>(() => {
+  const t = route.query.t
+  if (typeof t === 'string' && t) return t
+  return null
+})
 
 /** Whether the "Invite client" modal is open. */
 const invitationsOpen = ref(false)
@@ -76,11 +83,26 @@ async function load() {
 }
 
 function onOpenTask(taskId: string) {
-  activeTaskId.value = taskId
+  // Drive activeTaskId via ?t= so deep-links from notifications
+  // (and shareable URLs) open the same drawer. Replace rather
+  // than push so the back button doesn't end up with one stack
+  // entry per task open.
+  router.replace({
+    name: 'workspace-section',
+    params: { id: id.value, section: section.value },
+    query: { ...route.query, t: taskId },
+  })
 }
 
 function onCloseTask() {
-  activeTaskId.value = null
+  // Strip ?t= to close — keeps URL clean for sharing.
+  const next = { ...route.query }
+  delete next.t
+  router.replace({
+    name: 'workspace-section',
+    params: { id: id.value, section: section.value },
+    query: next,
+  })
 }
 
 const signingOut = ref(false)

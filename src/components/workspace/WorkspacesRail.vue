@@ -3,7 +3,14 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useWorkspacesStore } from '@/stores/workspaces'
 import { useAuth } from '@/composables/useAuth'
+import { useNotificationsRealtime } from '@/composables/useNotificationsRealtime'
 import NewWorkspaceModal from '@/components/workspace/NewWorkspaceModal.vue'
+import NotificationsBell from '@/components/workspace/NotificationsBell.vue'
+
+// User-scoped notifications channel — opens once when the rail
+// mounts, tears down on unmount, resubscribes if the signed-in
+// user changes. The bell itself reads from the store, no props.
+useNotificationsRealtime()
 
 const router = useRouter()
 const route = useRoute()
@@ -128,8 +135,9 @@ async function onSignOut() {
       </li>
     </ul>
 
-    <!-- Footer: user + sign out -->
+    <!-- Footer: notifications bell + user + sign out -->
     <div class="mt-2 flex flex-col items-center gap-1.5">
+      <NotificationsBell />
       <span
         class="flex size-7 items-center justify-center rounded-full bg-white/8 text-[10px] font-semibold"
         :title="user?.email ?? ''"

@@ -382,9 +382,11 @@ export type Database = {
       }
       tasks: {
         Row: {
+          assignee_id: string | null
           created_at: string
           created_by: string | null
           description: Json | null
+          due_at: string | null
           id: string
           position: number
           priority: Database['public']['Enums']['task_priority']
@@ -394,9 +396,11 @@ export type Database = {
           workspace_id: string
         }
         Insert: {
+          assignee_id?: string | null
           created_at?: string
           created_by?: string | null
           description?: Json | null
+          due_at?: string | null
           id?: string
           position?: number
           priority?: Database['public']['Enums']['task_priority']
@@ -406,9 +410,11 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          assignee_id?: string | null
           created_at?: string
           created_by?: string | null
           description?: Json | null
+          due_at?: string | null
           id?: string
           position?: number
           priority?: Database['public']['Enums']['task_priority']

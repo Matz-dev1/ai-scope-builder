@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { formatDistanceToNow } from 'date-fns'
 import {
   TASK_STATUSES,
@@ -8,6 +8,7 @@ import {
   type TaskPriority,
   type TaskStatus,
 } from '@/stores/tasks'
+import { useMembersStore, type WorkspaceMember } from '@/stores/members'
 import type { Json } from '@/lib/types'
 import RichEditor from '@/components/ui/RichEditor.vue'
 import CommentThread from '@/components/comments/CommentThread.vue'
@@ -27,6 +28,33 @@ const props = withDefaults(
 const emit = defineEmits<{ close: [] }>()
 
 const tasks = useTasksStore()
+const members = useMembersStore()
+
+// Lazy-load workspace members the first time the drawer opens for
+// this workspace. listFor returns [] until then; the assignee
+// picker just shows "Unassigned" as the only option until the load
+// resolves.
+onMounted(() => {
+  members.loadByWorkspace(props.workspaceId).catch((e) => {
+    console.error('[TaskDetail] members load failed', e)
+  })
+})
+
+/** Members with a real auth.users row — only those can be assignees,
+ * since `assignee_id` references auth.users(id). Invitees that
+ * haven't accepted yet have user_id=null and are filtered out. */
+const assignableMembers = computed<WorkspaceMember[]>(() =>
+  members.listFor(props.workspaceId).filter((m) => m.user_id !== null),
+)
+
+function memberLabel(m: WorkspaceMember): string {
+  return m.display_name?.trim() || m.email
+}
+
+const assigneeMember = computed<WorkspaceMember | null>(() => {
+  if (!task.value?.assignee_id) return null
+  return assignableMembers.value.find((m) => m.user_id === task.value!.assignee_id) ?? null
+})
 
 /** The task being viewed. Reactive — kanban edits propagate in real time. */
 const task = computed(() => tasks.list.find((t) => t.id === props.taskId) ?? null)
@@ -134,6 +162,82 @@ async function setPriority(p: TaskPriority) {
   }
 }
 
+async function setAssignee(userId: string | null) {
+  if (!task.value) return
+  try {
+    await tasks.updateField(task.value.id, { assignee_id: userId })
+  } catch (err) {
+    console.error('[task-detail] setAssignee failed:', err)
+  }
+}
+
+function onAssigneeChange(e: Event) {
+  const v = (e.target as HTMLSelectElement).value
+  void setAssignee(v === '' ? null : v)
+}
+
+/** datetime-local input gives us a "YYYY-MM-DDTHH:MM" string in the
+ * USER'S local timezone. We turn that into an ISO timestamp via
+ * `new Date(...)` (which interprets the string as local) and store
+ * the UTC ISO. Going the other way (ISO → input value) requires
+ * lopping off the timezone since datetime-local is naive. */
+const dueLocal = computed<string>(() => {
+  if (!task.value?.due_at) return ''
+  const d = new Date(task.value.due_at)
+  if (isNaN(d.getTime())) return ''
+  // Pad each component so the input accepts it.
+  const pad = (n: number) => n.toString().padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+})
+
+async function onDueChange(e: Event) {
+  if (!task.value) return
+  const raw = (e.target as HTMLInputElement).value
+  if (!raw) {
+    await tasks.updateField(task.value.id, { due_at: null })
+    return
+  }
+  const iso = new Date(raw).toISOString()
+  try {
+    await tasks.updateField(task.value.id, { due_at: iso })
+  } catch (err) {
+    console.error('[task-detail] setDueAt failed:', err)
+  }
+}
+
+async function clearDue() {
+  if (!task.value?.due_at) return
+  try {
+    await tasks.updateField(task.value.id, { due_at: null })
+  } catch (err) {
+    console.error('[task-detail] clearDue failed:', err)
+  }
+}
+
+/** Human-readable due indicator: "Overdue · 2 days ago" / "Due today"
+ * / "Due in 3 days" / "Due Mar 12". Returns null when there's no
+ * due date. */
+const dueLabel = computed<string | null>(() => {
+  const at = task.value?.due_at
+  if (!at) return null
+  const due = new Date(at)
+  if (isNaN(due.getTime())) return null
+  const now = new Date()
+  const diffMs = due.getTime() - now.getTime()
+  const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24))
+  if (diffMs < 0) return `Overdue · ${formatDistanceToNow(due, { addSuffix: true })}`
+  if (diffDays === 0) return 'Due today'
+  if (diffDays === 1) return 'Due tomorrow'
+  if (diffDays > 1 && diffDays <= 7) return `Due in ${diffDays} days`
+  return `Due ${due.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+})
+
+const isOverdue = computed(() => {
+  const at = task.value?.due_at
+  if (!at) return false
+  return new Date(at).getTime() < Date.now()
+})
+
 const updatedRel = computed(() =>
   task.value ? formatDistanceToNow(new Date(task.value.updated_at), { addSuffix: true }) : '',
 )
@@ -239,6 +343,58 @@ const PRIORITIES: { value: TaskPriority; label: string; class: string }[] = [
                 <span class="size-2 rounded-full" :class="p.class" aria-hidden="true" />
                 {{ p.label }}
               </button>
+            </dd>
+
+            <dt class="text-muted">Assignee</dt>
+            <dd class="flex items-center gap-2">
+              <select
+                :value="task.assignee_id ?? ''"
+                :disabled="props.readOnly"
+                class="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-60"
+                @change="onAssigneeChange"
+              >
+                <option value="">Unassigned</option>
+                <option
+                  v-for="m in assignableMembers"
+                  :key="m.user_id ?? m.email"
+                  :value="m.user_id ?? ''"
+                >
+                  {{ memberLabel(m) }}{{ m.is_owner ? ' (owner)' : '' }}
+                </option>
+              </select>
+              <span v-if="assigneeMember" class="text-[11px] text-muted">
+                {{ assigneeMember.email }}
+              </span>
+            </dd>
+
+            <dt class="text-muted">Due date</dt>
+            <dd class="flex flex-wrap items-center gap-2">
+              <input
+                type="datetime-local"
+                :value="dueLocal"
+                :disabled="props.readOnly"
+                class="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-60"
+                @change="onDueChange"
+              />
+              <button
+                v-if="task.due_at && !props.readOnly"
+                type="button"
+                class="text-[11px] text-muted underline-offset-2 hover:text-ink hover:underline"
+                @click="clearDue"
+              >
+                Clear
+              </button>
+              <span
+                v-if="dueLabel"
+                class="rounded-full px-2 py-0.5 text-[11px] font-medium"
+                :class="
+                  isOverdue
+                    ? 'bg-red-50 text-red-700 ring-1 ring-red-200'
+                    : 'bg-slate-50 text-muted ring-1 ring-slate-200'
+                "
+              >
+                {{ dueLabel }}
+              </span>
             </dd>
 
             <dt class="text-muted">Updated</dt>

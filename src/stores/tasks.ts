@@ -24,6 +24,10 @@ export interface Task {
   priority: TaskPriority
   position: number
   created_by: string | null
+  /** auth.users.id of the user this task is assigned to. NULL = unassigned. */
+  assignee_id: string | null
+  /** Hard deadline (timestamptz string). NULL = no due date. */
+  due_at: string | null
   created_at: string
   updated_at: string
 }
@@ -36,6 +40,8 @@ interface TaskInsert {
   position?: number
   created_by?: string | null
   description?: Json | null
+  assignee_id?: string | null
+  due_at?: string | null
 }
 
 interface TaskUpdate {
@@ -44,6 +50,8 @@ interface TaskUpdate {
   priority?: TaskPriority
   position?: number
   description?: Json | null
+  assignee_id?: string | null
+  due_at?: string | null
 }
 
 /** All status enum values, in display order. */
@@ -158,7 +166,9 @@ export const useTasksStore = defineStore('tasks', () => {
    */
   async function updateField(
     id: string,
-    patch: Partial<Pick<Task, 'title' | 'description' | 'status' | 'priority'>>,
+    patch: Partial<
+      Pick<Task, 'title' | 'description' | 'status' | 'priority' | 'assignee_id' | 'due_at'>
+    >,
   ) {
     // shallowRef only notifies on `.value = ...` reassignments. Index
     // mutations like list.value[idx] = ... are silent — consumers

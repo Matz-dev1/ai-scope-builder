@@ -275,10 +275,13 @@ const PRIORITIES: { value: TaskPriority; label: string; class: string }[] = [
 
             <!-- Editing — bare canvas with a comfortable min-height so
                  an empty description still has a real click target.
-                 px-2 gives the drag handle a sliver of room without
-                 pushing content far in. uploadParent points at the
-                 task so /image uploads attach to this task's files. -->
-            <div v-if="descriptionEditing" class="flex min-h-[10rem] flex-col px-2">
+                 px-10 gives the floating drag handle (size-7 + ~8px
+                 floating-ui offset) enough room inside the drawer's
+                 left edge so it doesn't extend past the drawer
+                 itself when blocks are hovered.
+                 uploadParent points at the task so /image uploads
+                 attach to this task's files. -->
+            <div v-if="descriptionEditing" class="flex min-h-[10rem] flex-col px-10">
               <RichEditor
                 v-model="descriptionDraft"
                 :workspace-id="props.workspaceId"
@@ -299,8 +302,9 @@ const PRIORITIES: { value: TaskPriority; label: string; class: string }[] = [
 
             <!-- View — rendered preview, same bare styling as edit.
                  editable=false hides the drag handle and block menu
-                 automatically (they only mount when editor.isEditable). -->
-            <div v-else class="px-2">
+                 automatically (they only mount when editor.isEditable).
+                 px-10 matches edit mode for consistent gutter. -->
+            <div v-else class="px-10">
               <RichEditor
                 :model-value="descriptionDraft"
                 :editable="false"

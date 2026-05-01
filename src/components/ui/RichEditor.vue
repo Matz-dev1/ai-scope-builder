@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, provide, ref, shallowRef, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  provide,
+  ref,
+  shallowRef,
+  watch,
+} from 'vue'
 import { useEditor, EditorContent, VueNodeViewRenderer, type NodeViewProps } from '@tiptap/vue-3'
 import type { Component } from 'vue'
 import StarterKit from '@tiptap/starter-kit'
@@ -12,7 +20,14 @@ import Underline from '@tiptap/extension-underline'
 import Highlight from '@tiptap/extension-highlight'
 import Link from '@tiptap/extension-link'
 import { DragHandle } from '@tiptap/extension-drag-handle-vue-3'
-import CodeBlockView from '@/components/ui/CodeBlockView.vue'
+// Lazy-load CodeBlockView so its CodeMirror dependency tree (~170 kB
+// gzip) only ships to users who actually open a `bare`-mode editor
+// with a code block. Pages and TaskDetail are the only callers that
+// pass `bare`, and even within those the CodeMirror chunk is fetched
+// on demand the first time a code block mounts. Tiptap's
+// VueNodeViewRenderer accepts async components — Vue resolves them
+// before mount and the renderer waits.
+const CodeBlockView = defineAsyncComponent(() => import('@/components/ui/CodeBlockView.vue'))
 import { useMembersStore, type WorkspaceMember } from '@/stores/members'
 import { usePagesStore } from '@/stores/pages'
 import MentionList from '@/components/comments/MentionList.vue'

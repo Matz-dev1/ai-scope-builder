@@ -101,18 +101,24 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
     return data
   }
 
-  /** Permanently delete a workspace. Owner-only via RLS. Cascades to
-   * all dependent rows (tasks, pages, comments, files metadata,
-   * snapshots, pins, invitations, AI messages) via FK ON DELETE
-   * CASCADE. Storage objects under <wsId>/ are NOT cleaned up by
-   * the cascade — they're orphans after the row vanishes. We
-   * accept that for now; a periodic janitor or storage trigger can
-   * sweep them later. */
+  /** Permanently delete a workspace. Owner-only. Goes through the
+   * `delete-workspace` Edge Function which:
+   *   1. Verifies the JWT and that the caller is the owner.
+   *   2. Recursively deletes every object under <wsId>/ in the
+   *      workspace-files bucket (snapshots + uploaded files).
+   *   3. Deletes the workspaces row; FK ON DELETE CASCADE handles
+   *      tasks, pages, comments, files metadata, snapshots, pins,
+   *      invitations, AI messages.
+   *
+   * Centralizing storage cleanup server-side avoids the previous
+   * orphan-bytes problem (the cascade only ever ran against rows). */
   async function remove(id: string) {
     const previous = list.value
     list.value = previous.filter((w) => w.id !== id)
 
-    const { error: err } = await supabase.from('workspaces').delete().eq('id', id)
+    const { error: err } = await supabase.functions.invoke('delete-workspace', {
+      body: { workspace_id: id },
+    })
     if (err) {
       list.value = previous
       throw err

@@ -60,6 +60,34 @@ body {
      jitter as digits change. ss01 enables Inter's single-storey
      'a' for a cleaner geometric look. */
   font-feature-settings: 'tnum', 'ss01';
+  /* Variable font: let the browser pick the optical size axis
+     (Inter exposes 14..32) based on the rendered font-size. Body
+     text uses tighter shapes; large headings render with the
+     loosened display proportions automatically. Free polish. */
+  font-optical-sizing: auto;
+}
+
+/* Cursor defaults — Tailwind v4's preflight ships the modern
+   user-agent that gives <button> the default arrow cursor. We
+   prefer the classic finger-pointer on every actionable element
+   for affordance. Disabled state explicitly forbidden. */
+button:not(:disabled),
+[role='button']:not([aria-disabled='true']),
+input[type='button']:not(:disabled),
+input[type='submit']:not(:disabled),
+input[type='reset']:not(:disabled),
+input[type='checkbox']:not(:disabled),
+input[type='radio']:not(:disabled),
+select:not(:disabled),
+summary,
+label[for] {
+  cursor: pointer;
+}
+button:disabled,
+[role='button'][aria-disabled='true'],
+input:disabled,
+select:disabled {
+  cursor: not-allowed;
 }
 
 /* Reusable: subtle gradient swipe on primary CTAs and on the

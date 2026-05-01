@@ -30,7 +30,12 @@ const router = useRouter()
 const workspaces = useWorkspacesStore()
 const { user, signOut } = useAuth()
 
-const workspace = ref<Workspace | null>(null)
+// `workspace` derives from the store list rather than caching its
+// own copy. Earlier this was a plain ref<Workspace | null> populated
+// in load(), but that snapshot got out of date the moment a store
+// mutation (e.g. updateStagingUrl) replaced the row in list.value.
+// Symptom: pasting a staging URL didn't update the iframe — the
+// store updated fine, but our cached prop didn't see it.
 const loading = ref(true)
 const notFound = ref(false)
 
@@ -48,6 +53,10 @@ const readOnly = computed(() => !isOwner.value)
 const id = computed(() => String(route.params.id))
 const section = computed(() => (route.params.section as string | undefined) ?? 'tasks')
 
+const workspace = computed<Workspace | null>(
+  () => workspaces.list.find((w) => w.id === id.value) ?? null,
+)
+
 // Subscribe to realtime updates for this workspace. The composable
 // manages its own teardown when workspaceId changes or this view
 // unmounts.
@@ -57,13 +66,10 @@ useWorkspaceRealtime(realtimeWorkspaceId)
 async function load() {
   loading.value = true
   notFound.value = false
-  workspace.value = null
+  // getById populates the store cache; the workspace computed above
+  // picks it up reactively.
   const found = await workspaces.getById(id.value)
-  if (!found) {
-    notFound.value = true
-  } else {
-    workspace.value = found
-  }
+  if (!found) notFound.value = true
   loading.value = false
 }
 

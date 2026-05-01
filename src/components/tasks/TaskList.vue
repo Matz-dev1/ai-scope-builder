@@ -111,27 +111,48 @@ async function submitComposer() {
 }
 
 // ---------- drag-drop ----------
+//
+// Use the DOM as the source of truth on drag end. The previous version
+// read columns.value (the v-model state), which had subtle reactivity
+// gaps with cross-column moves — vue-draggable-plus mutates the
+// in-place arrays during drag, but the dynamic v-model="columns[status]"
+// binding wasn't propagating both source-and-target updates reliably,
+// so cross-column drops looked like nothing happened.
+//
+// Reading the DOM after Sortable has finished its move is bulletproof:
+// each <section> carries data-column-status, each TaskCard carries
+// data-task-id, and we walk those to compute (id, status, position) for
+// every task. persistOrdering filters down to rows that actually changed.
 
-/**
- * Compute the desired (id, status, position) for every task currently in
- * the columns, regardless of whether it moved. persistOrdering filters
- * down to actual changes before sending UPDATEs.
- */
-function buildOrderingFromColumns() {
-  const updates: { id: string; status: TaskStatus; position: number }[] = []
-  for (const status of TASK_STATUSES) {
-    columns.value[status].forEach((task, position) => {
-      updates.push({ id: task.id, status, position })
-    })
-  }
-  return updates
+const kanbanRef = ref<HTMLElement | null>(null)
+
+interface SortableEndEvent {
+  item?: HTMLElement
+  from?: HTMLElement
+  to?: HTMLElement
+  oldIndex?: number
+  newIndex?: number
 }
 
-async function onDragEnd() {
+async function onDragEnd(_e: SortableEndEvent) {
   if (persisting.value) return
+  if (!kanbanRef.value) return
+
+  const updates: { id: string; status: TaskStatus; position: number }[] = []
+  const sections = kanbanRef.value.querySelectorAll<HTMLElement>('[data-column-status]')
+  for (const section of Array.from(sections)) {
+    const status = section.dataset.columnStatus as TaskStatus | undefined
+    if (!status) continue
+    const items = section.querySelectorAll<HTMLElement>('[data-task-id]')
+    items.forEach((el, position) => {
+      const id = el.dataset.taskId
+      if (id) updates.push({ id, status, position })
+    })
+  }
+
   persisting.value = true
   try {
-    await tasks.persistOrdering(buildOrderingFromColumns())
+    await tasks.persistOrdering(updates)
   } catch (err) {
     console.error('[tasks] persistOrdering failed:', err)
   } finally {
@@ -187,10 +208,15 @@ const totalTasks = computed(() => tasks.list.length)
     </div>
 
     <!-- Kanban -->
-    <div v-else class="grid min-h-0 flex-1 grid-cols-5 gap-3 overflow-x-auto px-6 py-4">
+    <div
+      v-else
+      ref="kanbanRef"
+      class="grid min-h-0 flex-1 grid-cols-5 gap-3 overflow-x-auto px-6 py-4"
+    >
       <section
         v-for="status in TASK_STATUSES"
         :key="status"
+        :data-column-status="status"
         class="flex min-w-[14rem] flex-col rounded-lg bg-slate-100/70 ring-1 ring-slate-200"
         :class="['border-t-4', columnAccent[status]]"
       >
@@ -235,9 +261,15 @@ const totalTasks = computed(() => tasks.list.length)
           </form>
         </div>
 
+        <!-- group is the simple string form — same name on every column
+             means cross-column drops are allowed. The object form
+             ({name, pull, put}) was equivalent in theory but had
+             subtle reactivity issues with v-model="columns[status]"
+             on cross-list moves; the DOM-based onDragEnd handles
+             ordering regardless. -->
         <VueDraggable
           v-model="columns[status]"
-          :group="{ name: 'tasks', pull: true, put: true }"
+          group="asb-tasks-board"
           :animation="150"
           :disabled="props.readOnly"
           ghost-class="opacity-50"
@@ -248,6 +280,7 @@ const totalTasks = computed(() => tasks.list.length)
           <TaskCard
             v-for="task in columns[status]"
             :key="task.id"
+            :data-task-id="task.id"
             :task="task"
             :read-only="props.readOnly"
             @open="(id) => emit('open', id)"

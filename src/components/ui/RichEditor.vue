@@ -10,6 +10,7 @@ import { usePagesStore } from '@/stores/pages'
 import MentionList from '@/components/comments/MentionList.vue'
 import SlashMenu from '@/components/ui/SlashMenu.vue'
 import { PageLink } from '@/components/ui/PageLink'
+import { TaskEmbed } from '@/components/ui/TaskEmbed'
 import { SlashCommand, SLASH_ITEMS, type SlashItem } from '@/components/ui/SlashCommand'
 
 /**
@@ -213,6 +214,9 @@ const extensions: any[] = [
   // chips even in read-only renders (same reason Mention is). The
   // chip lookup is reactive on the pages store.
   PageLink,
+  // TaskEmbed is the same story — register the node always so saved
+  // docs round-trip through setContent without losing the block.
+  TaskEmbed,
 ]
 
 // Dynamic items list — the static block items plus a Subpage entry
@@ -222,6 +226,23 @@ const pagesStore = usePagesStore()
 function buildSlashItems(): SlashItem[] {
   const items: SlashItem[] = [...SLASH_ITEMS]
   if (props.bare && props.workspaceId) {
+    items.push({
+      id: 'task-embed',
+      title: 'Tasks',
+      description: 'Embed the workspace task board',
+      icon: '📋',
+      keywords: ['tasks', 'board', 'kanban', 'embed', 'database'],
+      command: ({ editor, range }) => {
+        const wsId = props.workspaceId
+        if (!wsId) return
+        editor
+          .chain()
+          .focus()
+          .deleteRange(range)
+          .insertContent({ type: 'taskEmbed', attrs: { workspaceId: wsId } })
+          .run()
+      },
+    })
     items.push({
       id: 'subpage',
       title: 'Subpage',

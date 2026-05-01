@@ -29,6 +29,10 @@ const props = withDefaults(
     editable?: boolean
     /** Hide the toolbar — useful for read-only views or compact composers. */
     minimal?: boolean
+    /** Page-canvas mode. Drops the bordered-card chrome, applies Notion-
+     * style prose typography, and lets the content fill its parent.
+     * Used by the Pages section for full-page rich-doc editing. */
+    bare?: boolean
     /** When set, enables @mentions powered by the workspace_members RPC.
      * Required for the comment composer; not needed for read-only renders. */
     workspaceId?: string
@@ -36,6 +40,7 @@ const props = withDefaults(
   {
     editable: true,
     minimal: false,
+    bare: false,
     placeholder: 'Write something…',
     workspaceId: undefined,
   },
@@ -46,10 +51,33 @@ const emit = defineEmits<{ 'update:modelValue': [value: object] }>()
 // Editable mode gets a generous click target (min-h-[8rem]) so it's
 // obvious you can type in there. Read-only mode (rendering a comment or
 // preview) hugs the content height — no min-h, smaller padding.
-const contentClass = computed(() =>
-  props.editable
+//
+// Bare (page-canvas) mode replaces both: the page-prose class drives
+// Notion-style typography defined in the scoped <style> below, and the
+// editor stretches to fill its parent.
+const contentClass = computed(() => {
+  if (props.bare) {
+    return 'page-prose flex-1 cursor-text px-0 py-0 text-base text-ink focus:outline-none'
+  }
+  return props.editable
     ? 'min-h-[8rem] cursor-text px-3 py-2 text-sm text-ink focus:outline-none'
-    : 'px-3 py-2 text-sm text-ink focus:outline-none',
+    : 'px-3 py-2 text-sm text-ink focus:outline-none'
+})
+
+// Outer wrapper switches between the original bordered card and a flat
+// canvas wrapper for page mode.
+const wrapperClass = computed(() =>
+  props.bare
+    ? 'flex flex-1 flex-col'
+    : 'flex flex-col overflow-hidden rounded-lg border border-slate-300 bg-white',
+)
+
+// Toolbar styling. In bare mode it becomes a soft bar with no card
+// border below; the regular mode keeps its dividing border.
+const toolbarClass = computed(() =>
+  props.bare
+    ? 'flex flex-wrap gap-0.5 px-0 py-1.5'
+    : 'flex flex-wrap gap-0.5 border-b border-slate-200 px-2 py-1.5',
 )
 
 // ---------- @mention popup state ----------
@@ -250,12 +278,9 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
 </script>
 
 <template>
-  <div class="flex flex-col overflow-hidden rounded-lg border border-slate-300 bg-white">
+  <div :class="wrapperClass">
     <!-- Toolbar -->
-    <div
-      v-if="!minimal && editor"
-      class="flex flex-wrap gap-0.5 border-b border-slate-200 px-2 py-1.5"
-    >
+    <div v-if="!minimal && editor" :class="toolbarClass">
       <button
         type="button"
         :class="[BTN_BASE, editor.isActive('bold') && BTN_ACTIVE]"
@@ -349,7 +374,14 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
          binding null/undefined to EditorContent at first render seems to
          leave it in a non-interactive state on some setups. -->
     <EditorContent v-if="editor" :editor="editor" />
-    <div v-else class="min-h-[8rem] cursor-text px-3 py-2 text-sm italic text-muted">
+    <div
+      v-else
+      :class="
+        bare
+          ? 'flex-1 cursor-text px-0 py-0 text-base italic text-muted'
+          : 'min-h-[8rem] cursor-text px-3 py-2 text-sm italic text-muted'
+      "
+    >
       Loading editor…
     </div>
   </div>
@@ -391,5 +423,103 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
   padding: 1px 6px;
   font-weight: 500;
   white-space: nowrap;
+}
+
+/* Page-canvas typography. Applied when the editor renders in `bare`
+   mode (Pages section). Notion-ish: comfortable line-height, generous
+   spacing between blocks, large headings. We can't use
+   @tailwindcss/typography (not installed), so this is a hand-rolled
+   subset covering the StarterKit nodes we expose. */
+:deep(.page-prose) {
+  font-size: 1rem;
+  line-height: 1.7;
+  color: #0f172a;
+}
+:deep(.page-prose > * + *) {
+  margin-top: 0.75rem;
+}
+:deep(.page-prose h1) {
+  font-size: 1.875rem;
+  font-weight: 700;
+  line-height: 1.25;
+  margin-top: 1.75rem;
+  margin-bottom: 0.5rem;
+}
+:deep(.page-prose h2) {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.3;
+  margin-top: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+:deep(.page-prose h3) {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.35;
+  margin-top: 1.25rem;
+  margin-bottom: 0.25rem;
+}
+:deep(.page-prose p) {
+  margin: 0;
+}
+:deep(.page-prose ul),
+:deep(.page-prose ol) {
+  padding-left: 1.5rem;
+}
+:deep(.page-prose ul) {
+  list-style: disc;
+}
+:deep(.page-prose ol) {
+  list-style: decimal;
+}
+:deep(.page-prose li) {
+  margin: 0.15rem 0;
+}
+:deep(.page-prose li > p) {
+  margin: 0;
+}
+:deep(.page-prose blockquote) {
+  border-left: 3px solid #cbd5e1;
+  color: #475569;
+  padding-left: 0.875rem;
+  font-style: italic;
+}
+:deep(.page-prose code) {
+  background: #f1f5f9;
+  border-radius: 0.25rem;
+  padding: 1px 5px;
+  font-size: 0.9em;
+  font-family:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
+    monospace;
+}
+:deep(.page-prose pre) {
+  background: #0f172a;
+  color: #e2e8f0;
+  border-radius: 0.5rem;
+  padding: 0.875rem 1rem;
+  overflow-x: auto;
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+:deep(.page-prose pre code) {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+}
+:deep(.page-prose hr) {
+  border: 0;
+  border-top: 1px solid #e2e8f0;
+  margin: 1.25rem 0;
+}
+:deep(.page-prose a) {
+  color: #6d28d9;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+/* Bigger placeholder in page mode so an empty doc doesn't look cramped. */
+:deep(.page-prose p.is-editor-empty:first-child::before) {
+  font-size: 1rem;
+  color: #94a3b8;
 }
 </style>

@@ -154,39 +154,46 @@ const saving = ref(false)
     Select a page from the list, or create a new one.
   </div>
 
-  <div v-else class="flex min-w-0 flex-1 flex-col">
-    <!-- Title bar -->
-    <header class="flex shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-6 py-3">
+  <!--
+    Notion-style page canvas. The whole right pane is one continuous
+    white surface — no header bar, no card chrome around the editor.
+    The title flows directly into the body, both centered inside a
+    book-width column with generous padding.
+
+    The "Saving…" pill floats in the top-right of the canvas so it
+    doesn't visually interrupt the title.
+  -->
+  <div v-else class="relative flex min-w-0 flex-1 flex-col overflow-y-auto bg-white">
+    <span
+      v-if="saving"
+      class="pointer-events-none absolute right-6 top-4 z-10 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted"
+    >
+      Saving…
+    </span>
+
+    <div class="mx-auto flex w-full max-w-3xl flex-1 flex-col px-12 py-16">
+      <!-- Page title — large, no border, sits on the canvas. -->
       <input
         v-model="titleDraft"
         type="text"
-        class="min-w-0 flex-1 bg-transparent text-2xl font-semibold text-ink outline-none placeholder:text-slate-300 disabled:cursor-default"
+        class="mb-6 min-w-0 bg-transparent text-4xl font-bold leading-tight text-ink outline-none placeholder:text-slate-300 disabled:cursor-default"
         placeholder="Untitled"
         :disabled="readOnly"
         @input="onTitleInput"
         @blur="commitTitle"
         @keydown.enter.prevent="commitTitle"
       />
-      <span
-        v-if="saving"
-        class="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted"
-      >
-        Saving…
-      </span>
-    </header>
 
-    <!-- Body -->
-    <div class="flex min-h-0 flex-1 overflow-y-auto bg-slate-50 px-6 py-6">
-      <div class="mx-auto w-full max-w-3xl">
-        <RichEditor
-          :key="page.id"
-          :model-value="bodyDraft"
-          :editable="!readOnly"
-          :workspace-id="workspaceId"
-          placeholder="Start writing — use @ to mention a teammate."
-          @update:model-value="onBodyUpdate"
-        />
-      </div>
+      <!-- Body — bare canvas editor, prose typography. -->
+      <RichEditor
+        :key="page.id"
+        :model-value="bodyDraft"
+        :editable="!readOnly"
+        :workspace-id="workspaceId"
+        bare
+        placeholder="Start writing — use @ to mention a teammate."
+        @update:model-value="onBodyUpdate"
+      />
     </div>
   </div>
 </template>

@@ -20,18 +20,18 @@
  *      recent comments (last 50). This is what makes the AI
  *      actually useful — it can answer "what did the client
  *      flag last?" or "summarize the homepage scope".
- *   5. Call Google Gemini (gemini-1.5-flash). Insert/update the
+ *   5. Call Google Gemini (gemini-2.5-flash). Insert/update the
  *      assistant row with the response, status='complete'. On
  *      failure, flip status='failed' with the error.
  *   6. Return the assistant row to the caller (the realtime
  *      UPDATE will arrive in parallel; the response is for
  *      callers that want a synchronous result).
  *
- * Why Gemini over OpenAI: Google's free tier on
- * gemini-1.5-flash doesn't require billing setup (1500
- * requests/day, 15/min). Quality is on par with gpt-4o-mini for
- * chat / summarization. Swapping back to OpenAI is mostly
- * replacing callGemini with the previous callOpenAi shape.
+ * Why Gemini over OpenAI: Google's free tier on the current
+ * gemini-2.5-flash doesn't require billing setup. Quality is on
+ * par with gpt-4o-mini for chat / summarization. Swapping back
+ * to OpenAI is mostly replacing callGemini with the previous
+ * callOpenAi shape.
  *
  * Env vars (Edge Function secrets):
  *   SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY —
@@ -39,7 +39,7 @@
  *   GOOGLE_API_KEY — required. Get one (no billing) at
  *     https://aistudio.google.com/apikey, then set in the
  *     Supabase dashboard (Edge Functions → Secrets).
- *   GOOGLE_MODEL — optional override; defaults to gemini-1.5-flash.
+ *   GOOGLE_MODEL — optional override; defaults to gemini-2.5-flash.
  */
 
 // deno-lint-ignore-file no-explicit-any
@@ -50,7 +50,11 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? ''
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 const GOOGLE_API_KEY = Deno.env.get('GOOGLE_API_KEY') ?? ''
-const GOOGLE_MODEL = Deno.env.get('GOOGLE_MODEL') ?? 'gemini-1.5-flash'
+// gemini-1.5-flash was removed from the v1beta endpoint; the
+// current free-tier flash is gemini-2.5-flash. The
+// gemini-flash-latest alias also works and auto-tracks new
+// stable releases. Override via env if needed.
+const GOOGLE_MODEL = Deno.env.get('GOOGLE_MODEL') ?? 'gemini-2.5-flash'
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',

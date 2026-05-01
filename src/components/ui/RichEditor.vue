@@ -6,6 +6,8 @@ import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
 import Mention from '@tiptap/extension-mention'
 import CodeBlock from '@tiptap/extension-code-block'
+import TaskList from '@tiptap/extension-task-list'
+import TaskItem from '@tiptap/extension-task-item'
 import { DragHandle } from '@tiptap/extension-drag-handle-vue-3'
 import CodeBlockView from '@/components/ui/CodeBlockView.vue'
 import { useMembersStore, type WorkspaceMember } from '@/stores/members'
@@ -237,6 +239,11 @@ const extensions: any[] = [
   TaskEmbed,
   // ImageNode same — stored docs need the schema to round-trip.
   ImageNode,
+  // Task lists (checkbox bullets — Notion's "to-do" block).
+  // Always registered so saved docs round-trip the schema; the
+  // slash + Turn-into entries that produce them are bare-only.
+  TaskList,
+  TaskItem.configure({ nested: true }),
 ]
 
 if (props.bare) {
@@ -541,6 +548,7 @@ type TurnIntoTarget =
   | 'h3'
   | 'bulletList'
   | 'orderedList'
+  | 'taskList'
   | 'blockquote'
   | 'codeBlock'
 
@@ -553,28 +561,37 @@ function turnInto(target: TurnIntoTarget) {
   }
   // Place cursor inside the block first; commands operate on the
   // current selection's parent node.
+  //
+  // Headings use toggleHeading so clicking the same level again
+  // reverts to a paragraph — matches the user's expectation that
+  // "Turn into Heading 1" → "Turn into Heading 1" should undo,
+  // not silently no-op. setNode would refuse the second click.
+  // Lists / quote / codeBlock are toggleX for the same reason.
   const chain = ed
     .chain()
     .focus()
     .setTextSelection(pos + 1)
   switch (target) {
     case 'paragraph':
-      chain.setNode('paragraph').run()
+      chain.setParagraph().run()
       break
     case 'h1':
-      chain.setNode('heading', { level: 1 }).run()
+      chain.toggleHeading({ level: 1 }).run()
       break
     case 'h2':
-      chain.setNode('heading', { level: 2 }).run()
+      chain.toggleHeading({ level: 2 }).run()
       break
     case 'h3':
-      chain.setNode('heading', { level: 3 }).run()
+      chain.toggleHeading({ level: 3 }).run()
       break
     case 'bulletList':
       chain.toggleBulletList().run()
       break
     case 'orderedList':
       chain.toggleOrderedList().run()
+      break
+    case 'taskList':
+      chain.toggleTaskList().run()
       break
     case 'blockquote':
       chain.toggleBlockquote().run()
@@ -900,6 +917,15 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
           type="button"
           class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-slate-50"
           @mousedown.prevent
+          @click="turnInto('taskList')"
+        >
+          <span aria-hidden="true" class="w-5 text-xs">☑</span>
+          <span>To-do list</span>
+        </button>
+        <button
+          type="button"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-slate-50"
+          @mousedown.prevent
           @click="turnInto('blockquote')"
         >
           <span aria-hidden="true" class="w-5">❝</span>
@@ -1088,5 +1114,36 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
 :deep(.page-prose p.is-editor-empty:first-child::before) {
   font-size: 1rem;
   color: #94a3b8;
+}
+
+/* Task lists. Tiptap renders each <ul data-type="taskList">'s items
+   as <li data-type="taskItem"> with a <label> wrapping a checkbox
+   and a content <div>. Default browser styles look ugly; this is
+   the minimum to make them look like Notion's todos. */
+:deep(.page-prose ul[data-type='taskList']) {
+  list-style: none;
+  padding-left: 0;
+}
+:deep(.page-prose ul[data-type='taskList'] li[data-type='taskItem']) {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0.15rem 0;
+}
+:deep(.page-prose ul[data-type='taskList'] li[data-type='taskItem'] > label) {
+  flex-shrink: 0;
+  margin-top: 0.4rem;
+}
+:deep(.page-prose ul[data-type='taskList'] li[data-type='taskItem'] > div) {
+  flex: 1;
+  min-width: 0;
+}
+:deep(.page-prose ul[data-type='taskList'] li[data-type='taskItem'] input[type='checkbox']) {
+  cursor: pointer;
+  accent-color: #7c3aed;
+}
+:deep(.page-prose ul[data-type='taskList'] li[data-type='taskItem'][data-checked='true'] > div) {
+  color: #94a3b8;
+  text-decoration: line-through;
 }
 </style>

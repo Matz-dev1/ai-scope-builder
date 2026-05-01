@@ -73,6 +73,15 @@ export const SLASH_ITEMS: readonly SlashItem[] = [
       editor.chain().focus().deleteRange(range).toggleOrderedList().run(),
   },
   {
+    id: 'todo',
+    title: 'To-do list',
+    description: 'Track tasks with checkboxes',
+    icon: '☑',
+    keywords: ['todo', 'task', 'checkbox', 'check', 'list', 'tasks'],
+    command: ({ editor, range }) =>
+      editor.chain().focus().deleteRange(range).toggleTaskList().run(),
+  },
+  {
     id: 'quote',
     title: 'Quote',
     description: 'Set apart a passage',

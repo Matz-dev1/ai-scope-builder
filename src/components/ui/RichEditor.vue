@@ -7,6 +7,7 @@ import Placeholder from '@tiptap/extension-placeholder'
 import Mention from '@tiptap/extension-mention'
 import CodeBlock from '@tiptap/extension-code-block'
 import { BubbleMenuPlugin } from '@tiptap/extension-bubble-menu'
+import { DragHandle } from '@tiptap/extension-drag-handle-vue-3'
 import CodeBlockView from '@/components/ui/CodeBlockView.vue'
 import { useMembersStore, type WorkspaceMember } from '@/stores/members'
 import { usePagesStore } from '@/stores/pages'
@@ -264,6 +265,25 @@ function buildSlashItems(): SlashItem[] {
           .focus()
           .deleteRange(range)
           .insertContent({ type: 'taskEmbed', attrs: { workspaceId: wsId } })
+          .run()
+      },
+    })
+    items.push({
+      id: 'link-page',
+      title: 'Link to page',
+      description: 'Insert a chip that links to an existing page',
+      icon: '🔗',
+      keywords: ['link', 'page', 'wiki', 'reference'],
+      // Insert an empty pageLink chip; the chip's NodeView shows a
+      // picker so the user can choose which page to point at.
+      // Symmetric with how /image inserts an empty placeholder.
+      command: ({ editor, range }) => {
+        editor
+          .chain()
+          .focus()
+          .deleteRange(range)
+          .insertContent({ type: 'pageLink', attrs: { pageId: null } })
+          .insertContent(' ')
           .run()
       },
     })
@@ -627,6 +647,18 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
     >
       Loading editor…
     </div>
+
+    <!-- Block-level drag handle. Floats outside the editor in bare
+         mode, follows the hovered block via floating-ui. The default
+         slot becomes the visible handle. Only mounted when editable
+         + bare so guests don't get a confusing affordance. -->
+    <DragHandle
+      v-if="bare && editor && editor.isEditable"
+      :editor="editor"
+      class="z-30 flex size-5 cursor-grab items-center justify-center rounded text-muted transition hover:bg-slate-100 hover:text-ink active:cursor-grabbing"
+    >
+      <span aria-hidden="true" class="text-xs leading-none">⋮⋮</span>
+    </DragHandle>
   </div>
 
   <!-- Bubble menu — only used in bare mode. The DOM element is always

@@ -37,6 +37,7 @@
     "@supabase/supabase-js": "^2.105.1",
     "@tailwindcss/vite": "^4.2.4",
     "@tiptap/extension-bubble-menu": "^3.22.5",
+    "@tiptap/extension-drag-handle-vue-3": "^3.22.5",
     "@tiptap/extension-mention": "^3.22.5",
     "@tiptap/extension-placeholder": "^3.22.5",
     "@tiptap/pm": "^3.22.5",

@@ -29,6 +29,7 @@ import { useWorkspacesStore, type Workspace } from '@/stores/workspaces'
 import { isRegionPin, usePinsStore, type PreviewPin } from '@/stores/pins'
 import { useSnapshotsStore, type Snapshot } from '@/stores/snapshots'
 import { useCommentsStore } from '@/stores/comments'
+import { formatRelTime } from '@/lib/time'
 import CommentThread from '@/components/comments/CommentThread.vue'
 
 const props = defineProps<{
@@ -137,6 +138,20 @@ const visiblePins = computed(() => {
     .filter((p) => p.snapshot_id === snap.id)
     .filter((p) => showResolved.value || !p.resolved)
 })
+
+// Bulk-load comments for every visible pin so the per-pin count
+// badge is populated without the user having to open each thread.
+// loadForMany dedupes against the cache, so re-running on every
+// visiblePins change costs at most one round-trip per new pin
+// that appears (drag-creates, realtime inserts, snapshot switches).
+watch(
+  visiblePins,
+  (next) => {
+    const ids = next.map((p) => p.id)
+    if (ids.length > 0) void comments.loadForMany('pin', ids)
+  },
+  { immediate: true },
+)
 
 // ---------- mode + canvas click/drag ----------
 type Mode = 'view' | 'pin' | 'region'
@@ -354,19 +369,6 @@ async function deleteSnapshot(snap: Snapshot) {
   } catch (err) {
     console.error('[preview] deleteSnapshot failed:', err)
   }
-}
-
-function formatRelTime(iso: string): string {
-  const date = new Date(iso)
-  const diffMs = Date.now() - date.getTime()
-  const minutes = Math.floor(diffMs / 60000)
-  if (minutes < 1) return 'just now'
-  if (minutes < 60) return `${minutes}m ago`
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${hours}h ago`
-  const days = Math.floor(hours / 24)
-  if (days < 30) return `${days}d ago`
-  return date.toLocaleDateString()
 }
 </script>
 

@@ -21,6 +21,7 @@
  */
 import { computed, nextTick, onMounted, ref, watch, type ComputedRef } from 'vue'
 import { useAiMessagesStore, type AiMessage, type AiScope } from '@/stores/aiMessages'
+import { formatRelTime } from '@/lib/time'
 
 const props = defineProps<{
   workspaceId: string
@@ -113,17 +114,6 @@ function onComposerKeydown(e: KeyboardEvent) {
 function authorLabel(msg: AiMessage): string {
   if (msg.role === 'assistant') return 'AI'
   return 'You'
-}
-
-function formatRelTime(iso: string): string {
-  const d = new Date(iso)
-  const diff = Date.now() - d.getTime()
-  const m = Math.floor(diff / 60000)
-  if (m < 1) return 'just now'
-  if (m < 60) return `${m}m`
-  const h = Math.floor(m / 60)
-  if (h < 24) return `${h}h`
-  return d.toLocaleDateString()
 }
 
 const isPendingAssistant = (m: AiMessage) => m.role === 'assistant' && m.status === 'pending'

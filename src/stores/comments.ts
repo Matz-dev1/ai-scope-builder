@@ -73,6 +73,58 @@ export const useCommentsStore = defineStore('comments', () => {
     loading.value = false
   }
 
+  /**
+   * Bulk-load comments for many parents of the same type in a
+   * single round-trip. Used by PreviewSection to populate per-pin
+   * comment-count badges without firing one loadFor per pin —
+   * before this, the badges were silently always-zero until the
+   * user clicked into each pin's thread.
+   *
+   * IDs that already have a cache entry are skipped (idempotent).
+   * Pass `force: true` to re-fetch even cached parents — useful
+   * if the caller suspects the cache is stale.
+   */
+  async function loadForMany(
+    parent_type: CommentParentType,
+    parent_ids: string[],
+    opts: { force?: boolean } = {},
+  ) {
+    if (parent_ids.length === 0) return
+    const cache = byParent.value
+    const missing = opts.force
+      ? parent_ids
+      : parent_ids.filter((id) => !(parentKey(parent_type, id) in cache))
+    if (missing.length === 0) return
+
+    const { data, error: err } = await supabase
+      .from('comments')
+      .select('*')
+      .eq('parent_type', parent_type)
+      .in('parent_id', missing)
+      .order('created_at', { ascending: true })
+
+    if (err) {
+      error.value = err.message
+      return
+    }
+
+    // Group rows by parent_id, then merge into the cache.
+    // Even parents with zero comments need an empty array stamped
+    // in so listFor() returns [] (cached) instead of [] (default
+    // when key is missing) — the latter would have us re-querying.
+    const grouped: Record<string, Comment[]> = {}
+    for (const id of missing) grouped[id] = []
+    for (const row of (data ?? []) as Comment[]) {
+      const arr = grouped[row.parent_id]
+      if (arr) arr.push(row)
+    }
+    const next = { ...cache }
+    for (const id of missing) {
+      next[parentKey(parent_type, id)] = grouped[id] ?? []
+    }
+    byParent.value = next
+  }
+
   async function create(input: CommentInsertInput): Promise<Comment> {
     const { data: userResp } = await supabase.auth.getUser()
     const authorId = userResp.user?.id ?? null
@@ -177,6 +229,7 @@ export const useCommentsStore = defineStore('comments', () => {
     error,
     listFor,
     loadFor,
+    loadForMany,
     create,
     remove,
     reset,

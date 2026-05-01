@@ -10,7 +10,15 @@ const props = defineProps<{
 
 const files = useFilesStore()
 
-const list = files.listFor(props.parentType, props.parentId)
+// Inline computed so the binding tracks props.parentType /
+// .parentId reactively. files.listFor() captures its arguments at
+// call time, so using it here would have shown the FIRST parent's
+// files forever even after the parent prop changed (same bug we
+// fixed in CommentThread).
+const list = computed(() => {
+  const k = `${props.parentType}:${props.parentId}`
+  return files.byParent[k] ?? []
+})
 
 onMounted(() => files.loadFor(props.parentType, props.parentId))
 

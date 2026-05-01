@@ -234,6 +234,12 @@ async function captureViaMicrolink(url: string): Promise<{
  * Compatible with a 30-line Express + Playwright service the user
  * can run on Fly.io / Railway / wherever. Keeping the interface
  * dumb means swapping backends is just changing the env var.
+ *
+ * Image dimensions are read from the PNG header rather than
+ * trusted from the requested viewport — full-page captures are
+ * usually taller than the viewport, and reporting viewport
+ * dimensions when the image is taller misaligns pin %-coordinates
+ * vertically.
  */
 async function captureViaSelfhosted(
   serviceUrl: string,
@@ -255,9 +261,38 @@ async function captureViaSelfhosted(
     throw new Error(`self-hosted ${resp.status}`)
   }
   const buffer = await resp.arrayBuffer()
+  const bytes = new Uint8Array(buffer)
+  const dims = readPngDimensions(bytes)
   return {
-    bytes: new Uint8Array(buffer),
-    width: VIEWPORT_WIDTH,
-    height: VIEWPORT_HEIGHT,
+    bytes,
+    width: dims?.width ?? VIEWPORT_WIDTH,
+    height: dims?.height ?? VIEWPORT_HEIGHT,
   }
+}
+
+/**
+ * PNG sig is 8 bytes; the IHDR chunk follows immediately. Width
+ * is bytes 16-19 (big-endian uint32), height is bytes 20-23.
+ * Reading these is one DataView read each — no PNG decode needed.
+ * Returns null for non-PNG input (signature mismatch).
+ */
+function readPngDimensions(bytes: Uint8Array): { width: number; height: number } | null {
+  // PNG signature: 89 50 4E 47 0D 0A 1A 0A
+  if (bytes.length < 24) return null
+  if (
+    bytes[0] !== 0x89 ||
+    bytes[1] !== 0x50 ||
+    bytes[2] !== 0x4e ||
+    bytes[3] !== 0x47 ||
+    bytes[4] !== 0x0d ||
+    bytes[5] !== 0x0a ||
+    bytes[6] !== 0x1a ||
+    bytes[7] !== 0x0a
+  ) {
+    return null
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  const width = view.getUint32(16, false)
+  const height = view.getUint32(20, false)
+  return { width, height }
 }

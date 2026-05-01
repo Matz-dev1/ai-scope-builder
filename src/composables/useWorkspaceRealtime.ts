@@ -118,19 +118,46 @@ export function useWorkspaceRealtime(workspaceId: Ref<string | null>) {
           if (old.id) pages.applyRealtimeDelete(old.id)
         },
       )
-      // Tasks — no workspace filter (tasks have page_id, not workspace_id).
-      // RLS still gates events to tasks the user can see; the store
-      // additionally filters by current pageId in its apply methods.
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'tasks' }, (payload) =>
-        tasks.applyRealtimeInsert(payload.new as Task),
+      // Tasks — filtered to this workspace. The 0010 reshape moved
+      // tasks from page-scoped to workspace-scoped, so we can
+      // (and should) filter at the channel level. Without this,
+      // every authenticated user gets broadcasts for every task
+      // in every workspace they have RLS access to and the store
+      // throws away most of them — wasted bandwidth + occasional
+      // payload-size limits on noisy workspaces.
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'tasks',
+          filter: `workspace_id=eq.${id}`,
+        },
+        (payload) => tasks.applyRealtimeInsert(payload.new as Task),
       )
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'tasks' }, (payload) =>
-        tasks.applyRealtimeUpdate(payload.new as Task),
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'tasks',
+          filter: `workspace_id=eq.${id}`,
+        },
+        (payload) => tasks.applyRealtimeUpdate(payload.new as Task),
       )
-      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'tasks' }, (payload) => {
-        const old = payload.old as Partial<Task>
-        if (old.id) tasks.applyRealtimeDelete(old.id)
-      })
+      .on(
+        'postgres_changes',
+        {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'tasks',
+          filter: `workspace_id=eq.${id}`,
+        },
+        (payload) => {
+          const old = payload.old as Partial<Task>
+          if (old.id) tasks.applyRealtimeDelete(old.id)
+        },
+      )
       // Files — filtered to this workspace.
       .on(
         'postgres_changes',

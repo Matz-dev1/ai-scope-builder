@@ -189,44 +189,6 @@ export const useTasksStore = defineStore('tasks', () => {
     }
   }
 
-  /**
-   * Persist a kanban reorder. Receives the desired (id, status, position)
-   * for every task that may have moved. Optimistic local update first,
-   * then one UPDATE per row whose status or position actually changed.
-   */
-  async function persistOrdering(updates: { id: string; status: TaskStatus; position: number }[]) {
-    const previous = list.value
-    const byId = new Map(previous.map((t) => [t.id, t]))
-
-    const next = previous.map((t) => {
-      const u = updates.find((x) => x.id === t.id)
-      return u && (u.status !== t.status || u.position !== t.position)
-        ? { ...t, status: u.status, position: u.position }
-        : t
-    })
-    list.value = next
-
-    const changed = updates.filter((u) => {
-      const prev = byId.get(u.id)
-      return prev && (prev.status !== u.status || prev.position !== u.position)
-    })
-
-    if (changed.length === 0) return
-
-    const results = await Promise.all(
-      changed.map((u) => {
-        const update: TaskUpdate = { status: u.status, position: u.position }
-        return supabase.from('tasks').update(update).eq('id', u.id)
-      }),
-    )
-
-    const firstError = results.find((r) => r.error)?.error
-    if (firstError) {
-      list.value = previous
-      throw firstError
-    }
-  }
-
   /** Delete a task. Optimistic. */
   async function remove(id: string) {
     const previous = list.value
@@ -288,7 +250,6 @@ export const useTasksStore = defineStore('tasks', () => {
     loadByWorkspace,
     create,
     updateField,
-    persistOrdering,
     remove,
     reset,
     applyRealtimeInsert,

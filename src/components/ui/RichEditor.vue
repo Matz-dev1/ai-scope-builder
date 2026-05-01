@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
-import { useEditor, EditorContent } from '@tiptap/vue-3'
+import { useEditor, EditorContent, VueNodeViewRenderer, type NodeViewProps } from '@tiptap/vue-3'
+import type { Component } from 'vue'
 import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
 import Mention from '@tiptap/extension-mention'
+import CodeBlock from '@tiptap/extension-code-block'
 import { BubbleMenuPlugin } from '@tiptap/extension-bubble-menu'
+import CodeBlockView from '@/components/ui/CodeBlockView.vue'
 import { useMembersStore, type WorkspaceMember } from '@/stores/members'
 import { usePagesStore } from '@/stores/pages'
 import MentionList from '@/components/comments/MentionList.vue'
@@ -205,9 +208,23 @@ function updateSlashPos(rect: (() => DOMRect | null) | null | undefined) {
   slashPos.value = { top: r.bottom + 4, left: r.left }
 }
 
+// Custom CodeBlock: takes Tiptap's default codeBlock and overrides
+// its render with a CodeMirror 6 NodeView. We only swap it in for
+// `bare` mode (page-canvas) — comment composers and task descriptions
+// keep the lightweight default codeBlock to avoid bundling CodeMirror
+// into renders that don't need it.
+const CodeBlockWithEditor = CodeBlock.extend({
+  addNodeView() {
+    return VueNodeViewRenderer(CodeBlockView as unknown as Component<NodeViewProps>)
+  },
+})
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const extensions: any[] = [
-  StarterKit,
+  // StarterKit ships its own codeBlock; turn it off in bare mode and
+  // register the CodeMirror-backed one instead. Non-bare contexts
+  // keep StarterKit's default for size + simplicity.
+  props.bare ? StarterKit.configure({ codeBlock: false }) : StarterKit,
   Placeholder.configure({ placeholder: props.placeholder }),
   Mention.configure(mentionConfig),
   // PageLink is always registered so saved docs can re-render their
@@ -218,6 +235,10 @@ const extensions: any[] = [
   // docs round-trip through setContent without losing the block.
   TaskEmbed,
 ]
+
+if (props.bare) {
+  extensions.push(CodeBlockWithEditor)
+}
 
 // Dynamic items list — the static block items plus a Subpage entry
 // when we have enough context (workspaceId set, bare mode). The

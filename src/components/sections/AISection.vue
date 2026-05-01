@@ -121,6 +121,7 @@ function authorLabel(msg: AiMessage): string {
 }
 
 const isPendingAssistant = (m: AiMessage) => m.role === 'assistant' && m.status === 'pending'
+const isStreamingAssistant = (m: AiMessage) => m.role === 'assistant' && m.status === 'streaming'
 const isFailedAssistant = (m: AiMessage) => m.role === 'assistant' && m.status === 'failed'
 
 const placeholder = computed(() => {
@@ -200,6 +201,12 @@ const placeholder = computed(() => {
               class="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800"
             >
               Thinking…
+            </span>
+            <span
+              v-else-if="isStreamingAssistant(msg)"
+              class="rounded-full bg-violet-100 px-1.5 py-0.5 text-[10px] font-medium text-violet-700"
+            >
+              streaming…
             </span>
             <span
               v-else-if="isFailedAssistant(msg)"

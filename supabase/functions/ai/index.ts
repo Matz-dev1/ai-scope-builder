@@ -199,21 +199,81 @@ Deno.serve(async (req) => {
       content: m.content,
     }))
 
-  // ----- 7. Call Gemini -----
+  // ----- 7. Call Gemini (streaming) -----
+  // We stream the response and write the growing content back to the
+  // assistant row in throttled UPDATEs. Each UPDATE rides realtime to
+  // every open tab, so the user sees the answer materialize in
+  // chunks rather than waiting for the full reply. The throttle
+  // (150 ms or 80 new chars, whichever comes first) caps the DB
+  // load at ~5–10 updates per typical answer.
   const systemPrompt = buildSystemPrompt(scope, ws.name, context)
 
-  let assistantText: string
+  const FLUSH_INTERVAL_MS = 150
+  const FLUSH_CHAR_DELTA = 80
+  let accumulated = ''
+  let lastFlushedAt = 0
+  let lastFlushedLength = 0
+  let didFirstFlush = false
+  let inflightFlush: Promise<void> | null = null
+
+  async function flushTo(content: string, status: 'streaming' | 'complete') {
+    const { error: upErr } = await service
+      .from('ai_messages')
+      .update({ content, status })
+      .eq('id', assistantMsgId)
+    if (upErr) throw upErr
+  }
+
+  function maybeFlush() {
+    const now = Date.now()
+    const enoughTime = now - lastFlushedAt >= FLUSH_INTERVAL_MS
+    const enoughChars = accumulated.length - lastFlushedLength >= FLUSH_CHAR_DELTA
+    const firstChunk = !didFirstFlush
+    if (!firstChunk && !enoughTime && !enoughChars) return
+    if (inflightFlush) return // back off; the current write is still going
+    didFirstFlush = true
+    lastFlushedAt = now
+    lastFlushedLength = accumulated.length
+    const snapshot = accumulated
+    inflightFlush = flushTo(snapshot, 'streaming')
+      .catch((e) => {
+        // Don't abort the stream on a single failed UPDATE — the final
+        // flush will still set status='complete' with the full content.
+        console.error('[ai] streaming UPDATE failed', e)
+      })
+      .finally(() => {
+        inflightFlush = null
+      })
+  }
+
   try {
-    assistantText = await callGemini(systemPrompt, historyTurns)
+    await callGeminiStream(systemPrompt, historyTurns, (delta) => {
+      accumulated += delta
+      maybeFlush()
+    })
   } catch (err: any) {
     return failAssistant(`Gemini call failed: ${err?.message ?? 'unknown'}`)
   }
 
-  // ----- 8. Update placeholder with the response -----
+  // Wait for any in-flight streaming UPDATE to finish before the
+  // final flush so we don't race past it with stale content.
+  if (inflightFlush) {
+    try {
+      await inflightFlush
+    } catch {
+      // already logged
+    }
+  }
+
+  if (!accumulated) {
+    return failAssistant('Gemini returned no content')
+  }
+
+  // ----- 8. Final UPDATE — flip to complete with the full text -----
   const { data: ready, error: updateErr } = await service
     .from('ai_messages')
     .update({
-      content: assistantText,
+      content: accumulated,
       status: 'complete',
     })
     .eq('id', assistantMsgId)
@@ -440,4 +500,109 @@ async function callGemini(systemPrompt: string, turns: ChatTurn[]): Promise<stri
     )
   }
   return content
+}
+
+/**
+ * Streaming flavor of callGemini. Hits :streamGenerateContent?alt=sse,
+ * parses each SSE event as a JSON delta, and invokes onDelta with the
+ * new text chunk. Returns the final accumulated string.
+ *
+ * SSE format from Gemini: each event is `data: { ... }\n\n`. The JSON
+ * shape mirrors generateContent — candidates[0].content.parts[0].text
+ * — but each event carries only the new tokens, not the full
+ * accumulation. We accumulate locally and let the caller decide what
+ * to do with the deltas (we use it to throttle DB writes back into
+ * ai_messages.content so realtime carries the growing answer).
+ */
+async function callGeminiStream(
+  systemPrompt: string,
+  turns: ChatTurn[],
+  onDelta: (delta: string) => void,
+): Promise<string> {
+  let i = 0
+  while (i < turns.length && turns[i].role !== 'user') i++
+  const contents = turns.slice(i).map((t) => ({
+    role: t.role === 'user' ? 'user' : 'model',
+    parts: [{ text: t.content }],
+  }))
+
+  const url =
+    `https://generativelanguage.googleapis.com/v1beta/models/${GOOGLE_MODEL}:streamGenerateContent` +
+    `?alt=sse&key=${encodeURIComponent(GOOGLE_API_KEY)}`
+
+  const resp = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: systemPrompt }] },
+      contents,
+      generationConfig: { temperature: 0.7 },
+    }),
+  })
+
+  if (!resp.ok || !resp.body) {
+    const text = await resp.text().catch(() => '')
+    throw new Error(`Gemini ${resp.status}: ${text.slice(0, 400)}`)
+  }
+
+  const reader = resp.body.getReader()
+  const decoder = new TextDecoder('utf-8')
+  let buffer = ''
+  let accumulated = ''
+  let lastFinishReason: string | undefined
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+
+      // SSE events are separated by a blank line. Process every
+      // complete event we have buffered.
+      let sepIdx: number
+      while ((sepIdx = buffer.indexOf('\n\n')) !== -1) {
+        const rawEvent = buffer.slice(0, sepIdx)
+        buffer = buffer.slice(sepIdx + 2)
+
+        // An event can have multiple lines; pick out the data: ones.
+        const dataLines = rawEvent
+          .split('\n')
+          .filter((l) => l.startsWith('data:'))
+          .map((l) => l.slice(5).trim())
+        if (dataLines.length === 0) continue
+        const dataStr = dataLines.join('')
+        if (!dataStr || dataStr === '[DONE]') continue
+
+        let json: any
+        try {
+          json = JSON.parse(dataStr)
+        } catch {
+          // Malformed event — skip rather than aborting the whole stream.
+          continue
+        }
+        const part: string | undefined = json?.candidates?.[0]?.content?.parts?.[0]?.text
+        if (typeof part === 'string' && part.length > 0) {
+          accumulated += part
+          onDelta(part)
+        }
+        const reason: string | undefined = json?.candidates?.[0]?.finishReason
+        if (reason) lastFinishReason = reason
+      }
+    }
+  } finally {
+    try {
+      reader.releaseLock()
+    } catch {
+      // ignore
+    }
+  }
+
+  if (!accumulated) {
+    throw new Error(
+      lastFinishReason
+        ? `Gemini returned no content (finishReason=${lastFinishReason})`
+        : 'Gemini returned no content',
+    )
+  }
+  return accumulated
 }

@@ -1,6 +1,32 @@
 <script setup lang="ts">
+/**
+ * Kanban view. Five status columns, each backed by its own ref<Task[]>
+ * and bound to a Sortable.js instance via vue-draggable-plus's
+ * useSortable composable.
+ *
+ * Why explicit per-column refs instead of one ref<ColumnMap>?
+ * The previous version had subtle drag-drop bugs:
+ *  - First cross-column drop visibly moved the card but didn't persist.
+ *  - Subsequent drags couldn't even pick up cards.
+ * Root cause: syncColumns reassigned columns.value to a brand-new
+ * object on every store change, swapping out all five array
+ * references at once. vue-draggable-plus's Sortable instances were
+ * still bound to the OLD references, so DOM and array got out of
+ * sync — which manifested as drops being silently reverted on the
+ * next render and Sortable bindings becoming stale.
+ *
+ * Five separate refs whose values get reassigned independently keep
+ * each Sortable bound to its own canonical array, and useSortable
+ * (instead of <VueDraggable> with dynamic v-model) gives us a single
+ * point of truth per column with no template-level magic.
+ *
+ * Drag-end still reads the DOM as source of truth — Sortable mutates
+ * the DOM during drag, the @end callback runs synchronously after,
+ * and walking [data-task-id] inside [data-column-status] is the most
+ * reliable way to know "where is every task right now".
+ */
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { VueDraggable } from 'vue-draggable-plus'
+import { useDraggable } from 'vue-draggable-plus'
 import {
   TASK_STATUSES,
   TASK_STATUS_LABELS,
@@ -24,39 +50,49 @@ const emit = defineEmits<{ open: [id: string] }>()
 
 const tasks = useTasksStore()
 
-/**
- * Local kanban model: one array per status. vue-draggable-plus binds each
- * column directly to columns[status]. After any drag we recompute desired
- * positions and persist via tasks.persistOrdering().
- */
-type ColumnMap = Record<TaskStatus, Task[]>
+// ---------- per-column state ----------
+// One ref per status. Reassigning these arrays in syncColumns is the
+// only way they change; useSortable rebinds correctly when v-model
+// (bound via the composable internally) sees a new array.
+const colIdea = ref<Task[]>([])
+const colAgreed = ref<Task[]>([])
+const colInProgress = ref<Task[]>([])
+const colReview = ref<Task[]>([])
+const colDone = ref<Task[]>([])
 
-function emptyColumns(): ColumnMap {
-  return {
+// Type annotation omitted on purpose — Record<TaskStatus, Ref<Task[]>>
+// hits TS2589 (excessively deep instantiation) under vue-tsc -b
+// because Ref<T[]> recurses through Vue's UnwrapRef plumbing. Inferred
+// types work fine and the template accesses are unchanged.
+const columnsByStatus = {
+  idea: colIdea,
+  agreed: colAgreed,
+  in_progress: colInProgress,
+  review: colReview,
+  done: colDone,
+}
+
+const persisting = ref(false)
+
+function syncColumns() {
+  const buckets: Record<TaskStatus, Task[]> = {
     idea: [],
     agreed: [],
     in_progress: [],
     review: [],
     done: [],
   }
-}
-
-const columns = ref<ColumnMap>(emptyColumns())
-const persisting = ref(false)
-
-/** Rebuild columns from the store list. Called whenever the store changes. */
-function syncColumns() {
-  const next = emptyColumns()
-  for (const t of tasks.list) next[t.status].push(t)
+  for (const t of tasks.list) buckets[t.status].push(t)
   for (const status of TASK_STATUSES) {
-    next[status].sort((a, b) => a.position - b.position)
+    buckets[status].sort((a, b) => a.position - b.position)
   }
-  columns.value = next
+  colIdea.value = buckets.idea
+  colAgreed.value = buckets.agreed
+  colInProgress.value = buckets.in_progress
+  colReview.value = buckets.review
+  colDone.value = buckets.done
 }
 
-// tasks.list is a shallowRef in the store — reassignments fire this
-// watcher. We don't need deep:true (mutations always go through the
-// store and reassign).
 watch(
   () => tasks.list,
   () => syncColumns(),
@@ -73,6 +109,38 @@ watch(
     if (next && next !== prev) tasks.loadByWorkspace(next)
   },
 )
+
+// ---------- Sortable bindings ----------
+// useDraggable wraps Sortable.js around a template ref + a Ref<T[]>.
+// One call per column. The composable handles mount/unmount lifecycle,
+// rebinds when the array reference changes (e.g. after syncColumns
+// reassigns), and emits @end through the options.
+const ideaEl = ref<HTMLElement>()
+const agreedEl = ref<HTMLElement>()
+const inProgressEl = ref<HTMLElement>()
+const reviewEl = ref<HTMLElement>()
+const doneEl = ref<HTMLElement>()
+
+const sortableOptions = computed(() => ({
+  group: 'asb-tasks-board',
+  animation: 150,
+  disabled: props.readOnly,
+  ghostClass: 'opacity-50',
+  chosenClass: 'ring-2 ring-brand',
+  onEnd: onDragEnd,
+}))
+
+// Cast useDraggable to an opaque (any, any, any) signature locally.
+// The generic version flows Ref<Task[]> through UseDraggableOptions<T>
+// and recurses too deep for vue-tsc -b (TS2589) — same problem the
+// stores hit, same kind of fix. Runtime behavior is unchanged.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const bind = useDraggable as unknown as (el: any, list: any, options: any) => void
+bind(ideaEl, colIdea, sortableOptions)
+bind(agreedEl, colAgreed, sortableOptions)
+bind(inProgressEl, colInProgress, sortableOptions)
+bind(reviewEl, colReview, sortableOptions)
+bind(doneEl, colDone, sortableOptions)
 
 // ---------- new task ----------
 const composerOpen = ref(false)
@@ -103,7 +171,6 @@ async function submitComposer() {
   try {
     await tasks.create({ workspaceId: props.workspaceId, title })
     draftTitle.value = ''
-    // Keep the composer open so the user can rapid-fire add multiple tasks.
     nextTick(() => composerInputRef.value?.focus())
   } catch (err) {
     createError.value = err instanceof Error ? err.message : 'Failed to create task'
@@ -111,33 +178,16 @@ async function submitComposer() {
 }
 
 // ---------- drag-drop ----------
-//
-// Use the DOM as the source of truth on drag end. The previous version
-// read columns.value (the v-model state), which had subtle reactivity
-// gaps with cross-column moves — vue-draggable-plus mutates the
-// in-place arrays during drag, but the dynamic v-model="columns[status]"
-// binding wasn't propagating both source-and-target updates reliably,
-// so cross-column drops looked like nothing happened.
-//
-// Reading the DOM after Sortable has finished its move is bulletproof:
-// each <section> carries data-column-status, each TaskCard carries
-// data-task-id, and we walk those to compute (id, status, position) for
-// every task. persistOrdering filters down to rows that actually changed.
-
 const kanbanRef = ref<HTMLElement | null>(null)
 
-interface SortableEndEvent {
-  item?: HTMLElement
-  from?: HTMLElement
-  to?: HTMLElement
-  oldIndex?: number
-  newIndex?: number
-}
-
-async function onDragEnd(_e: SortableEndEvent) {
+async function onDragEnd() {
   if (persisting.value) return
   if (!kanbanRef.value) return
 
+  // Walk the DOM. Each [data-column-status] section contains
+  // [data-task-id] cards in their post-drop order. This sidesteps
+  // any v-model / array-reference timing issues — Sortable has
+  // already finished mutating the DOM by the time @end fires.
   const updates: { id: string; status: TaskStatus; position: number }[] = []
   const sections = kanbanRef.value.querySelectorAll<HTMLElement>('[data-column-status]')
   for (const section of Array.from(sections)) {
@@ -177,6 +227,15 @@ const columnAccent: Record<TaskStatus, string> = {
   in_progress: 'border-t-amber-400',
   review: 'border-t-purple-400',
   done: 'border-t-emerald-400',
+}
+
+// Same TS2589 concern as columnsByStatus — leave inferred.
+const columnElByStatus = {
+  idea: ideaEl,
+  agreed: agreedEl,
+  in_progress: inProgressEl,
+  review: reviewEl,
+  done: doneEl,
 }
 
 const totalTasks = computed(() => tasks.list.length)
@@ -224,7 +283,7 @@ const totalTasks = computed(() => tasks.list.length)
           <span class="text-xs font-semibold uppercase tracking-wider text-muted">
             {{ TASK_STATUS_LABELS[status] }}
           </span>
-          <span class="text-xs text-muted">{{ columns[status].length }}</span>
+          <span class="text-xs text-muted">{{ columnsByStatus[status].value.length }}</span>
         </header>
 
         <!-- Inline composer pinned to the Idea column. Owner only. -->
@@ -261,24 +320,17 @@ const totalTasks = computed(() => tasks.list.length)
           </form>
         </div>
 
-        <!-- group is the simple string form — same name on every column
-             means cross-column drops are allowed. The object form
-             ({name, pull, put}) was equivalent in theory but had
-             subtle reactivity issues with v-model="columns[status]"
-             on cross-list moves; the DOM-based onDragEnd handles
-             ordering regardless. -->
-        <VueDraggable
-          v-model="columns[status]"
-          group="asb-tasks-board"
-          :animation="150"
-          :disabled="props.readOnly"
-          ghost-class="opacity-50"
-          chosen-class="ring-2 ring-brand"
+        <!-- The Sortable container. We attach Sortable via useSortable
+             in script-setup; the template just gives us the element
+             ref and renders task cards in column order. The :ref
+             callback closes over the per-status ref so v-for can stay
+             generic. -->
+        <div
+          :ref="(el) => (columnElByStatus[status].value = el as HTMLElement)"
           class="flex min-h-12 flex-1 flex-col gap-2 px-2 pb-3"
-          @end="onDragEnd"
         >
           <TaskCard
-            v-for="task in columns[status]"
+            v-for="task in columnsByStatus[status].value"
             :key="task.id"
             :data-task-id="task.id"
             :task="task"
@@ -286,10 +338,10 @@ const totalTasks = computed(() => tasks.list.length)
             @open="(id) => emit('open', id)"
             @remove="onRemove"
           />
-        </VueDraggable>
+        </div>
 
         <p
-          v-if="columns[status].length === 0"
+          v-if="columnsByStatus[status].value.length === 0"
           class="pointer-events-none px-3 pb-3 text-center text-xs italic text-muted"
         >
           Drop tasks here

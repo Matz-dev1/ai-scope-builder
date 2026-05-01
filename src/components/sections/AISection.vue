@@ -1,0 +1,288 @@
+<script setup lang="ts">
+/**
+ * AI co-pilot section. Per-workspace chat thread with two scopes:
+ *   - Shared: both freelancer (owner) and client see it.
+ *   - Private: owner-only.
+ *
+ * The Private tab is hidden entirely for clients — both visually
+ * and functionally — so they can't accidentally peek at owner-
+ * only history or send to a thread they can't read back.
+ *
+ * Sends go through the `ai` Edge Function via aiMessages.send.
+ * The function inserts the user message + a pending assistant
+ * placeholder; realtime carries both back so the UI shows the
+ * message + a "thinking…" pill within the round-trip latency.
+ * The assistant row's status flips to 'complete' (or 'failed')
+ * once OpenAI responds, ~3-10s later.
+ *
+ * No optimistic UI on send — the function does the auth + scope
+ * checks server-side; failures should be visible, not hidden
+ * behind a "your message went out" hint that's actually wrong.
+ */
+import { computed, nextTick, onMounted, ref, watch, type ComputedRef } from 'vue'
+import { useAiMessagesStore, type AiMessage, type AiScope } from '@/stores/aiMessages'
+
+const props = defineProps<{
+  workspaceId: string
+  isOwner: boolean
+  readOnly: boolean
+}>()
+
+const aiMessages = useAiMessagesStore()
+
+// ---------- scope tab ----------
+// Default to Shared. Clients literally cannot see Private (RLS
+// hides the rows; we also hide the tab so they don't know it
+// exists in the first place — less confusing).
+const scope = ref<AiScope>('shared')
+
+// Reactive computed list (avoids the stale-binding bug we hit in
+// CommentThread before — props change → list updates).
+const list: ComputedRef<AiMessage[]> = computed(
+  () => aiMessages.byThread[`${props.workspaceId}:${scope.value}`] ?? [],
+)
+
+const loadingKey = computed(() => `${props.workspaceId}:${scope.value}`)
+const loading = computed(() => aiMessages.loading[loadingKey.value] ?? false)
+
+// ---------- load on mount + scope/workspace changes ----------
+async function loadCurrent() {
+  await aiMessages.loadFor(props.workspaceId, scope.value)
+  await nextTick()
+  scrollToBottom()
+}
+
+onMounted(loadCurrent)
+
+watch([() => props.workspaceId, scope], loadCurrent)
+
+// ---------- scroll-to-bottom ----------
+const threadRef = ref<HTMLElement | null>(null)
+
+function scrollToBottom() {
+  const el = threadRef.value
+  if (!el) return
+  el.scrollTop = el.scrollHeight
+}
+
+// New messages arriving via realtime (or our own send) should pin
+// the view to the bottom. flush:'post' so the DOM updates first.
+watch(
+  () => list.value.length,
+  () => nextTick(scrollToBottom),
+  { flush: 'post' },
+)
+
+// ---------- composer ----------
+const draft = ref('')
+const sending = ref(false)
+const sendError = ref<string | null>(null)
+const composerRef = ref<HTMLTextAreaElement | null>(null)
+
+async function send() {
+  const trimmed = draft.value.trim()
+  if (!trimmed) return
+  if (sending.value) return
+  sendError.value = null
+  sending.value = true
+  try {
+    await aiMessages.send({
+      workspaceId: props.workspaceId,
+      scope: scope.value,
+      content: trimmed,
+    })
+    draft.value = ''
+    nextTick(() => composerRef.value?.focus())
+  } catch (err) {
+    sendError.value = err instanceof Error ? err.message : 'Send failed'
+  } finally {
+    sending.value = false
+  }
+}
+
+function onComposerKeydown(e: KeyboardEvent) {
+  // Cmd/Ctrl+Enter sends; plain Enter inserts a newline so users
+  // can write multi-line messages without surprises.
+  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+    e.preventDefault()
+    void send()
+  }
+}
+
+// ---------- pretty bits ----------
+function authorLabel(msg: AiMessage): string {
+  if (msg.role === 'assistant') return 'AI'
+  return 'You'
+}
+
+function formatRelTime(iso: string): string {
+  const d = new Date(iso)
+  const diff = Date.now() - d.getTime()
+  const m = Math.floor(diff / 60000)
+  if (m < 1) return 'just now'
+  if (m < 60) return `${m}m`
+  const h = Math.floor(m / 60)
+  if (h < 24) return `${h}h`
+  return d.toLocaleDateString()
+}
+
+const isPendingAssistant = (m: AiMessage) => m.role === 'assistant' && m.status === 'pending'
+const isFailedAssistant = (m: AiMessage) => m.role === 'assistant' && m.status === 'failed'
+
+const placeholder = computed(() => {
+  if (props.readOnly) return 'Read-only view…'
+  if (sending.value) return 'Sending…'
+  return scope.value === 'private'
+    ? 'Ask the AI privately… (Cmd/Ctrl+Enter to send)'
+    : 'Ask the AI… (Cmd/Ctrl+Enter to send)'
+})
+</script>
+
+<template>
+  <div class="flex h-full min-w-0 flex-1 flex-col">
+    <!-- Header: scope tabs + scope-specific note -->
+    <header
+      class="flex shrink-0 items-center justify-between border-b border-slate-200 bg-white px-5 py-2.5"
+    >
+      <div class="flex items-center gap-1 rounded-md border border-slate-300 bg-white p-0.5">
+        <button
+          type="button"
+          class="rounded px-3 py-1 text-xs font-medium transition"
+          :class="scope === 'shared' ? 'bg-brand text-white' : 'text-muted hover:text-ink'"
+          @click="scope = 'shared'"
+        >
+          Shared
+        </button>
+        <button
+          v-if="isOwner"
+          type="button"
+          class="rounded px-3 py-1 text-xs font-medium transition"
+          :class="scope === 'private' ? 'bg-brand text-white' : 'text-muted hover:text-ink'"
+          @click="scope = 'private'"
+        >
+          Private
+        </button>
+      </div>
+
+      <p class="text-xs italic text-muted">
+        <template v-if="scope === 'shared'">
+          Visible to you and the {{ isOwner ? 'client' : 'freelancer' }}.
+        </template>
+        <template v-else>Only you can see this thread.</template>
+      </p>
+    </header>
+
+    <!-- Thread -->
+    <div ref="threadRef" class="flex flex-1 flex-col gap-3 overflow-y-auto bg-slate-50 px-5 py-4">
+      <p v-if="loading && list.length === 0" class="text-sm italic text-muted">Loading…</p>
+
+      <div
+        v-else-if="list.length === 0"
+        class="m-auto max-w-md rounded-lg border border-dashed border-slate-300 bg-white p-6 text-center"
+      >
+        <p class="text-sm font-medium text-ink">
+          {{ scope === 'private' ? 'Private AI thread' : 'Shared AI thread' }}
+        </p>
+        <p class="mt-1 text-xs text-muted">
+          The AI has access to this workspace's tasks, pages, and recent comments. Ask it to
+          summarize the scope, point out missing details, or suggest next steps.
+        </p>
+      </div>
+
+      <div v-for="msg in list" :key="msg.id" class="flex gap-2">
+        <span
+          class="flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
+          :class="msg.role === 'assistant' ? 'bg-slate-700' : 'bg-brand'"
+          aria-hidden="true"
+        >
+          {{ msg.role === 'assistant' ? '🤖' : 'Y' }}
+        </span>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold text-ink">{{ authorLabel(msg) }}</span>
+            <span class="text-[10px] text-muted">{{ formatRelTime(msg.created_at) }}</span>
+            <span
+              v-if="isPendingAssistant(msg)"
+              class="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800"
+            >
+              Thinking…
+            </span>
+            <span
+              v-else-if="isFailedAssistant(msg)"
+              class="rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-700"
+              :title="msg.error ?? ''"
+            >
+              Failed
+            </span>
+          </div>
+
+          <!-- Pending placeholder = animated dots -->
+          <p
+            v-if="isPendingAssistant(msg)"
+            class="mt-1 inline-flex gap-1 rounded-md bg-white px-3 py-2 text-sm text-muted shadow-sm ring-1 ring-slate-200"
+          >
+            <span class="size-1.5 animate-bounce rounded-full bg-slate-400" />
+            <span
+              class="size-1.5 animate-bounce rounded-full bg-slate-400"
+              style="animation-delay: 0.1s"
+            />
+            <span
+              class="size-1.5 animate-bounce rounded-full bg-slate-400"
+              style="animation-delay: 0.2s"
+            />
+          </p>
+          <p
+            v-else-if="isFailedAssistant(msg)"
+            class="mt-1 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 shadow-sm ring-1 ring-red-200"
+          >
+            {{ msg.error || 'AI request failed.' }}
+          </p>
+          <pre
+            v-else
+            class="mt-1 whitespace-pre-wrap break-words rounded-md bg-white px-3 py-2 font-sans text-sm text-ink shadow-sm ring-1 ring-slate-200"
+            >{{ msg.content }}</pre
+          >
+        </div>
+      </div>
+    </div>
+
+    <!-- Composer -->
+    <div
+      v-if="!readOnly"
+      class="flex shrink-0 flex-col gap-1 border-t border-slate-200 bg-white px-5 py-3"
+    >
+      <p v-if="sendError" class="rounded-md bg-red-50 px-2 py-1 text-xs text-red-700" role="alert">
+        {{ sendError }}
+      </p>
+      <div class="flex items-end gap-2">
+        <textarea
+          ref="composerRef"
+          v-model="draft"
+          :placeholder="placeholder"
+          rows="2"
+          class="min-h-[3rem] flex-1 resize-y rounded-md border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-default disabled:opacity-60"
+          :disabled="sending"
+          @keydown="onComposerKeydown"
+        />
+        <button
+          type="button"
+          class="shrink-0 rounded-md bg-brand px-4 py-2 text-sm font-medium text-white transition hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-60"
+          :disabled="sending || !draft.trim()"
+          @click="send"
+        >
+          {{ sending ? '…' : 'Send' }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Read-only footer (clients on a private thread shouldn't
+         even reach this state because the tab is hidden, but
+         catch-all for any future read-only client cases). -->
+    <div
+      v-else
+      class="shrink-0 border-t border-slate-200 bg-slate-50 px-5 py-3 text-xs italic text-muted"
+    >
+      You can read this thread but not post.
+    </div>
+  </div>
+</template>

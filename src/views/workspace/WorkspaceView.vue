@@ -23,6 +23,7 @@ import TaskDetail from '@/components/tasks/TaskDetail.vue'
 import TasksSection from '@/components/sections/TasksSection.vue'
 import PagesSection from '@/components/sections/PagesSection.vue'
 import PreviewSection from '@/components/sections/PreviewSection.vue'
+import AISection from '@/components/sections/AISection.vue'
 import ComingSoonSection from '@/components/sections/ComingSoonSection.vue'
 
 const route = useRoute()
@@ -194,11 +195,11 @@ watch(id, load)
             :is-owner="isOwner"
             :read-only="readOnly"
           />
-          <ComingSoonSection
+          <AISection
             v-else-if="section === 'ai'"
-            title="AI co-pilot"
-            description="Per-workspace AI thread with shared and private scopes. Wired up over the next two commits."
-            emoji="🤖"
+            :workspace-id="workspace.id"
+            :is-owner="isOwner"
+            :read-only="readOnly"
           />
           <ComingSoonSection
             v-else-if="section === 'settings'"

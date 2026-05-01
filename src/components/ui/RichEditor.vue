@@ -4,8 +4,11 @@ import { useEditor, EditorContent } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
 import Mention from '@tiptap/extension-mention'
+import { BubbleMenuPlugin } from '@tiptap/extension-bubble-menu'
 import { useMembersStore, type WorkspaceMember } from '@/stores/members'
 import MentionList from '@/components/comments/MentionList.vue'
+import SlashMenu from '@/components/ui/SlashMenu.vue'
+import { SlashCommand, filterSlashItems, type SlashItem } from '@/components/ui/SlashCommand'
 
 /**
  * Generic Tiptap-backed rich editor.
@@ -176,12 +179,82 @@ if (props.workspaceId) {
   }
 }
 
+// ---------- slash command popup state (page-canvas only) ----------
+// Mirrors the mention popup but triggered on `/` and inserts blocks
+// rather than mention nodes. Only mounted in bare mode — comment
+// composers / task descriptions stay slash-free to avoid surprising
+// users who just want to type a literal slash.
+const slashItems = ref<SlashItem[]>([])
+const slashOpen = ref(false)
+const slashPos = ref<{ top: number; left: number }>({ top: 0, left: 0 })
+const slashListRef = ref<InstanceType<typeof SlashMenu> | null>(null)
+const slashCommand = shallowRef<((item: SlashItem) => void) | null>(null)
+
+function updateSlashPos(rect: (() => DOMRect | null) | null | undefined) {
+  if (!rect) return
+  const r = rect()
+  if (!r) return
+  slashPos.value = { top: r.bottom + 4, left: r.left }
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const extensions: any[] = [
   StarterKit,
   Placeholder.configure({ placeholder: props.placeholder }),
   Mention.configure(mentionConfig),
 ]
+
+if (props.bare) {
+  extensions.push(
+    SlashCommand.configure({
+      suggestion: {
+        char: '/',
+        startOfLine: false,
+        items: ({ query }: { query: string }) => filterSlashItems(query),
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        command: ({ editor, range, props: picked }: any) => {
+          ;(picked as SlashItem).command({ editor, range })
+        },
+        render: () => ({
+          onStart: (cp: unknown) => {
+            const p = cp as {
+              items: SlashItem[]
+              command: typeof slashCommand.value
+              clientRect?: () => DOMRect | null
+            }
+            slashItems.value = p.items
+            slashCommand.value = p.command
+            updateSlashPos(p.clientRect)
+            slashOpen.value = true
+          },
+          onUpdate: (cp: unknown) => {
+            const p = cp as {
+              items: SlashItem[]
+              command: typeof slashCommand.value
+              clientRect?: () => DOMRect | null
+            }
+            slashItems.value = p.items
+            slashCommand.value = p.command
+            updateSlashPos(p.clientRect)
+          },
+          onKeyDown: (cp: unknown) => {
+            const p = cp as { event: KeyboardEvent }
+            if (p.event.key === 'Escape') {
+              slashOpen.value = false
+              return true
+            }
+            return slashListRef.value?.onKeyDown(p.event) ?? false
+          },
+          onExit: () => {
+            slashOpen.value = false
+            slashItems.value = []
+            slashCommand.value = null
+          },
+        }),
+      },
+    }),
+  )
+}
 
 function updateMentionPos(rect: (() => DOMRect | null) | null | undefined) {
   if (!rect) return
@@ -228,6 +301,43 @@ watch(
 watch(
   () => props.editable,
   (next) => editor.value?.setEditable(next),
+)
+
+// ---------- bubble menu (page-canvas only) ----------
+// In bare mode the inline toolbar above the body is hidden — the
+// bubble menu replaces it. We register the plugin imperatively after
+// both the editor instance and our menu element are mounted, since
+// useEditor's instance ref isn't populated at script-setup time.
+const bubbleEl = ref<HTMLElement | null>(null)
+let bubbleRegistered = false
+
+watch(
+  [editor, bubbleEl],
+  ([ed, el]) => {
+    if (!props.bare || bubbleRegistered) return
+    if (!ed || !el) return
+    ed.registerPlugin(
+      BubbleMenuPlugin({
+        pluginKey: 'asbBubbleMenu',
+        editor: ed,
+        element: el,
+        // Show only on a real text selection inside an editable doc,
+        // and never inside code blocks (no formatting available there).
+        shouldShow: ({ editor: e, from, to }) => {
+          if (!e.isEditable) return false
+          if (from === to) return false
+          if (e.isActive('codeBlock')) return false
+          return true
+        },
+        options: {
+          placement: 'top',
+          offset: 8,
+        },
+      }),
+    )
+    bubbleRegistered = true
+  },
+  { immediate: true },
 )
 
 onBeforeUnmount(() => editor.value?.destroy())
@@ -279,8 +389,9 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
 
 <template>
   <div :class="wrapperClass">
-    <!-- Toolbar -->
-    <div v-if="!minimal && editor" :class="toolbarClass">
+    <!-- Inline toolbar — hidden in bare (page-canvas) mode where the
+         floating bubble menu + slash command take its place. -->
+    <div v-if="!minimal && !bare && editor" :class="toolbarClass">
       <button
         type="button"
         :class="[BTN_BASE, editor.isActive('bold') && BTN_ACTIVE]"
@@ -385,6 +496,95 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
       Loading editor…
     </div>
   </div>
+
+  <!-- Bubble menu — only used in bare mode. The DOM element is always
+       in the page so BubbleMenuPlugin has something to position; the
+       plugin toggles its own `display: none` based on shouldShow.
+       Teleported to body so it isn't clipped by ancestor overflow. -->
+  <Teleport to="body">
+    <div
+      v-show="bare"
+      ref="bubbleEl"
+      class="z-50 flex items-center gap-0.5 rounded-lg border border-slate-200 bg-white px-1 py-1 shadow-lg"
+    >
+      <button
+        v-if="editor"
+        type="button"
+        :class="[BTN_BASE, editor.isActive('bold') && BTN_ACTIVE]"
+        title="Bold"
+        @click="toggleBold"
+      >
+        <span class="font-bold">B</span>
+      </button>
+      <button
+        v-if="editor"
+        type="button"
+        :class="[BTN_BASE, editor.isActive('italic') && BTN_ACTIVE]"
+        title="Italic"
+        @click="toggleItalic"
+      >
+        <span class="italic">I</span>
+      </button>
+      <button
+        v-if="editor"
+        type="button"
+        :class="[BTN_BASE, editor.isActive('strike') && BTN_ACTIVE]"
+        title="Strikethrough"
+        @click="toggleStrike"
+      >
+        <span class="line-through">S</span>
+      </button>
+      <button
+        v-if="editor"
+        type="button"
+        :class="[BTN_BASE, editor.isActive('code') && BTN_ACTIVE]"
+        title="Inline code"
+        @click="toggleCode"
+      >
+        <span class="font-mono text-[11px]">{ }</span>
+      </button>
+      <span aria-hidden="true" class="mx-0.5 w-px self-stretch bg-slate-200" />
+      <button
+        v-if="editor"
+        type="button"
+        :class="[BTN_BASE, editor.isActive('heading', { level: 1 }) && BTN_ACTIVE]"
+        title="Heading 1"
+        @click="toggleHeading(1)"
+      >
+        H1
+      </button>
+      <button
+        v-if="editor"
+        type="button"
+        :class="[BTN_BASE, editor.isActive('heading', { level: 2 }) && BTN_ACTIVE]"
+        title="Heading 2"
+        @click="toggleHeading(2)"
+      >
+        H2
+      </button>
+      <button
+        v-if="editor"
+        type="button"
+        :class="[BTN_BASE, editor.isActive('blockquote') && BTN_ACTIVE]"
+        title="Quote"
+        @click="toggleBlockquote"
+      >
+        ❝
+      </button>
+    </div>
+  </Teleport>
+
+  <!-- Slash command popup — appears when the user types `/` in bare
+       mode. Same positioning approach as the mention popup. -->
+  <Teleport to="body">
+    <div
+      v-if="slashOpen && slashCommand"
+      class="fixed z-50"
+      :style="{ top: `${slashPos.top}px`, left: `${slashPos.left}px` }"
+    >
+      <SlashMenu ref="slashListRef" :items="slashItems" :command="slashCommand" />
+    </div>
+  </Teleport>
 
   <!-- @mention popup. Teleported to body so it isn't clipped by the
        editor's overflow-hidden. Position is fixed coordinates from the

@@ -155,6 +155,59 @@ watch(
   { immediate: true },
 )
 
+// ---------- workspace-wide pins list ----------
+/** Every pin in the workspace, decorated with its snapshot info and
+ * the per-snapshot creation index. Used by the Pins panel in the left
+ * sidebar so the user can jump to any pin regardless of which
+ * snapshot is currently active. Respects `showResolved` to match the
+ * canvas filter. Sorted by snapshot creation order, then by pin
+ * creation order within a snapshot — same order pins were laid
+ * down, so the index displayed matches the on-canvas number. */
+interface WorkspacePinRow {
+  pin: PreviewPin
+  snapshot: Snapshot
+  indexInSnapshot: number
+}
+const workspacePinsList = computed<WorkspacePinRow[]>(() => {
+  const snapshotById = new Map(snapshots.list.map((s) => [s.id, s]))
+  // Group pins by snapshot, ordered by created_at within each group.
+  const bySnapshot = new Map<string, PreviewPin[]>()
+  for (const pin of pins.list) {
+    if (!pin.snapshot_id) continue // legacy URL-only pins are not surfaced
+    if (!showResolved.value && pin.resolved) continue
+    if (!snapshotById.has(pin.snapshot_id)) continue
+    const arr = bySnapshot.get(pin.snapshot_id) ?? []
+    arr.push(pin)
+    bySnapshot.set(pin.snapshot_id, arr)
+  }
+  for (const arr of bySnapshot.values()) {
+    arr.sort((a, b) => a.created_at.localeCompare(b.created_at))
+  }
+  // Outer order = snapshot order in the sidebar (most recent first,
+  // mirroring the snapshots list ordering from the store).
+  const out: WorkspacePinRow[] = []
+  for (const snap of snapshots.list) {
+    const arr = bySnapshot.get(snap.id)
+    if (!arr) continue
+    arr.forEach((pin, idx) => {
+      out.push({ pin, snapshot: snap, indexInSnapshot: idx + 1 })
+    })
+  }
+  return out
+})
+
+// Bulk-load comments for every workspace pin too (not just the
+// active snapshot) so the count badges in the Pins panel are
+// populated without the user having to switch snapshots first.
+watch(
+  workspacePinsList,
+  (next) => {
+    const ids = next.map((row) => row.pin.id)
+    if (ids.length > 0) void comments.loadForMany('pin', ids)
+  },
+  { immediate: true },
+)
+
 // ---------- mode + canvas click/drag ----------
 type Mode = 'view' | 'pin' | 'region'
 const mode = ref<Mode>('view')
@@ -551,6 +604,67 @@ async function deleteSnapshot(snap: Snapshot) {
               Failed
             </span>
             <span v-else>{{ formatRelTime(snap.created_at) }}</span>
+          </p>
+        </button>
+
+        <!-- Pins panel — every pin/region in the workspace, click to
+             jump to its snapshot + open the thread. Mirrors the
+             showResolved toggle so the list matches what's on the
+             canvas. -->
+        <p
+          v-if="workspacePinsList.length > 0"
+          class="mt-3 flex items-center justify-between px-2 pt-1 text-[10px] font-semibold uppercase tracking-wider text-muted"
+        >
+          <span>Pins</span>
+          <span class="font-medium normal-case tracking-normal">{{
+            workspacePinsList.length
+          }}</span>
+        </p>
+        <button
+          v-for="row in workspacePinsList"
+          :key="row.pin.id"
+          type="button"
+          class="group flex flex-col rounded-md border bg-white p-2 text-left transition hover:border-brand"
+          :class="
+            activePinId === row.pin.id ? 'border-brand ring-2 ring-brand/20' : 'border-slate-200'
+          "
+          @click="openPin(row.pin)"
+        >
+          <div class="flex items-center gap-1.5">
+            <!-- Type indicator: filled dot for point pins, square outline
+                 for region pins; mirrors the on-canvas affordance. -->
+            <span
+              v-if="isRegionPin(row.pin)"
+              aria-hidden="true"
+              class="inline-block size-2.5 shrink-0 rounded-sm border-2"
+              :class="row.pin.resolved ? 'border-emerald-500' : 'border-brand'"
+            />
+            <span
+              v-else
+              aria-hidden="true"
+              class="inline-block size-2.5 shrink-0 rounded-full"
+              :class="row.pin.resolved ? 'bg-emerald-500' : 'bg-brand'"
+            />
+            <span class="text-[11px] font-medium text-ink">#{{ row.indexInSnapshot }}</span>
+            <span
+              v-if="row.pin.resolved"
+              class="rounded-full bg-emerald-50 px-1.5 py-0.5 text-[9px] font-medium text-emerald-700"
+            >
+              resolved
+            </span>
+            <span
+              v-if="pinCommentCount(row.pin) > 0"
+              class="ml-auto rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-muted"
+              :title="`${pinCommentCount(row.pin)} comment${pinCommentCount(row.pin) === 1 ? '' : 's'}`"
+            >
+              {{ pinCommentCount(row.pin) }}
+            </span>
+          </div>
+          <p
+            class="mt-0.5 truncate text-[10px] text-muted"
+            :title="row.snapshot.title || row.snapshot.url"
+          >
+            {{ row.snapshot.title || row.snapshot.url }}
           </p>
         </button>
       </aside>

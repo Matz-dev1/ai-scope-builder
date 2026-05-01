@@ -97,9 +97,47 @@ export const useAiMessagesStore = defineStore('aiMessages', () => {
         workspaceId: args.workspaceId,
         scope: args.scope,
         content: trimmed,
+        mode: 'chat',
       },
     })
     if (err) throw err
+  }
+
+  /**
+   * Ask the AI to summarize the current thread. Inserts a single
+   * pending assistant row server-side, streams the result back via
+   * realtime — same lifecycle as a normal chat reply, just without
+   * a paired user message. Used by the "Summarize thread" button.
+   */
+  async function summarize(workspaceId: string, scope: AiScope): Promise<void> {
+    const { error: err } = await supabase.functions.invoke('ai', {
+      body: { workspaceId, scope, mode: 'summarize' },
+    })
+    if (err) throw err
+  }
+
+  /**
+   * Ask the AI to propose tasks based on a specific assistant
+   * message in the thread. Synchronous (non-streaming) — returns
+   * the parsed task list to the caller for review. No DB writes
+   * happen until the user confirms in the modal and the Tasks
+   * store creates them. Used by the "Create tasks" chip on each
+   * assistant message.
+   */
+  async function proposeTasks(
+    workspaceId: string,
+    scope: AiScope,
+    sourceMessageId: string,
+  ): Promise<{ tasks: { title: string; description: string }[] }> {
+    const { data, error: err } = await supabase.functions.invoke('ai', {
+      body: { workspaceId, scope, mode: 'create-tasks', sourceMessageId },
+    })
+    if (err) throw err
+    const result = data as { tasks?: { title: string; description: string }[] } | null
+    if (!result || !Array.isArray(result.tasks)) {
+      throw new Error('AI did not return a task list')
+    }
+    return { tasks: result.tasks }
   }
 
   function reset() {
@@ -149,6 +187,8 @@ export const useAiMessagesStore = defineStore('aiMessages', () => {
     listFor,
     loadFor,
     send,
+    summarize,
+    proposeTasks,
     reset,
     applyRealtimeInsert,
     applyRealtimeUpdate,

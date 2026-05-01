@@ -62,10 +62,23 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
 
+/** Mode discriminator for the AI function:
+ *   - 'chat' (default): user types a message; we insert their turn
+ *     and a streaming assistant reply.
+ *   - 'summarize': no user content; we insert one assistant row that
+ *     streams a summary of the existing thread.
+ *   - 'create-tasks': no DB writes; we synthesize a task list from a
+ *     specific assistant message (sourceMessageId) and return it as
+ *     JSON to the caller for review/confirmation.
+ */
+type AiMode = 'chat' | 'summarize' | 'create-tasks'
+
 interface AiRequest {
   workspaceId: string
   scope: 'shared' | 'private'
-  content: string
+  content?: string
+  mode?: AiMode
+  sourceMessageId?: string
 }
 
 /** Conversation turn shape we hand to callGemini. Matches our
@@ -110,17 +123,28 @@ Deno.serve(async (req) => {
   } catch {
     return jsonResponse({ error: 'Invalid JSON' }, 400)
   }
-  const { workspaceId, scope, content } = body
-  if (!workspaceId || !scope || !content) {
-    return jsonResponse({ error: 'Missing workspaceId, scope, or content' }, 400)
+  const { workspaceId, scope } = body
+  const mode: AiMode = body.mode ?? 'chat'
+  if (!workspaceId || !scope) {
+    return jsonResponse({ error: 'Missing workspaceId or scope' }, 400)
   }
   if (scope !== 'shared' && scope !== 'private') {
     return jsonResponse({ error: 'Invalid scope' }, 400)
   }
-  const trimmed = String(content).trim()
-  if (!trimmed) return jsonResponse({ error: 'Empty content' }, 400)
-  if (trimmed.length > 8000) {
-    return jsonResponse({ error: 'Message too long (max 8000 chars)' }, 400)
+  if (mode !== 'chat' && mode !== 'summarize' && mode !== 'create-tasks') {
+    return jsonResponse({ error: 'Invalid mode' }, 400)
+  }
+
+  let trimmed = ''
+  if (mode === 'chat') {
+    trimmed = String(body.content ?? '').trim()
+    if (!trimmed) return jsonResponse({ error: 'Empty content' }, 400)
+    if (trimmed.length > 8000) {
+      return jsonResponse({ error: 'Message too long (max 8000 chars)' }, 400)
+    }
+  }
+  if (mode === 'create-tasks' && !body.sourceMessageId) {
+    return jsonResponse({ error: 'create-tasks requires sourceMessageId' }, 400)
   }
 
   // ----- 3. Authz by scope -----
@@ -148,22 +172,89 @@ Deno.serve(async (req) => {
     }
   }
 
-  // ----- 4. Insert user message + pending assistant placeholder -----
-  // Atomic via the start_ai_turn RPC: both rows land in a single
-  // transaction so a transient failure can't leave an orphaned user
-  // message with no answer to follow.
-  const { data: turn, error: turnErr } = await service
-    .rpc('start_ai_turn', {
-      p_workspace_id: workspaceId,
-      p_scope: scope,
-      p_user_content: trimmed,
-      p_author_id: userId,
-    })
-    .single<{ user_message_id: string; assistant_message_id: string }>()
-  if (turnErr || !turn) {
-    return jsonResponse({ error: turnErr?.message ?? 'Failed to start AI turn' }, 500)
+  // ----- 4a. Mode 'create-tasks' — synchronous, no DB writes -----
+  // The action button on an assistant message asks the AI to propose
+  // tasks based on the discussion that produced it. We build a small
+  // history (the source assistant message + a few preceding turns),
+  // call Gemini with a JSON-only system prompt, parse the result,
+  // and return it. The browser shows a confirmation modal so the
+  // user can edit / uncheck before any tasks are persisted.
+  if (mode === 'create-tasks') {
+    const { data: turns, error: turnsErr } = await service
+      .from('ai_messages')
+      .select('role, content, status, created_at, id')
+      .eq('workspace_id', workspaceId)
+      .eq('scope', scope)
+      .order('created_at', { ascending: true })
+      .limit(40)
+    if (turnsErr) return jsonResponse({ error: turnsErr.message }, 500)
+    const all = turns ?? []
+    const idx = all.findIndex((t) => t.id === body.sourceMessageId)
+    if (idx === -1) {
+      return jsonResponse({ error: 'sourceMessageId not found in this thread' }, 404)
+    }
+    // Take the source message + the 6 turns leading up to it.
+    const start = Math.max(0, idx - 6)
+    const slice = all
+      .slice(start, idx + 1)
+      .filter((m) => m.status === 'complete')
+      .map((m) => ({
+        role: m.role === 'user' ? 'user' : 'assistant',
+        content: m.content,
+      }))
+
+    const sysPrompt = [
+      `You are an assistant that proposes a concrete task list based on a chat discussion in the workspace "${ws.name}".`,
+      'Propose 3 to 7 actionable, well-scoped tasks. Each task has a short imperative title (e.g. "Add password reset flow") and a 1–2 sentence description.',
+      'Output ONLY valid JSON in this exact shape, with no surrounding prose, no code fences, and no comments:',
+      '{ "tasks": [{ "title": "...", "description": "..." }] }',
+    ].join('\n')
+
+    let raw: string
+    try {
+      raw = await callGemini(sysPrompt, slice as ChatTurn[])
+    } catch (err: any) {
+      return jsonResponse({ error: `Gemini call failed: ${err?.message ?? 'unknown'}` }, 500)
+    }
+    const parsed = parseTasksJson(raw)
+    if (!parsed) {
+      return jsonResponse({ error: 'Could not parse tasks from AI response', raw }, 500)
+    }
+    return jsonResponse(parsed, 200)
   }
-  const assistantMsgId = turn.assistant_message_id
+
+  // ----- 4b. Insert assistant placeholder (chat: also user msg via RPC) -----
+  let assistantMsgId: string
+  if (mode === 'chat') {
+    // Atomic via the start_ai_turn RPC: both user + pending assistant
+    // rows land in a single transaction so a transient failure can't
+    // leave an orphaned user message with no answer to follow.
+    const { data: turn, error: turnErr } = await service
+      .rpc('start_ai_turn', {
+        p_workspace_id: workspaceId,
+        p_scope: scope,
+        p_user_content: trimmed,
+        p_author_id: userId,
+      })
+      .single<{ user_message_id: string; assistant_message_id: string }>()
+    if (turnErr || !turn) {
+      return jsonResponse({ error: turnErr?.message ?? 'Failed to start AI turn' }, 500)
+    }
+    assistantMsgId = turn.assistant_message_id
+  } else {
+    // mode === 'summarize' — single pending assistant row.
+    assistantMsgId = crypto.randomUUID()
+    const { error: insErr } = await service.from('ai_messages').insert({
+      id: assistantMsgId,
+      workspace_id: workspaceId,
+      scope,
+      role: 'assistant',
+      author_id: null,
+      content: '',
+      status: 'pending',
+    })
+    if (insErr) return jsonResponse({ error: insErr.message }, 500)
+  }
 
   async function failAssistant(message: string, status = 500) {
     await service
@@ -173,12 +264,14 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: message }, status)
   }
 
-  // ----- 5. Build workspace context -----
-  let context: string
-  try {
-    context = await buildWorkspaceContext(service, ws, scope)
-  } catch (err: any) {
-    return failAssistant(`Failed to build context: ${err?.message ?? 'unknown'}`)
+  // ----- 5. Build workspace context (chat only — summarize stays focused) -----
+  let context = ''
+  if (mode === 'chat') {
+    try {
+      context = await buildWorkspaceContext(service, ws, scope)
+    } catch (err: any) {
+      return failAssistant(`Failed to build context: ${err?.message ?? 'unknown'}`)
+    }
   }
 
   // ----- 6. Build conversation history (current scope, oldest first) -----
@@ -199,6 +292,18 @@ Deno.serve(async (req) => {
       content: m.content,
     }))
 
+  // For summarize mode, we need to nudge the model with a final user
+  // turn that asks for the summary — Gemini won't answer cleanly to
+  // an empty trailing slot. Append a synthetic "Summarize this thread"
+  // user turn at the end of history.
+  if (mode === 'summarize') {
+    historyTurns.push({
+      role: 'user',
+      content:
+        'Summarize this conversation so far. Focus on decisions made, open questions, and next steps. Use bullets when listing more than 3 items.',
+    })
+  }
+
   // ----- 7. Call Gemini (streaming) -----
   // We stream the response and write the growing content back to the
   // assistant row in throttled UPDATEs. Each UPDATE rides realtime to
@@ -206,7 +311,10 @@ Deno.serve(async (req) => {
   // chunks rather than waiting for the full reply. The throttle
   // (150 ms or 80 new chars, whichever comes first) caps the DB
   // load at ~5–10 updates per typical answer.
-  const systemPrompt = buildSystemPrompt(scope, ws.name, context)
+  const systemPrompt =
+    mode === 'summarize'
+      ? buildSummarizePrompt(scope, ws.name)
+      : buildSystemPrompt(scope, ws.name, context)
 
   const FLUSH_INTERVAL_MS = 150
   const FLUSH_CHAR_DELTA = 80
@@ -321,6 +429,61 @@ function buildSystemPrompt(
     context,
     '--- END WORKSPACE CONTEXT ---',
   ].join('\n')
+}
+
+/**
+ * System prompt for the 'summarize' mode. The thread itself becomes
+ * the data — workspace context isn't included, since the user is
+ * asking about what was discussed, not what's in the workspace.
+ */
+function buildSummarizePrompt(scope: 'shared' | 'private', workspaceName: string): string {
+  const role =
+    scope === 'private'
+      ? `You are summarizing the freelancer's private AI thread for the workspace "${workspaceName}".`
+      : `You are summarizing the shared AI thread for the workspace "${workspaceName}". Both the freelancer and the client can see this summary.`
+
+  return [
+    role,
+    '',
+    'Output a compact summary of the conversation so far. Cover, in this order:',
+    '1. Decisions or conclusions reached (bullet list).',
+    '2. Open questions or items still under discussion (bullet list).',
+    '3. Concrete next steps (bullet list, imperative voice).',
+    '',
+    'Keep the summary under 200 words. If a section has no content, omit it. Do not start with prose like "Here is a summary"; jump straight into the bullets.',
+  ].join('\n')
+}
+
+/**
+ * Parse the JSON output of the 'create-tasks' mode. Handles a few
+ * common LLM quirks: surrounding whitespace, leading/trailing prose,
+ * markdown code fences. Returns null on unrecoverable parse failure.
+ */
+function parseTasksJson(raw: string): { tasks: { title: string; description: string }[] } | null {
+  let s = raw.trim()
+  // Strip code fences if the model wrapped its output in ```json ... ```.
+  if (s.startsWith('```')) {
+    s = s.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '')
+  }
+  // Find the first { and last } — tolerant of stray prose.
+  const openIdx = s.indexOf('{')
+  const closeIdx = s.lastIndexOf('}')
+  if (openIdx === -1 || closeIdx === -1 || closeIdx <= openIdx) return null
+  const json = s.slice(openIdx, closeIdx + 1)
+  try {
+    const parsed = JSON.parse(json)
+    if (!parsed || !Array.isArray(parsed.tasks)) return null
+    const tasks = parsed.tasks
+      .filter((t: any) => t && typeof t.title === 'string' && t.title.trim())
+      .map((t: any) => ({
+        title: String(t.title).trim(),
+        description: typeof t.description === 'string' ? t.description.trim() : '',
+      }))
+    if (tasks.length === 0) return null
+    return { tasks }
+  } catch {
+    return null
+  }
 }
 
 interface WorkspaceRow {

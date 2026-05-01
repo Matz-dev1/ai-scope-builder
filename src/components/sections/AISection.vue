@@ -22,6 +22,7 @@
 import { computed, nextTick, onMounted, ref, watch, type ComputedRef } from 'vue'
 import { useAiMessagesStore, type AiMessage, type AiScope } from '@/stores/aiMessages'
 import { formatRelTime } from '@/lib/time'
+import CreateTasksModal from '@/components/sections/CreateTasksModal.vue'
 
 const props = defineProps<{
   workspaceId: string
@@ -131,6 +132,41 @@ const placeholder = computed(() => {
     ? 'Ask the AI privately… (Cmd/Ctrl+Enter to send)'
     : 'Ask the AI… (Cmd/Ctrl+Enter to send)'
 })
+
+// ---------- summarize action ----------
+const summarizing = ref(false)
+const summarizeError = ref<string | null>(null)
+
+async function onSummarize() {
+  if (props.readOnly || summarizing.value) return
+  // Need at least one message in the thread to summarize.
+  if (list.value.length === 0) return
+  summarizing.value = true
+  summarizeError.value = null
+  try {
+    await aiMessages.summarize(props.workspaceId, scope.value)
+  } catch (err) {
+    summarizeError.value = err instanceof Error ? err.message : 'Summarize failed'
+  } finally {
+    summarizing.value = false
+  }
+}
+
+// ---------- create-tasks action ----------
+const createTasksOpen = ref(false)
+const createTasksSourceId = ref<string | null>(null)
+
+function onOpenCreateTasks(msg: AiMessage) {
+  if (props.readOnly) return
+  if (msg.role !== 'assistant' || msg.status !== 'complete') return
+  createTasksSourceId.value = msg.id
+  createTasksOpen.value = true
+}
+
+function onCloseCreateTasks() {
+  createTasksOpen.value = false
+  createTasksSourceId.value = null
+}
 </script>
 
 <template>
@@ -159,12 +195,25 @@ const placeholder = computed(() => {
         </button>
       </div>
 
-      <p class="text-xs italic text-muted">
-        <template v-if="scope === 'shared'">
-          Visible to you and the {{ isOwner ? 'client' : 'freelancer' }}.
-        </template>
-        <template v-else>Only you can see this thread.</template>
-      </p>
+      <div class="flex items-center gap-3">
+        <button
+          v-if="!readOnly && list.length > 0"
+          type="button"
+          class="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-muted transition hover:border-brand hover:text-ink disabled:opacity-50"
+          :disabled="summarizing"
+          :title="summarizeError ?? 'Ask the AI to summarize this thread'"
+          @click="onSummarize"
+        >
+          {{ summarizing ? 'Summarizing…' : 'Summarize thread' }}
+        </button>
+
+        <p class="text-xs italic text-muted">
+          <template v-if="scope === 'shared'">
+            Visible to you and the {{ isOwner ? 'client' : 'freelancer' }}.
+          </template>
+          <template v-else>Only you can see this thread.</template>
+        </p>
+      </div>
     </header>
 
     <!-- Thread -->
@@ -243,6 +292,27 @@ const placeholder = computed(() => {
             class="mt-1 whitespace-pre-wrap break-words rounded-md bg-white px-3 py-2 font-sans text-sm text-ink shadow-sm ring-1 ring-slate-200"
             >{{ msg.content }}</pre
           >
+
+          <!-- Per-assistant-message actions: only on a completed assistant
+               row, owner-only (clients shouldn't be creating tasks). -->
+          <div
+            v-if="
+              !readOnly &&
+              isOwner &&
+              msg.role === 'assistant' &&
+              msg.status === 'complete' &&
+              msg.content
+            "
+            class="mt-1.5 flex gap-1.5"
+          >
+            <button
+              type="button"
+              class="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-muted transition hover:border-brand hover:text-ink"
+              @click="onOpenCreateTasks(msg)"
+            >
+              + Create tasks
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -285,5 +355,15 @@ const placeholder = computed(() => {
     >
       You can read this thread but not post.
     </div>
+
+    <!-- Modal for the "Create tasks from this discussion" action.
+         Mounted unconditionally; shows itself when open. -->
+    <CreateTasksModal
+      :open="createTasksOpen"
+      :workspace-id="workspaceId"
+      :scope="scope"
+      :source-message-id="createTasksSourceId"
+      @close="onCloseCreateTasks"
+    />
   </div>
 </template>

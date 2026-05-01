@@ -83,6 +83,57 @@ onBeforeUnmount(() => {
   document.removeEventListener('mouseup', onDocMouseUp)
 })
 
+// ---------- iframe navigation tracking ----------
+// Pins are anchored by URL, but cross-origin iframes don't expose
+// their current location to us. So we approximate: count iframe
+// load events. The first load is the initial render of
+// staging_url. Any subsequent load means the user clicked a link
+// inside the iframe and navigated to a different page — at which
+// point the pins no longer correspond to anything visible, so we
+// hide the overlay and show a "Back to start" affordance instead.
+//
+// Same-page anchors (#hash) don't fire load events, so they don't
+// flip this flag. SPA-style navigation that doesn't trigger a full
+// load is invisible to us — best we can do without postMessage
+// cooperation from the staging site.
+const iframeRef = ref<HTMLIFrameElement | null>(null)
+const iframeLoadCount = ref(0)
+const navigatedAway = ref(false)
+
+function onIframeLoad() {
+  iframeLoadCount.value++
+  if (iframeLoadCount.value > 1) {
+    navigatedAway.value = true
+    // If a pin's panel was open, close it — the pin's anchor isn't
+    // visible anymore.
+    activePinId.value = null
+  }
+}
+
+async function resetIframe() {
+  if (!iframeRef.value || !props.workspace.staging_url) return
+  navigatedAway.value = false
+  iframeLoadCount.value = 0
+  // Bounce through about:blank so the browser actually issues a
+  // fresh load even when the URL hasn't changed.
+  iframeRef.value.src = 'about:blank'
+  await new Promise<void>((r) => setTimeout(r, 0))
+  if (iframeRef.value && props.workspace.staging_url) {
+    iframeRef.value.src = props.workspace.staging_url
+  }
+}
+
+// When the staging_url itself changes, the iframe re-renders with
+// a fresh src — reset our nav tracking so the new initial load
+// doesn't immediately count as a navigation.
+watch(
+  () => props.workspace.staging_url,
+  () => {
+    iframeLoadCount.value = 0
+    navigatedAway.value = false
+  },
+)
+
 watch(
   () => props.workspace.id,
   (next, prev) => {
@@ -275,6 +326,94 @@ function pinIndex(pin: PreviewPin): number {
 function pinCommentCount(pin: PreviewPin): number {
   return comments.listFor('pin', pin.id).value.length
 }
+
+// ---------- pins list popover ----------
+// Shows every pin in the workspace (across all URLs). Lets the user
+// jump between pages without manually retyping the staging URL.
+// Clicking a pin from a different URL updates staging_url, which
+// the iframe react to via its bound :src.
+const pinsListOpen = ref(false)
+const pinsListBtnRef = ref<HTMLElement | null>(null)
+const pinsListPanelRef = ref<HTMLElement | null>(null)
+
+function togglePinsList() {
+  pinsListOpen.value = !pinsListOpen.value
+  if (pinsListOpen.value) {
+    document.addEventListener('mousedown', onPinsListOutside)
+  } else {
+    document.removeEventListener('mousedown', onPinsListOutside)
+  }
+}
+
+function closePinsList() {
+  pinsListOpen.value = false
+  document.removeEventListener('mousedown', onPinsListOutside)
+}
+
+function onPinsListOutside(e: MouseEvent) {
+  const path = e.composedPath()
+  if (pinsListBtnRef.value && path.includes(pinsListBtnRef.value)) return
+  if (pinsListPanelRef.value && path.includes(pinsListPanelRef.value)) return
+  closePinsList()
+}
+
+/** Pins grouped by URL, sorted within each group by creation time.
+ * Resolved are excluded unless showResolved is on (matches the
+ * overlay filter). */
+const pinsByUrl = computed<Record<string, PreviewPin[]>>(() => {
+  const map: Record<string, PreviewPin[]> = {}
+  for (const pin of pins.list) {
+    if (!showResolved.value && pin.resolved) continue
+    const arr = map[pin.url] ?? []
+    arr.push(pin)
+    map[pin.url] = arr
+  }
+  for (const arr of Object.values(map)) {
+    arr.sort((a, b) => a.created_at.localeCompare(b.created_at))
+  }
+  return map
+})
+
+/** Sorted [url, pins[]] for stable rendering. Current staging URL
+ * floats to the top. */
+const pinsListGroups = computed(() => {
+  const entries = Object.entries(pinsByUrl.value)
+  const current = props.workspace.staging_url ?? ''
+  entries.sort(([aUrl], [bUrl]) => {
+    if (aUrl === current) return -1
+    if (bUrl === current) return 1
+    return aUrl.localeCompare(bUrl)
+  })
+  return entries
+})
+
+/** Number of pins on the current page (visible in the overlay).
+ * Used in the badge on the toolbar button. */
+const totalPinCount = computed(
+  () => pins.list.filter((p) => showResolved.value || !p.resolved).length,
+)
+
+async function navigateToPin(pin: PreviewPin) {
+  closePinsList()
+  // If the pin's URL differs from the current staging URL, update
+  // staging_url first — that triggers the iframe to reload to the
+  // pin's page. Owner-only via RLS; for non-owners we skip the
+  // update and just open the thread (they'll see the comment but
+  // not the page).
+  if (pin.url !== props.workspace.staging_url && props.isOwner) {
+    try {
+      await workspaces.updateStagingUrl(props.workspace.id, pin.url)
+    } catch (err) {
+      console.error('[preview] navigateToPin failed:', err)
+      return
+    }
+  }
+  activePinId.value = pin.id
+}
+
+onBeforeUnmount(() => {
+  document.removeEventListener('mousedown', onPinsListOutside)
+})
 </script>
 
 <template>
@@ -345,6 +484,73 @@ function pinCommentCount(pin: PreviewPin): number {
         </button>
       </div>
 
+      <!-- Pins list dropdown — shows every pin in the workspace
+           grouped by URL, so the user can jump between pages they
+           pinned on without retyping the URL. -->
+      <div v-if="workspace.staging_url" class="relative">
+        <button
+          ref="pinsListBtnRef"
+          type="button"
+          class="flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-ink transition hover:border-brand hover:text-brand"
+          :class="{ 'border-brand text-brand': pinsListOpen }"
+          @click="togglePinsList"
+        >
+          <span aria-hidden="true">📍</span>
+          <span>Pins</span>
+          <span class="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] text-muted">
+            {{ totalPinCount }}
+          </span>
+        </button>
+        <div
+          v-if="pinsListOpen"
+          ref="pinsListPanelRef"
+          class="absolute right-0 top-full z-30 mt-2 flex max-h-96 w-80 flex-col overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg"
+        >
+          <p v-if="pinsListGroups.length === 0" class="px-4 py-3 text-xs italic text-muted">
+            No pins yet.
+          </p>
+          <div v-for="[url, group] in pinsListGroups" :key="url" class="flex flex-col">
+            <p
+              class="sticky top-0 truncate border-b border-slate-200 bg-slate-50 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted"
+              :class="{ 'text-brand': url === workspace.staging_url }"
+              :title="url"
+            >
+              <span v-if="url === workspace.staging_url" class="mr-1">●</span>
+              {{ url }}
+            </p>
+            <button
+              v-for="(pin, idx) in group"
+              :key="pin.id"
+              type="button"
+              class="flex items-center gap-2 px-3 py-2 text-left text-sm transition hover:bg-slate-50"
+              :class="activePinId === pin.id ? 'bg-brand/10' : ''"
+              @click="navigateToPin(pin)"
+            >
+              <span
+                class="flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
+                :class="pin.resolved ? 'bg-emerald-500' : 'bg-brand'"
+              >
+                {{ idx + 1 }}
+              </span>
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-ink">
+                  {{ isRegionPin(pin) ? 'Region' : 'Pin' }}
+                  <span v-if="pin.resolved" class="text-xs text-muted">· resolved</span>
+                </span>
+                <span class="block truncate text-xs text-muted">
+                  {{ new Date(pin.created_at).toLocaleString() }}
+                  <span v-if="pinCommentCount(pin) > 0">
+                    · {{ pinCommentCount(pin) }} comment<span v-if="pinCommentCount(pin) !== 1"
+                      >s</span
+                    >
+                  </span>
+                </span>
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+
       <!-- Resolved toggle -->
       <label
         v-if="workspace.staging_url"
@@ -377,18 +583,23 @@ function pinCommentCount(pin: PreviewPin): number {
       <!-- Iframe + pin overlay column -->
       <div class="relative flex min-h-0 flex-1 bg-slate-100">
         <iframe
+          ref="iframeRef"
           :src="workspace.staging_url"
           class="size-full border-0 bg-white"
           referrerpolicy="no-referrer"
           sandbox="allow-forms allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+          @load="onIframeLoad"
         />
 
         <!-- Overlay: catches clicks/drags in pin or region mode; in
              view mode it passes pointer events through to the iframe
              (so the user can scroll / interact with the page itself).
              Pin markers always have pointer-events: auto so they're
-             clickable regardless of mode. -->
+             clickable regardless of mode.
+             v-show (not v-if) so hiding when navigated doesn't tear
+             down the overlay's listeners. -->
         <div
+          v-show="!navigatedAway"
           ref="overlayRef"
           class="absolute inset-0"
           :class="[
@@ -489,12 +700,39 @@ function pinCommentCount(pin: PreviewPin): number {
             Click and drag to outline a region
           </div>
         </div>
+
+        <!-- Navigation banner — shown when the user clicked a link
+             inside the iframe and is now on a different page. We
+             can't tell which page (cross-origin), so the safest
+             move is to hide all pins and offer a "Back to start"
+             reload to re-anchor on the canonical staging URL. -->
+        <div
+          v-if="navigatedAway"
+          class="pointer-events-auto absolute left-1/2 top-3 z-10 flex -translate-x-1/2 items-center gap-2 rounded-md bg-slate-900/90 px-3 py-1.5 text-xs text-white shadow-lg"
+        >
+          <span aria-hidden="true">⚠</span>
+          <span>Pins are scoped to the start page.</span>
+          <button
+            type="button"
+            class="rounded bg-white/15 px-2 py-0.5 font-medium transition hover:bg-white/25"
+            @click="resetIframe"
+          >
+            ← Back to start
+          </button>
+        </div>
       </div>
 
-      <!-- Pin thread side panel -->
+      <!-- Pin thread side panel — absolute-positioned over the right
+           edge of the iframe area so it doesn't shrink the iframe
+           column when it opens. Previously this was a flex sibling
+           with w-96, which made the iframe + overlay reflow to
+           ~384px narrower whenever a pin was clicked, causing
+           region rectangles (sized in % of the overlay) to visibly
+           shrink. Floating over the iframe keeps the underlying
+           layout stable. -->
       <aside
         v-if="activePin"
-        class="flex w-96 shrink-0 flex-col overflow-y-auto border-l border-slate-200 bg-white"
+        class="absolute bottom-0 right-0 top-0 z-20 flex w-96 flex-col overflow-y-auto border-l border-slate-200 bg-white shadow-lg"
       >
         <header class="flex items-center justify-between border-b border-slate-200 px-4 py-2">
           <div class="flex items-center gap-2">

@@ -19,14 +19,12 @@ interface Section {
   label: string
   icon: string
   ownerOnly?: boolean
-  /** Marker for sections that exist but aren't fully built yet — shows a "Soon" badge. */
-  soon?: boolean
 }
 
 const SECTIONS: Section[] = [
   { key: 'tasks', label: 'Tasks', icon: '✓' },
   { key: 'pages', label: 'Pages', icon: '📄' },
-  { key: 'files', label: 'Files', icon: '📁', soon: true },
+  { key: 'files', label: 'Files', icon: '📁' },
   { key: 'preview', label: 'Live preview', icon: '🖥️' },
   { key: 'ai', label: 'AI co-pilot', icon: '🤖' },
   { key: 'settings', label: 'Settings', icon: '⚙️', ownerOnly: true },
@@ -73,12 +71,6 @@ function selectSection(key: string) {
       >
         <span aria-hidden="true" class="text-base leading-none">{{ s.icon }}</span>
         <span class="min-w-0 flex-1 truncate">{{ s.label }}</span>
-        <span
-          v-if="s.soon"
-          class="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-800"
-        >
-          Soon
-        </span>
       </button>
     </nav>
 

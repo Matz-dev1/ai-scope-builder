@@ -40,6 +40,11 @@ function extOf(name: string): string {
 
 export const useFilesStore = defineStore('files', () => {
   const byParent = shallowRef<Record<string, FileRecord[]>>({})
+  /** Workspace-wide cache for the "Files" section. Separate from
+   * byParent because the section pulls every file in a workspace
+   * regardless of parent_type, and we don't want one query
+   * stomping per-parent caches that FileDropzone is reading. */
+  const byWorkspace = shallowRef<Record<string, FileRecord[]>>({})
   const loading = ref(false)
   const error = ref<string | null>(null)
 
@@ -64,6 +69,35 @@ export const useFilesStore = defineStore('files', () => {
       byParent.value = {
         ...byParent.value,
         [parentKey(parent_type, parent_id)]: (data ?? []) as FileRecord[],
+      }
+    }
+    loading.value = false
+  }
+
+  /**
+   * Load every file in a workspace, newest first. Backs the Files
+   * section's flat browse view. Idempotent — re-running just
+   * refreshes the cache.
+   *
+   * RLS gates which files come back per user (clients only see
+   * files in workspaces they have access to, naturally).
+   */
+  async function loadAllForWorkspace(workspaceId: string) {
+    loading.value = true
+    error.value = null
+
+    const { data, error: err } = await supabase
+      .from('files')
+      .select('*')
+      .eq('workspace_id', workspaceId)
+      .order('created_at', { ascending: false })
+
+    if (err) {
+      error.value = err.message
+    } else {
+      byWorkspace.value = {
+        ...byWorkspace.value,
+        [workspaceId]: (data ?? []) as FileRecord[],
       }
     }
     loading.value = false
@@ -128,23 +162,31 @@ export const useFilesStore = defineStore('files', () => {
     return fresh
   }
 
-  /** Delete metadata row + Storage object. Optimistic. */
+  /** Delete metadata row + Storage object. Optimistic on both
+   * byParent (if applicable) and byWorkspace caches. */
   async function remove(file: FileRecord) {
-    if (!file.parent_type || !file.parent_id) {
-      // Workspace-level file (no per-parent cache to update). Just delete.
-      await supabase.storage.from(BUCKET).remove([file.storage_path])
-      const { error: err } = await supabase.from('files').delete().eq('id', file.id)
-      if (err) throw err
-      return
+    const previousByParent = byParent.value
+    const previousByWorkspace = byWorkspace.value
+
+    // Optimistic: drop from byParent if it's there.
+    if (file.parent_type && file.parent_id) {
+      const k = parentKey(file.parent_type, file.parent_id)
+      const list = previousByParent[k] ?? []
+      byParent.value = { ...previousByParent, [k]: list.filter((f) => f.id !== file.id) }
     }
-    const k = parentKey(file.parent_type, file.parent_id)
-    const previous = byParent.value
-    const list = previous[k] ?? []
-    byParent.value = { ...previous, [k]: list.filter((f) => f.id !== file.id) }
+    // Optimistic: drop from byWorkspace if it's there.
+    const wsList = previousByWorkspace[file.workspace_id]
+    if (wsList) {
+      byWorkspace.value = {
+        ...previousByWorkspace,
+        [file.workspace_id]: wsList.filter((f) => f.id !== file.id),
+      }
+    }
 
     const { error: dbErr } = await supabase.from('files').delete().eq('id', file.id)
     if (dbErr) {
-      byParent.value = previous
+      byParent.value = previousByParent
+      byWorkspace.value = previousByWorkspace
       throw dbErr
     }
     // Storage delete is best-effort — even if it fails, the metadata is gone.
@@ -168,54 +210,91 @@ export const useFilesStore = defineStore('files', () => {
 
   function reset() {
     byParent.value = {}
+    byWorkspace.value = {}
     loading.value = false
     error.value = null
   }
 
   // ----- Realtime apply (called by useWorkspaceRealtime) -----
-  // Files cache is keyed by (parent_type, parent_id). Ignore events for
-  // workspace-level files (parent_type/parent_id null) — those land on
-  // a future Files page that doesn't exist yet.
+  // Files cache has two views:
+  //  - byParent: scoped to (parent_type, parent_id) for FileDropzone.
+  //  - byWorkspace: flat workspace list for FilesSection.
+  // Events update both caches when applicable. Workspace-level files
+  // (NULL parent_type/parent_id) skip the byParent update but still
+  // flow into byWorkspace so they show up in the section's list.
 
   function applyRealtimeInsert(row: FileRecord) {
-    if (!row.parent_type || !row.parent_id) return
-    const k = parentKey(row.parent_type, row.parent_id)
-    const existing = byParent.value[k] ?? []
-    if (existing.some((f) => f.id === row.id)) return
-    byParent.value = {
-      ...byParent.value,
-      [k]: existing.concat([row]),
+    // byParent
+    if (row.parent_type && row.parent_id) {
+      const k = parentKey(row.parent_type, row.parent_id)
+      const existing = byParent.value[k] ?? []
+      if (!existing.some((f) => f.id === row.id)) {
+        byParent.value = { ...byParent.value, [k]: existing.concat([row]) }
+      }
+    }
+    // byWorkspace
+    const wsList = byWorkspace.value[row.workspace_id]
+    if (wsList && !wsList.some((f) => f.id === row.id)) {
+      byWorkspace.value = {
+        ...byWorkspace.value,
+        // Newest-first to match loadAllForWorkspace's ordering.
+        [row.workspace_id]: [row].concat(wsList),
+      }
     }
   }
 
   function applyRealtimeUpdate(row: FileRecord) {
-    if (!row.parent_type || !row.parent_id) return
-    const k = parentKey(row.parent_type, row.parent_id)
-    const existing = byParent.value[k]
-    if (!existing) return
-    byParent.value = {
-      ...byParent.value,
-      [k]: existing.map((f) => (f.id === row.id ? row : f)),
+    // byParent
+    if (row.parent_type && row.parent_id) {
+      const k = parentKey(row.parent_type, row.parent_id)
+      const existing = byParent.value[k]
+      if (existing) {
+        byParent.value = {
+          ...byParent.value,
+          [k]: existing.map((f) => (f.id === row.id ? row : f)),
+        }
+      }
+    }
+    // byWorkspace
+    const wsList = byWorkspace.value[row.workspace_id]
+    if (wsList) {
+      byWorkspace.value = {
+        ...byWorkspace.value,
+        [row.workspace_id]: wsList.map((f) => (f.id === row.id ? row : f)),
+      }
     }
   }
 
   function applyRealtimeDelete(id: string) {
-    const next: Record<string, FileRecord[]> = {}
-    let changed = false
+    // byParent
+    let changedByParent = false
+    const nextByParent: Record<string, FileRecord[]> = {}
     for (const [k, list] of Object.entries(byParent.value)) {
       const filtered = list.filter((f) => f.id !== id)
-      if (filtered.length !== list.length) changed = true
-      next[k] = filtered
+      if (filtered.length !== list.length) changedByParent = true
+      nextByParent[k] = filtered
     }
-    if (changed) byParent.value = next
+    if (changedByParent) byParent.value = nextByParent
+
+    // byWorkspace
+    let changedByWs = false
+    const nextByWs: Record<string, FileRecord[]> = {}
+    for (const [k, list] of Object.entries(byWorkspace.value)) {
+      const filtered = list.filter((f) => f.id !== id)
+      if (filtered.length !== list.length) changedByWs = true
+      nextByWs[k] = filtered
+    }
+    if (changedByWs) byWorkspace.value = nextByWs
   }
 
   return {
     byParent,
+    byWorkspace,
     loading,
     error,
     listFor,
     loadFor,
+    loadAllForWorkspace,
     upload,
     remove,
     signedUrl,

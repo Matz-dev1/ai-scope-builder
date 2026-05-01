@@ -25,7 +25,7 @@ import PagesSection from '@/components/sections/PagesSection.vue'
 import PreviewSection from '@/components/sections/PreviewSection.vue'
 import AISection from '@/components/sections/AISection.vue'
 import SettingsSection from '@/components/sections/SettingsSection.vue'
-import ComingSoonSection from '@/components/sections/ComingSoonSection.vue'
+import FilesSection from '@/components/sections/FilesSection.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -184,11 +184,11 @@ watch(id, load)
             :workspace-id="workspace.id"
             :read-only="readOnly"
           />
-          <ComingSoonSection
+          <FilesSection
             v-else-if="section === 'files'"
-            title="Files"
-            description="Workspace-level file library — everything uploaded to any task in one place, searchable and filterable."
-            emoji="📁"
+            :workspace-id="workspace.id"
+            :is-owner="isOwner"
+            :read-only="readOnly"
           />
           <PreviewSection
             v-else-if="section === 'preview'"

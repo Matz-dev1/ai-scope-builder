@@ -1,30 +1,18 @@
 <script setup lang="ts">
 /**
- * Kanban view. Five status columns, each backed by its own ref<Task[]>
- * and bound to a plain Sortable.js instance in onMounted.
+ * Kanban view. Five status columns, read-only with respect to
+ * positioning — drag-drop was dropped after three attempts at
+ * making it stable across vue-draggable-plus / Sortable.js wrapping
+ * paths. Tasks group into columns based on their `status` column;
+ * users change status via the pills inside the TaskDetail drawer
+ * (click a card to open it).
  *
- * History: this has been rewritten three times.
- *  1. ref<ColumnMap> + <VueDraggable v-model="columns[status]">
- *     — first cross-column drop didn't persist; subsequent drags
- *     were dead. Cause: syncColumns reassigned columns.value,
- *     swapping all five inner array references at once and
- *     orphaning Sortable bindings.
- *  2. useDraggable composable + per-column refs — Sortable never
- *     bound at all (composable's ref-watching plus our function-ref
- *     :ref callback didn't play nicely under v-for).
- *  3. Plain Sortable.create on each column element in onMounted —
- *     this version. No composable, no v-model, no template refs
- *     under v-for. We render the cards from per-column refs;
- *     Sortable mutates the DOM during drag; @end reads the DOM
- *     and persists; the store update triggers syncColumns, which
- *     refreshes the per-column refs to match the persisted state.
- *
- * Vue's keyed v-for then renders the new state — and because the
- * order matches what Sortable left in the DOM, no DOM nodes move
- * during the diff. No flicker, no fight.
+ * If we want positional drag back later: this component renders
+ * the canonical structure (`<section data-column-status>` →
+ * `<div ref data-task-id>`), so re-attaching Sortable would only
+ * need a script-level binding pass.
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import Sortable from 'sortablejs'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import {
   TASK_STATUSES,
   TASK_STATUS_LABELS,
@@ -37,9 +25,8 @@ import TaskCard from './TaskCard.vue'
 const props = withDefaults(
   defineProps<{
     workspaceId: string
-    /** When true: hide '+ New task', composer, drag handles, delete.
-     * Clients can still click cards to open the detail drawer (where
-     * they can read everything and post comments). */
+    /** When true: hide '+ New task' / composer / delete. Clients can
+     * still click cards to open the detail drawer. */
     readOnly?: boolean
   }>(),
   { readOnly: false },
@@ -48,14 +35,12 @@ const emit = defineEmits<{ open: [id: string] }>()
 
 const tasks = useTasksStore()
 
-// ---------- per-column state ----------
+// ---------- per-column derived state ----------
 const colIdea = ref<Task[]>([])
 const colAgreed = ref<Task[]>([])
 const colInProgress = ref<Task[]>([])
 const colReview = ref<Task[]>([])
 const colDone = ref<Task[]>([])
-
-const persisting = ref(false)
 
 function syncColumns() {
   const buckets: Record<TaskStatus, Task[]> = {
@@ -93,67 +78,6 @@ watch(
   },
 )
 
-// ---------- Sortable bindings ----------
-// Per-column template refs. ref="ideaEl" works (static name) so we
-// avoid the function-ref dance the previous attempts used. Each
-// column gets its own static ref name; we explicitly mount Sortable
-// on each in onMounted. No v-for over status — five separate
-// <section>s in the template.
-const ideaEl = ref<HTMLElement | null>(null)
-const agreedEl = ref<HTMLElement | null>(null)
-const inProgressEl = ref<HTMLElement | null>(null)
-const reviewEl = ref<HTMLElement | null>(null)
-const doneEl = ref<HTMLElement | null>(null)
-
-const sortableInstances: Sortable[] = []
-
-function bindSortables() {
-  // Tear down anything we created on a prior bind.
-  for (const s of sortableInstances) s.destroy()
-  sortableInstances.length = 0
-
-  if (props.readOnly) return // guests don't need drag bindings at all
-
-  const columns: [HTMLElement | null, TaskStatus][] = [
-    [ideaEl.value, 'idea'],
-    [agreedEl.value, 'agreed'],
-    [inProgressEl.value, 'in_progress'],
-    [reviewEl.value, 'review'],
-    [doneEl.value, 'done'],
-  ]
-  for (const [el] of columns) {
-    if (!el) continue
-    sortableInstances.push(
-      Sortable.create(el, {
-        group: 'asb-tasks-board',
-        animation: 150,
-        ghostClass: 'opacity-50',
-        chosenClass: 'ring-2 ring-brand',
-        onEnd: () => onDragEnd(),
-      }),
-    )
-  }
-}
-
-onMounted(async () => {
-  await nextTick() // wait for refs to populate
-  bindSortables()
-})
-
-// If readOnly flips at runtime (rare; client → owner promotion etc.),
-// rebind so drag becomes available / disabled.
-watch(
-  () => props.readOnly,
-  () => {
-    void nextTick().then(bindSortables)
-  },
-)
-
-onBeforeUnmount(() => {
-  for (const s of sortableInstances) s.destroy()
-  sortableInstances.length = 0
-})
-
 // ---------- new task ----------
 const composerOpen = ref(false)
 const draftTitle = ref('')
@@ -189,38 +113,6 @@ async function submitComposer() {
   }
 }
 
-// ---------- drag-drop ----------
-const kanbanRef = ref<HTMLElement | null>(null)
-
-async function onDragEnd() {
-  if (persisting.value) return
-  if (!kanbanRef.value) return
-
-  // DOM is the source of truth: Sortable has finished mutating it
-  // by now. Walk every [data-column-status] section and read its
-  // [data-task-id] children in order.
-  const updates: { id: string; status: TaskStatus; position: number }[] = []
-  const sections = kanbanRef.value.querySelectorAll<HTMLElement>('[data-column-status]')
-  for (const section of Array.from(sections)) {
-    const status = section.dataset.columnStatus as TaskStatus | undefined
-    if (!status) continue
-    const items = section.querySelectorAll<HTMLElement>('[data-task-id]')
-    items.forEach((el, position) => {
-      const id = el.dataset.taskId
-      if (id) updates.push({ id, status, position })
-    })
-  }
-
-  persisting.value = true
-  try {
-    await tasks.persistOrdering(updates)
-  } catch (err) {
-    console.error('[tasks] persistOrdering failed:', err)
-  } finally {
-    persisting.value = false
-  }
-}
-
 // ---------- delete ----------
 async function onRemove(id: string) {
   if (!confirm('Delete this task?')) return
@@ -247,7 +139,10 @@ const totalTasks = computed(() => tasks.list.length)
   <div class="flex h-full flex-col">
     <!-- Toolbar -->
     <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-6 py-3">
-      <p class="text-sm text-muted">{{ totalTasks }} task<span v-if="totalTasks !== 1">s</span></p>
+      <p class="text-sm text-muted">
+        {{ totalTasks }} task<span v-if="totalTasks !== 1">s</span>
+        <span class="ml-2 text-xs italic text-muted"> · click a task to change its status </span>
+      </p>
       <button
         v-if="!props.readOnly"
         type="button"
@@ -268,19 +163,10 @@ const totalTasks = computed(() => tasks.list.length)
       {{ tasks.error }}
     </div>
 
-    <!-- Kanban — five sections written explicitly. The previous v-for
-         over TASK_STATUSES looked nicer but couldn't play with static
-         template refs (you can't do `:ref="ideaEl"` with a v-for-scoped
-         name), and function-ref callbacks didn't bind reliably under
-         the composable approach. -->
-    <div
-      v-else
-      ref="kanbanRef"
-      class="grid min-h-0 flex-1 grid-cols-5 gap-3 overflow-x-auto px-6 py-4"
-    >
+    <!-- Kanban — five static sections, no drag bindings. -->
+    <div v-else class="grid min-h-0 flex-1 grid-cols-5 gap-3 overflow-x-auto px-6 py-4">
       <!-- Idea -->
       <section
-        data-column-status="idea"
         class="flex min-w-[14rem] flex-col rounded-lg bg-slate-100/70 ring-1 ring-slate-200"
         :class="['border-t-4', columnAccent.idea]"
       >
@@ -322,28 +208,26 @@ const totalTasks = computed(() => tasks.list.length)
             <p v-if="createError" class="mt-1 text-xs text-red-600">{{ createError }}</p>
           </form>
         </div>
-        <div ref="ideaEl" class="flex min-h-12 flex-1 flex-col gap-2 px-2 pb-3">
+        <div class="flex min-h-12 flex-1 flex-col gap-2 px-2 pb-3">
           <TaskCard
             v-for="task in colIdea"
             :key="task.id"
-            :data-task-id="task.id"
             :task="task"
             :read-only="props.readOnly"
             @open="(id) => emit('open', id)"
             @remove="onRemove"
           />
+          <p
+            v-if="colIdea.length === 0"
+            class="px-1 pb-1 text-center text-xs italic text-slate-400"
+          >
+            No tasks
+          </p>
         </div>
-        <p
-          v-if="colIdea.length === 0"
-          class="pointer-events-none px-3 pb-3 text-center text-xs italic text-muted"
-        >
-          Drop tasks here
-        </p>
       </section>
 
       <!-- Agreed -->
       <section
-        data-column-status="agreed"
         class="flex min-w-[14rem] flex-col rounded-lg bg-slate-100/70 ring-1 ring-slate-200"
         :class="['border-t-4', columnAccent.agreed]"
       >
@@ -353,28 +237,26 @@ const totalTasks = computed(() => tasks.list.length)
           </span>
           <span class="text-xs text-muted">{{ colAgreed.length }}</span>
         </header>
-        <div ref="agreedEl" class="flex min-h-12 flex-1 flex-col gap-2 px-2 pb-3">
+        <div class="flex min-h-12 flex-1 flex-col gap-2 px-2 pb-3">
           <TaskCard
             v-for="task in colAgreed"
             :key="task.id"
-            :data-task-id="task.id"
             :task="task"
             :read-only="props.readOnly"
             @open="(id) => emit('open', id)"
             @remove="onRemove"
           />
+          <p
+            v-if="colAgreed.length === 0"
+            class="px-1 pb-1 text-center text-xs italic text-slate-400"
+          >
+            No tasks
+          </p>
         </div>
-        <p
-          v-if="colAgreed.length === 0"
-          class="pointer-events-none px-3 pb-3 text-center text-xs italic text-muted"
-        >
-          Drop tasks here
-        </p>
       </section>
 
       <!-- In progress -->
       <section
-        data-column-status="in_progress"
         class="flex min-w-[14rem] flex-col rounded-lg bg-slate-100/70 ring-1 ring-slate-200"
         :class="['border-t-4', columnAccent.in_progress]"
       >
@@ -384,28 +266,26 @@ const totalTasks = computed(() => tasks.list.length)
           </span>
           <span class="text-xs text-muted">{{ colInProgress.length }}</span>
         </header>
-        <div ref="inProgressEl" class="flex min-h-12 flex-1 flex-col gap-2 px-2 pb-3">
+        <div class="flex min-h-12 flex-1 flex-col gap-2 px-2 pb-3">
           <TaskCard
             v-for="task in colInProgress"
             :key="task.id"
-            :data-task-id="task.id"
             :task="task"
             :read-only="props.readOnly"
             @open="(id) => emit('open', id)"
             @remove="onRemove"
           />
+          <p
+            v-if="colInProgress.length === 0"
+            class="px-1 pb-1 text-center text-xs italic text-slate-400"
+          >
+            No tasks
+          </p>
         </div>
-        <p
-          v-if="colInProgress.length === 0"
-          class="pointer-events-none px-3 pb-3 text-center text-xs italic text-muted"
-        >
-          Drop tasks here
-        </p>
       </section>
 
       <!-- Review -->
       <section
-        data-column-status="review"
         class="flex min-w-[14rem] flex-col rounded-lg bg-slate-100/70 ring-1 ring-slate-200"
         :class="['border-t-4', columnAccent.review]"
       >
@@ -415,28 +295,26 @@ const totalTasks = computed(() => tasks.list.length)
           </span>
           <span class="text-xs text-muted">{{ colReview.length }}</span>
         </header>
-        <div ref="reviewEl" class="flex min-h-12 flex-1 flex-col gap-2 px-2 pb-3">
+        <div class="flex min-h-12 flex-1 flex-col gap-2 px-2 pb-3">
           <TaskCard
             v-for="task in colReview"
             :key="task.id"
-            :data-task-id="task.id"
             :task="task"
             :read-only="props.readOnly"
             @open="(id) => emit('open', id)"
             @remove="onRemove"
           />
+          <p
+            v-if="colReview.length === 0"
+            class="px-1 pb-1 text-center text-xs italic text-slate-400"
+          >
+            No tasks
+          </p>
         </div>
-        <p
-          v-if="colReview.length === 0"
-          class="pointer-events-none px-3 pb-3 text-center text-xs italic text-muted"
-        >
-          Drop tasks here
-        </p>
       </section>
 
       <!-- Done -->
       <section
-        data-column-status="done"
         class="flex min-w-[14rem] flex-col rounded-lg bg-slate-100/70 ring-1 ring-slate-200"
         :class="['border-t-4', columnAccent.done]"
       >
@@ -446,23 +324,22 @@ const totalTasks = computed(() => tasks.list.length)
           </span>
           <span class="text-xs text-muted">{{ colDone.length }}</span>
         </header>
-        <div ref="doneEl" class="flex min-h-12 flex-1 flex-col gap-2 px-2 pb-3">
+        <div class="flex min-h-12 flex-1 flex-col gap-2 px-2 pb-3">
           <TaskCard
             v-for="task in colDone"
             :key="task.id"
-            :data-task-id="task.id"
             :task="task"
             :read-only="props.readOnly"
             @open="(id) => emit('open', id)"
             @remove="onRemove"
           />
+          <p
+            v-if="colDone.length === 0"
+            class="px-1 pb-1 text-center text-xs italic text-slate-400"
+          >
+            No tasks
+          </p>
         </div>
-        <p
-          v-if="colDone.length === 0"
-          class="pointer-events-none px-3 pb-3 text-center text-xs italic text-muted"
-        >
-          Drop tasks here
-        </p>
       </section>
     </div>
   </div>

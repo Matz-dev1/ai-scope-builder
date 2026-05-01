@@ -149,34 +149,21 @@ Deno.serve(async (req) => {
   }
 
   // ----- 4. Insert user message + pending assistant placeholder -----
-  const userMsgId = crypto.randomUUID()
-  const assistantMsgId = crypto.randomUUID()
-
-  const { error: userInsertErr } = await service.from('ai_messages').insert({
-    id: userMsgId,
-    workspace_id: workspaceId,
-    scope,
-    role: 'user',
-    author_id: userId,
-    content: trimmed,
-    status: 'complete',
-  })
-  if (userInsertErr) {
-    return jsonResponse({ error: userInsertErr.message }, 500)
+  // Atomic via the start_ai_turn RPC: both rows land in a single
+  // transaction so a transient failure can't leave an orphaned user
+  // message with no answer to follow.
+  const { data: turn, error: turnErr } = await service
+    .rpc('start_ai_turn', {
+      p_workspace_id: workspaceId,
+      p_scope: scope,
+      p_user_content: trimmed,
+      p_author_id: userId,
+    })
+    .single<{ user_message_id: string; assistant_message_id: string }>()
+  if (turnErr || !turn) {
+    return jsonResponse({ error: turnErr?.message ?? 'Failed to start AI turn' }, 500)
   }
-
-  const { error: assistantInsertErr } = await service.from('ai_messages').insert({
-    id: assistantMsgId,
-    workspace_id: workspaceId,
-    scope,
-    role: 'assistant',
-    author_id: null,
-    content: '',
-    status: 'pending',
-  })
-  if (assistantInsertErr) {
-    return jsonResponse({ error: assistantInsertErr.message }, 500)
-  }
+  const assistantMsgId = turn.assistant_message_id
 
   async function failAssistant(message: string, status = 500) {
     await service

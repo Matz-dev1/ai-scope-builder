@@ -23,15 +23,18 @@
   --color-muted-on-dark: #94a3b8; /* slate-400: secondary text on dark */
   --color-rule-on-dark: rgba(148, 163, 184, 0.15); /* hairline rules on dark */
 
-  /* Default sans-serif: Geist. Loaded from Google Fonts in
-     index.html. Tailwind's `font-sans` utility uses this. */
-  --font-sans: 'Geist', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Default sans-serif: Inter (variable). Loaded from Google
+     Fonts in index.html with the full weight (100..900) and
+     optical size (14..32) range. Tailwind's `font-sans` utility
+     uses this. */
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
-  /* Monospace family for technical bits (URLs, IDs, timestamps, code).
-     Tailwind's `font-mono` utility uses this. Geist Mono loaded in
-     index.html; falls back to ui-monospace if the network call fails. */
+  /* Monospace family for technical bits (URLs, IDs, timestamps,
+     code). System mono is fast and consistent for our limited
+     mono surfaces (URLs, status hashes); we don't ship a
+     dedicated mono webfont. */
   --font-mono:
-    'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono',
+    ui-monospace, SFMono-Regular, 'JetBrains Mono', Menlo, Monaco, Consolas, 'Liberation Mono',
     'Courier New', monospace;
 }
 
@@ -49,12 +52,14 @@ body {
   color: var(--color-ink);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  /* Geist looks best with a slight negative tracking — pulls the
-     letterforms together into the modern dev-tool aesthetic. */
-  letter-spacing: -0.011em;
-  /* OpenType: contextual alternates + tabular numbers. The latter
-     keeps timestamps from jittering as digits change. */
-  font-feature-settings: 'cv11', 'ss01', 'tnum';
+  /* Inter looks crisp at default tracking; a hair of negative
+     tracking nudges it toward the modern dev-tool aesthetic
+     without making it feel cramped. */
+  letter-spacing: -0.005em;
+  /* OpenType: tabular numerals so timestamps and counts don't
+     jitter as digits change. ss01 enables Inter's single-storey
+     'a' for a cleaner geometric look. */
+  font-feature-settings: 'tnum', 'ss01';
 }
 
 /* Reusable: subtle gradient swipe on primary CTAs and on the

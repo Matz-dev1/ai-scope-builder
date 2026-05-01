@@ -20,6 +20,7 @@ import WorkspacesRail from '@/components/workspace/WorkspacesRail.vue'
 import SectionsSidebar from '@/components/workspace/SectionsSidebar.vue'
 import InvitationsModal from '@/components/workspace/InvitationsModal.vue'
 import TaskDetail from '@/components/tasks/TaskDetail.vue'
+import CommandPalette from '@/components/workspace/CommandPalette.vue'
 import TasksSection from '@/components/sections/TasksSection.vue'
 import PagesSection from '@/components/sections/PagesSection.vue'
 import PreviewSection from '@/components/sections/PreviewSection.vue'
@@ -232,6 +233,12 @@ watch(id, load)
         </div>
       </main>
     </template>
+
+    <!-- Cmd/Ctrl+K command palette. Mounted unconditionally; opens
+         on shortcut press. Only mounted when we have a workspace
+         resolved so the palette has a workspaceId to scope its
+         search to. -->
+    <CommandPalette v-if="workspace" :workspace-id="workspace.id" :is-owner="isOwner" />
 
     <!-- Task detail drawer (teleports to body) -->
     <TaskDetail

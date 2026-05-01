@@ -8,6 +8,9 @@ import Mention from '@tiptap/extension-mention'
 import CodeBlock from '@tiptap/extension-code-block'
 import TaskList from '@tiptap/extension-task-list'
 import TaskItem from '@tiptap/extension-task-item'
+import Underline from '@tiptap/extension-underline'
+import Highlight from '@tiptap/extension-highlight'
+import Link from '@tiptap/extension-link'
 import { DragHandle } from '@tiptap/extension-drag-handle-vue-3'
 import CodeBlockView from '@/components/ui/CodeBlockView.vue'
 import { useMembersStore, type WorkspaceMember } from '@/stores/members'
@@ -244,6 +247,21 @@ const extensions: any[] = [
   // slash + Turn-into entries that produce them are bare-only.
   TaskList,
   TaskItem.configure({ nested: true }),
+  // Marks the inline toolbar / 3-dot menu surface: underline,
+  // yellow highlighter, and inline links. All three are inline
+  // marks — register them always so saved docs render correctly
+  // even in read-only contexts.
+  Underline,
+  Highlight,
+  Link.configure({
+    openOnClick: false,
+    autolink: true,
+    HTMLAttributes: {
+      class: 'asb-link',
+      rel: 'noopener noreferrer nofollow',
+      target: '_blank',
+    },
+  }),
 ]
 
 if (props.bare) {
@@ -526,15 +544,59 @@ function withBlockSelection(run: (from: number, to: number) => void): boolean {
   return true
 }
 
-function applyMark(mark: 'bold' | 'italic' | 'strike' | 'code') {
+function applyMark(mark: 'bold' | 'italic' | 'underline' | 'strike' | 'highlight' | 'code') {
   withBlockSelection((from, to) => {
     const chain = editor.value!.chain().focus().setTextSelection({ from, to })
-    if (mark === 'bold') chain.toggleBold().run()
-    else if (mark === 'italic') chain.toggleItalic().run()
-    else if (mark === 'strike') chain.toggleStrike().run()
-    else chain.toggleCode().run()
+    switch (mark) {
+      case 'bold':
+        chain.toggleBold().run()
+        break
+      case 'italic':
+        chain.toggleItalic().run()
+        break
+      case 'underline':
+        chain.toggleUnderline().run()
+        break
+      case 'strike':
+        chain.toggleStrike().run()
+        break
+      case 'highlight':
+        chain.toggleHighlight().run()
+        break
+      case 'code':
+        chain.toggleCode().run()
+        break
+    }
   })
   closeBlockMenu()
+}
+
+/** Prompt for a URL and apply (or remove) a link on the block. If
+ * the block already has a link, offer to clear it instead — saves
+ * a round-trip through "remove" when the user just wants to fix a
+ * typo'd URL. */
+function applyLink() {
+  const ed = editor.value
+  if (!ed) {
+    closeBlockMenu()
+    return
+  }
+  const existing = ed.getAttributes('link').href as string | undefined
+  const next = window.prompt('Link URL (leave blank to remove)', existing ?? 'https://')
+  closeBlockMenu()
+  if (next === null) return // user cancelled
+
+  const trimmed = next.trim()
+  if (!trimmed || trimmed === 'https://') {
+    // Remove link mark across the block range.
+    withBlockSelection((from, to) => {
+      ed.chain().focus().setTextSelection({ from, to }).unsetLink().run()
+    })
+    return
+  }
+  withBlockSelection((from, to) => {
+    ed.chain().focus().setTextSelection({ from, to }).setLink({ href: trimmed }).run()
+  })
 }
 
 /** Convert the block under the drag handle to another type. Heading
@@ -840,6 +902,15 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
           type="button"
           class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-slate-50"
           @mousedown.prevent
+          @click="applyMark('underline')"
+        >
+          <span aria-hidden="true" class="w-5 underline">U</span>
+          <span>Underline</span>
+        </button>
+        <button
+          type="button"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-slate-50"
+          @mousedown.prevent
           @click="applyMark('strike')"
         >
           <span aria-hidden="true" class="w-5 line-through">S</span>
@@ -849,10 +920,30 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
           type="button"
           class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-slate-50"
           @mousedown.prevent
+          @click="applyMark('highlight')"
+        >
+          <span aria-hidden="true" class="flex w-5 justify-center">
+            <span class="rounded bg-yellow-200 px-1 leading-none text-ink">H</span>
+          </span>
+          <span>Highlight</span>
+        </button>
+        <button
+          type="button"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-slate-50"
+          @mousedown.prevent
           @click="applyMark('code')"
         >
           <span aria-hidden="true" class="w-5 font-mono text-[11px]">{ }</span>
           <span>Inline code</span>
+        </button>
+        <button
+          type="button"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-slate-50"
+          @mousedown.prevent
+          @click="applyLink"
+        >
+          <span aria-hidden="true" class="w-5">🔗</span>
+          <span>Link</span>
         </button>
 
         <div class="my-1 border-t border-slate-200" />
@@ -1105,10 +1196,20 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
   border-top: 1px solid #e2e8f0;
   margin: 1.25rem 0;
 }
-:deep(.page-prose a) {
+:deep(.page-prose a),
+:deep(.asb-link) {
   color: #6d28d9;
   text-decoration: underline;
   text-underline-offset: 2px;
+  cursor: pointer;
+}
+/* Highlight mark — Tiptap renders <mark> with no extra class by
+   default. Tint it with our yellow to match the menu icon. */
+:deep(.page-prose mark) {
+  background: #fef08a;
+  color: inherit;
+  padding: 0 1px;
+  border-radius: 2px;
 }
 /* Bigger placeholder in page mode so an empty doc doesn't look cramped. */
 :deep(.page-prose p.is-editor-empty:first-child::before) {

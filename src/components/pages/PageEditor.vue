@@ -184,14 +184,17 @@ const saving = ref(false)
         @keydown.enter.prevent="commitTitle"
       />
 
-      <!-- Body — bare canvas editor, prose typography. -->
+      <!-- Body — bare canvas editor, prose typography. parentPageId
+           is the page we're editing; the Subpage slash command nests
+           any new page under it. -->
       <RichEditor
         :key="page.id"
         :model-value="bodyDraft"
         :editable="!readOnly"
         :workspace-id="workspaceId"
+        :parent-page-id="page.id"
         bare
-        placeholder="Start writing — use @ to mention a teammate."
+        placeholder="Start writing — use @ to mention a teammate, or / to insert a block."
         @update:model-value="onBodyUpdate"
       />
     </div>

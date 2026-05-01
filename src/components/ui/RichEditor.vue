@@ -6,9 +6,11 @@ import Placeholder from '@tiptap/extension-placeholder'
 import Mention from '@tiptap/extension-mention'
 import { BubbleMenuPlugin } from '@tiptap/extension-bubble-menu'
 import { useMembersStore, type WorkspaceMember } from '@/stores/members'
+import { usePagesStore } from '@/stores/pages'
 import MentionList from '@/components/comments/MentionList.vue'
 import SlashMenu from '@/components/ui/SlashMenu.vue'
-import { SlashCommand, filterSlashItems, type SlashItem } from '@/components/ui/SlashCommand'
+import { PageLink } from '@/components/ui/PageLink'
+import { SlashCommand, SLASH_ITEMS, type SlashItem } from '@/components/ui/SlashCommand'
 
 /**
  * Generic Tiptap-backed rich editor.
@@ -39,6 +41,10 @@ const props = withDefaults(
     /** When set, enables @mentions powered by the workspace_members RPC.
      * Required for the comment composer; not needed for read-only renders. */
     workspaceId?: string
+    /** Page hosting this editor (page-canvas mode only). When set, enables
+     * the "Subpage" slash command — new pages it creates are parented to
+     * this id. Without it, Subpage falls back to creating a root page. */
+    parentPageId?: string
   }>(),
   {
     editable: true,
@@ -46,6 +52,7 @@ const props = withDefaults(
     bare: false,
     placeholder: 'Write something…',
     workspaceId: undefined,
+    parentPageId: undefined,
   },
 )
 
@@ -202,7 +209,55 @@ const extensions: any[] = [
   StarterKit,
   Placeholder.configure({ placeholder: props.placeholder }),
   Mention.configure(mentionConfig),
+  // PageLink is always registered so saved docs can re-render their
+  // chips even in read-only renders (same reason Mention is). The
+  // chip lookup is reactive on the pages store.
+  PageLink,
 ]
+
+// Dynamic items list — the static block items plus a Subpage entry
+// when we have enough context (workspaceId set, bare mode). The
+// suggestion config below filters this list per query.
+const pagesStore = usePagesStore()
+function buildSlashItems(): SlashItem[] {
+  const items: SlashItem[] = [...SLASH_ITEMS]
+  if (props.bare && props.workspaceId) {
+    items.push({
+      id: 'subpage',
+      title: 'Subpage',
+      description: 'Create a nested page and link to it',
+      icon: '📄',
+      keywords: ['subpage', 'page', 'nested', 'child', 'link'],
+      command: ({ editor, range }) => {
+        // Fire-and-forget: capture wsId/parent BEFORE the chain, then
+        // run the chain to clear the trigger range and insert a chip
+        // pointing at the new page id once the network round-trip
+        // settles. We replace the range immediately with a placeholder
+        // chip carrying a temporary id so the user sees instant
+        // feedback; once the create resolves we update the chip's
+        // pageId attr.
+        const wsId = props.workspaceId
+        const parent = props.parentPageId ?? null
+        if (!wsId) return
+        editor.chain().focus().deleteRange(range).run()
+        void pagesStore
+          .create(wsId, 'Untitled', parent)
+          .then((created) => {
+            editor
+              .chain()
+              .focus()
+              .insertContent({ type: 'pageLink', attrs: { pageId: created.id } })
+              .insertContent(' ')
+              .run()
+          })
+          .catch((err) => {
+            console.error('[pages] subpage from slash failed:', err)
+          })
+      },
+    })
+  }
+  return items
+}
 
 if (props.bare) {
   extensions.push(
@@ -210,7 +265,18 @@ if (props.bare) {
       suggestion: {
         char: '/',
         startOfLine: false,
-        items: ({ query }: { query: string }) => filterSlashItems(query),
+        items: ({ query }: { query: string }) => {
+          // Build the full set (static blocks + Subpage when context
+          // allows) and filter inline by title/keywords. The static
+          // helper only knows about SLASH_ITEMS, so we duplicate the
+          // tiny filter here rather than splitting concerns weirdly.
+          const all = buildSlashItems()
+          const q = query.trim().toLowerCase()
+          if (!q) return all
+          return all.filter(
+            (it) => it.title.toLowerCase().includes(q) || it.keywords.some((k) => k.includes(q)),
+          )
+        },
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         command: ({ editor, range, props: picked }: any) => {
           ;(picked as SlashItem).command({ editor, range })

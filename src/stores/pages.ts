@@ -13,6 +13,8 @@ import type { Json } from '@/lib/types'
 export interface Page {
   id: string
   workspace_id: string
+  /** Null for top-level (root) pages; otherwise the parent page's id. */
+  parent_page_id: string | null
   title: string
   position: number
   body: Json | null
@@ -21,6 +23,7 @@ export interface Page {
 
 interface PageInsert {
   workspace_id: string
+  parent_page_id?: string | null
   title?: string
   position?: number
   body?: Json | null
@@ -64,13 +67,29 @@ export const usePagesStore = defineStore('pages', () => {
     loading.value = false
   }
 
-  /** Create a new page at the end of the list. */
-  async function create(wsId: string, title = 'Untitled') {
+  /**
+   * Create a new page at the end of its sibling list.
+   *
+   * `parentPageId` is null for top-level (root) pages. Position is
+   * computed per-parent so siblings under each parent maintain their
+   * own ordering — the global pages list is a flat array but the tree
+   * derives its order by grouping on parent_page_id and sorting by
+   * position within each group.
+   */
+  async function create(wsId: string, title = 'Untitled', parentPageId: string | null = null) {
     let maxPos = -1
-    for (const p of list.value) if (p.position > maxPos) maxPos = p.position
+    for (const p of list.value) {
+      if (p.parent_page_id !== parentPageId) continue
+      if (p.position > maxPos) maxPos = p.position
+    }
     const nextPos = maxPos + 1
 
-    const row: PageInsert = { workspace_id: wsId, title, position: nextPos }
+    const row: PageInsert = {
+      workspace_id: wsId,
+      parent_page_id: parentPageId,
+      title,
+      position: nextPos,
+    }
     const { data, error: err } = await supabase.from('pages').insert(row).select().single<Page>()
 
     if (err) throw err

@@ -182,6 +182,7 @@ export type Database = {
           body: Json | null
           created_at: string
           id: string
+          parent_page_id: string | null
           position: number
           title: string
           workspace_id: string
@@ -190,6 +191,7 @@ export type Database = {
           body?: Json | null
           created_at?: string
           id?: string
+          parent_page_id?: string | null
           position?: number
           title?: string
           workspace_id: string
@@ -198,11 +200,19 @@ export type Database = {
           body?: Json | null
           created_at?: string
           id?: string
+          parent_page_id?: string | null
           position?: number
           title?: string
           workspace_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: 'pages_parent_page_id_fkey'
+            columns: ['parent_page_id']
+            isOneToOne: false
+            referencedRelation: 'pages'
+            referencedColumns: ['id']
+          },
           {
             foreignKeyName: 'pages_workspace_id_fkey'
             columns: ['workspace_id']

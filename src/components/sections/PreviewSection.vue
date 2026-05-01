@@ -487,8 +487,13 @@ function formatRelTime(iso: string): string {
       </div>
     </div>
 
-    <!-- Live area: snapshots list + canvas + side panel -->
-    <div v-else class="flex min-h-0 flex-1">
+    <!-- Live area: snapshots list + canvas + side panel.
+         `relative` here is what anchors the pin-thread <aside>
+         (positioned absolute later) — moving it out of the
+         scrolling canvas column means the panel spans the full
+         visible body height regardless of how far the user has
+         scrolled inside the canvas. -->
+    <div v-else class="relative flex min-h-0 flex-1">
       <!-- Snapshots list -->
       <aside
         class="flex w-56 shrink-0 flex-col gap-1 overflow-y-auto border-r border-slate-200 bg-slate-50 p-2"
@@ -699,63 +704,64 @@ function formatRelTime(iso: string): string {
         >
           Click and drag to outline a region
         </div>
-
-        <!-- Pin thread side panel: floating overlay so the canvas
-             keeps its full width when opened. -->
-        <aside
-          v-if="activePin"
-          class="absolute bottom-0 right-0 top-0 z-20 flex w-96 flex-col overflow-y-auto border-l border-slate-200 bg-white shadow-lg"
-        >
-          <header class="flex items-center justify-between border-b border-slate-200 px-4 py-2">
-            <div class="flex items-center gap-2">
-              <span
-                class="flex size-6 items-center justify-center rounded-full text-xs font-bold text-white"
-                :class="activePin.resolved ? 'bg-emerald-500' : 'bg-brand'"
-              >
-                {{ pinIndex(activePin) }}
-              </span>
-              <span class="text-sm font-medium text-ink">
-                {{ activePin.resolved ? 'Resolved pin' : 'Pin' }}
-              </span>
-            </div>
-            <button
-              type="button"
-              class="rounded-md p-1.5 text-muted transition hover:bg-slate-100 hover:text-ink"
-              aria-label="Close"
-              @click="closePinPanel"
-            >
-              ×
-            </button>
-          </header>
-
-          <div class="flex flex-col gap-2 px-4 py-3">
-            <button
-              v-if="!readOnly"
-              type="button"
-              class="rounded-md border border-slate-300 px-3 py-1 text-xs font-medium text-ink transition hover:border-brand hover:text-brand"
-              @click="toggleResolved(activePin)"
-            >
-              {{ activePin.resolved ? 'Reopen' : 'Mark resolved' }}
-            </button>
-            <button
-              v-if="isOwner"
-              type="button"
-              class="rounded-md border border-red-200 px-3 py-1 text-xs font-medium text-red-700 transition hover:bg-red-50"
-              @click="deletePin(activePin)"
-            >
-              Delete pin
-            </button>
-          </div>
-
-          <div class="flex-1 px-4 pb-4">
-            <CommentThread
-              parent-type="pin"
-              :parent-id="activePin.id"
-              :workspace-id="workspace.id"
-            />
-          </div>
-        </aside>
       </div>
+
+      <!-- Pin thread side panel — sibling of the canvas column,
+           parented to the body row. Positioned absolute on the
+           body row's `relative` box, so top-0/bottom-0 spans the
+           visible body height regardless of how far the canvas
+           has been scrolled. Previously this lived inside the
+           scroll container, which made it scroll out of view on
+           tall snapshots. -->
+      <aside
+        v-if="activePin"
+        class="absolute bottom-0 right-0 top-0 z-20 flex w-96 flex-col overflow-y-auto border-l border-slate-200 bg-white shadow-lg"
+      >
+        <header class="flex items-center justify-between border-b border-slate-200 px-4 py-2">
+          <div class="flex items-center gap-2">
+            <span
+              class="flex size-6 items-center justify-center rounded-full text-xs font-bold text-white"
+              :class="activePin.resolved ? 'bg-emerald-500' : 'bg-brand'"
+            >
+              {{ pinIndex(activePin) }}
+            </span>
+            <span class="text-sm font-medium text-ink">
+              {{ activePin.resolved ? 'Resolved pin' : 'Pin' }}
+            </span>
+          </div>
+          <button
+            type="button"
+            class="rounded-md p-1.5 text-muted transition hover:bg-slate-100 hover:text-ink"
+            aria-label="Close"
+            @click="closePinPanel"
+          >
+            ×
+          </button>
+        </header>
+
+        <div class="flex flex-col gap-2 px-4 py-3">
+          <button
+            v-if="!readOnly"
+            type="button"
+            class="rounded-md border border-slate-300 px-3 py-1 text-xs font-medium text-ink transition hover:border-brand hover:text-brand"
+            @click="toggleResolved(activePin)"
+          >
+            {{ activePin.resolved ? 'Reopen' : 'Mark resolved' }}
+          </button>
+          <button
+            v-if="isOwner"
+            type="button"
+            class="rounded-md border border-red-200 px-3 py-1 text-xs font-medium text-red-700 transition hover:bg-red-50"
+            @click="deletePin(activePin)"
+          >
+            Delete pin
+          </button>
+        </div>
+
+        <div class="flex-1 px-4 pb-4">
+          <CommentThread parent-type="pin" :parent-id="activePin.id" :workspace-id="workspace.id" />
+        </div>
+      </aside>
     </div>
 
     <!-- Capture modal -->

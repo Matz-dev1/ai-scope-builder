@@ -276,11 +276,14 @@ const PRIORITIES: { value: TaskPriority; label: string; class: string }[] = [
             <!-- Editing — bare canvas with a comfortable min-height so
                  an empty description still has a real click target.
                  px-2 gives the drag handle a sliver of room without
-                 pushing content far in. -->
+                 pushing content far in. uploadParent points at the
+                 task so /image uploads attach to this task's files. -->
             <div v-if="descriptionEditing" class="flex min-h-[10rem] flex-col px-2">
               <RichEditor
                 v-model="descriptionDraft"
                 :workspace-id="props.workspaceId"
+                upload-parent-type="task"
+                :upload-parent-id="props.taskId"
                 bare
                 placeholder="Notes, requirements, acceptance criteria. Use @ to mention or / for blocks."
               />

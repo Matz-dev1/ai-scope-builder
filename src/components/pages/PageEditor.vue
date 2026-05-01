@@ -193,6 +193,8 @@ const saving = ref(false)
         :editable="!readOnly"
         :workspace-id="workspaceId"
         :parent-page-id="page.id"
+        upload-parent-type="page"
+        :upload-parent-id="page.id"
         bare
         placeholder="Start writing — use @ to mention a teammate, or / to insert a block."
         @update:model-value="onBodyUpdate"

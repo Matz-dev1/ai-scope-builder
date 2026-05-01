@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, provide, ref, shallowRef, watch } from 'vue'
 import { useEditor, EditorContent, VueNodeViewRenderer, type NodeViewProps } from '@tiptap/vue-3'
 import type { Component } from 'vue'
 import StarterKit from '@tiptap/starter-kit'
@@ -55,6 +55,12 @@ const props = withDefaults(
      * the "Subpage" slash command — new pages it creates are parented to
      * this id. Without it, Subpage falls back to creating a root page. */
     parentPageId?: string
+    /** What an /image upload should attach to. 'page' for pages,
+     * 'task' for task descriptions; together with uploadParentId
+     * decides files.parent_type / parent_id. Without these, /image
+     * still allows pasting a URL but rejects file uploads. */
+    uploadParentType?: 'page' | 'task'
+    uploadParentId?: string
   }>(),
   {
     editable: true,
@@ -63,7 +69,24 @@ const props = withDefaults(
     placeholder: 'Write something…',
     workspaceId: undefined,
     parentPageId: undefined,
+    uploadParentType: undefined,
+    uploadParentId: undefined,
   },
+)
+
+// Inject-key for the image-upload context. Exported as a module-level
+// symbol so the consumer (ImageView) can reference the same key
+// without stringly-typing it.
+provide(
+  'asbImageUploadContext',
+  computed(() => {
+    if (!props.workspaceId || !props.uploadParentType || !props.uploadParentId) return null
+    return {
+      workspaceId: props.workspaceId,
+      parentType: props.uploadParentType,
+      parentId: props.uploadParentId,
+    }
+  }),
 )
 
 const emit = defineEmits<{ 'update:modelValue': [value: object] }>()

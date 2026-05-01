@@ -16,15 +16,21 @@
  * image keeps working even after signed-URL TTLs expire — every load
  * re-signs against the live bucket.
  */
-import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, inject, onMounted, ref, watch, type ComputedRef } from 'vue'
 import { NodeViewWrapper } from '@tiptap/vue-3'
 import { useFilesStore } from '@/stores/files'
+import type { FileParentType } from '@/stores/files'
 
 interface ImageAttrs {
   src: string | null
   storagePath: string | null
   alt: string | null
+}
+
+interface UploadContext {
+  workspaceId: string
+  parentType: FileParentType
+  parentId: string
 }
 
 const props = defineProps<{
@@ -34,18 +40,15 @@ const props = defineProps<{
   editor: { isEditable: boolean }
 }>()
 
-const route = useRoute()
 const files = useFilesStore()
 
 const editable = computed(() => props.editor.isEditable)
 
-// Workspace + page context — needed for upload routing. Page id lives
-// in the route query so the image attaches to the correct host.
-const workspaceId = computed(() => String(route.params.id ?? ''))
-const pageId = computed(() => {
-  const raw = route.query.p
-  return typeof raw === 'string' ? raw : null
-})
+// RichEditor provides this. It carries whatever the host editor
+// wants uploads to attach to: a page, a task, etc. Null when the
+// editor isn't in a context that supports uploads (or hasn't been
+// configured to). URL paste still works without it.
+const uploadCtx = inject<ComputedRef<UploadContext | null>>('asbImageUploadContext')
 
 // ---------- resolved src ----------
 // Public-internet URLs (state 2a) render as-is; storagePath uploads
@@ -108,16 +111,17 @@ async function uploadFile(file: File) {
     uploadError.value = 'Only image files are supported here.'
     return
   }
-  if (!workspaceId.value || !pageId.value) {
-    uploadError.value = 'Cannot upload outside a page.'
+  const ctx = uploadCtx?.value
+  if (!ctx) {
+    uploadError.value = 'Uploads not available in this editor. Paste an image URL instead.'
     return
   }
   uploading.value = true
   try {
     const rec = await files.upload(file, {
-      workspaceId: workspaceId.value,
-      parentType: 'page',
-      parentId: pageId.value,
+      workspaceId: ctx.workspaceId,
+      parentType: ctx.parentType,
+      parentId: ctx.parentId,
     })
     props.updateAttributes({ src: null, storagePath: rec.storage_path })
   } catch (err) {

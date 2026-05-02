@@ -47,6 +47,17 @@
   --color-muted-on-dark: var(--color-muted);
   --color-rule-on-dark: var(--color-rule);
 
+  /* Type-scale overrides. Tailwind v4 defaults (12 / 14 / 16)
+     felt too cramped on dark surfaces — the app uses `text-sm`
+     extensively for body copy in cards / popovers / sidebars, so
+     bumping the scale globally is the right lever. Body element
+     stays at 16px so plain `<p>` (no class) doesn't suddenly
+     get 18px headings — only the utility classes shift up.
+     Tailwind v4 reads --text-* tokens directly. */
+  --text-xs: 14px;
+  --text-sm: 16px;
+  --text-base: 18px;
+
   /* Default sans-serif: Inter (variable). Loaded from Google
      Fonts in index.html. Tailwind's `font-sans` utility uses this. */
   --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -90,12 +101,12 @@ body {
   color: var(--color-ink);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  /* Body font: bumped from default 16px to 16.5px for slightly
-     more breathing room on dark surfaces (text reads heavier on
-     dark; needs the air). Tracking opened up to +0.015em — dark
-     mode swallows letter shapes when set tight, looser tracking
-     keeps glyphs distinct without looking spacey. */
-  font-size: 16.5px;
+  /* Body font sits at the browser default 16px — the perceived
+     bump comes from the type-scale token overrides above which
+     bring text-xs / text-sm closer to base so they don't shrink
+     the dense regions (cards / popovers / sidebars). Tracking
+     stays at +0.015em so glyphs stay distinct on dark. */
+  font-size: 16px;
   letter-spacing: 0.015em;
   /* OpenType: tabular numerals so timestamps and counts don't
      jitter as digits change. ss01 enables Inter's single-storey

@@ -1173,10 +1173,12 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
 
 /* Page-canvas typography. Applied when the editor renders in `bare`
    mode (Pages section). Notion-ish: comfortable line-height, generous
-   spacing between blocks, large headings. Dark-mode palette so text
-   reads against the new dark surface. */
+   spacing between blocks, large headings. Font-size is inherited from
+   the parent so the global type scale (text-base on the bare wrapper
+   / body baseline) governs how large body text reads — overriding it
+   here was clamping page text to 16px and ignoring the type-scale
+   bumps in main.css. */
 :deep(.page-prose) {
-  font-size: 1rem;
   line-height: 1.85;
   color: var(--color-ink);
 }

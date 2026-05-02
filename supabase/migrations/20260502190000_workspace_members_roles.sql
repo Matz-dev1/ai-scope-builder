@@ -328,7 +328,13 @@ create policy "files: insert by commenter" on public.files for insert
 --    The old "owner row from workspaces.owner_id" branch is dropped
 --    because the migration backfills owners into workspace_members
 --    + the new trigger keeps that in sync.
+--
+--    DROP first because Postgres won't let CREATE OR REPLACE change a
+--    function's return shape (we're adding the `role` column to the
+--    return table). 42P13 if you skip this.
 -- ============================================================================
+drop function if exists public.workspace_members(uuid);
+
 create or replace function public.workspace_members(ws uuid)
 returns table (
   user_id      uuid,

@@ -84,7 +84,7 @@ watch(
     >
       <button
         type="button"
-        class="flex shrink-0 items-center gap-1 border-b border-slate-200 bg-white px-3 py-2 text-xs font-medium text-muted hover:text-ink md:hidden"
+        class="flex shrink-0 items-center gap-1 border-b border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-3 py-2 text-xs font-medium text-muted hover:text-ink md:hidden"
         @click="clearPage"
       >
         <span aria-hidden="true">←</span>

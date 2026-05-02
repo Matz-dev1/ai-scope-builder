@@ -163,10 +163,13 @@ const saving = ref(false)
     The "Saving…" pill floats in the top-right of the canvas so it
     doesn't visually interrupt the title.
   -->
-  <div v-else class="relative flex min-w-0 flex-1 flex-col overflow-y-auto bg-white">
+  <div
+    v-else
+    class="relative flex min-w-0 flex-1 flex-col overflow-y-auto bg-[color:var(--color-surface)]"
+  >
     <span
       v-if="saving"
-      class="pointer-events-none absolute right-6 top-4 z-10 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted"
+      class="pointer-events-none absolute right-6 top-4 z-10 rounded-full bg-[color:var(--color-surface-2)] px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted"
     >
       Saving…
     </span>

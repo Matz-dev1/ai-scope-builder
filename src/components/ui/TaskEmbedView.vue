@@ -86,13 +86,19 @@ onMounted(() => {
 
 <template>
   <NodeViewWrapper as="div" class="my-4 select-none">
-    <div class="overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+    <div
+      class="overflow-hidden rounded-lg border border-[color:var(--color-rule)] bg-[color:var(--color-surface-2)]"
+    >
       <!-- Header -->
-      <div class="flex items-center justify-between border-b border-slate-200 bg-white px-3 py-2">
+      <div
+        class="flex items-center justify-between border-b border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-3 py-2"
+      >
         <div class="flex items-center gap-2">
           <span aria-hidden="true">📋</span>
           <span class="text-sm font-semibold text-ink">Tasks</span>
-          <span class="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-muted">
+          <span
+            class="rounded-full bg-[color:var(--color-surface-2)] px-1.5 py-0.5 text-[10px] font-medium text-muted"
+          >
             {{ totalCount }}
           </span>
         </div>
@@ -110,7 +116,7 @@ onMounted(() => {
         <div
           v-for="col in columns"
           :key="col.status"
-          class="flex flex-col gap-1 rounded-md bg-white p-2 ring-1 ring-slate-200"
+          class="flex flex-col gap-1 rounded-md bg-[color:var(--color-surface)] p-2 ring-1 ring-[color:var(--color-rule)]"
         >
           <p
             class="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wide text-muted"
@@ -120,7 +126,7 @@ onMounted(() => {
           </p>
           <div
             v-if="col.items.length === 0"
-            class="rounded border border-dashed border-slate-200 px-2 py-1 text-[11px] italic text-slate-400"
+            class="rounded border border-dashed border-[color:var(--color-rule)] px-2 py-1 text-[11px] italic text-slate-400"
           >
             Empty
           </div>
@@ -128,7 +134,7 @@ onMounted(() => {
             v-for="t in col.items"
             v-else-if="col.items.length > 0"
             :key="t.id"
-            class="flex items-start gap-1.5 rounded border border-slate-200 px-2 py-1 text-xs leading-tight text-ink"
+            class="flex items-start gap-1.5 rounded border border-[color:var(--color-rule)] px-2 py-1 text-xs leading-tight text-ink"
           >
             <span
               class="mt-1 size-1.5 shrink-0 rounded-full"

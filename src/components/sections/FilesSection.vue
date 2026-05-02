@@ -82,9 +82,12 @@ const PARENT_BADGE: Record<string, { label: string; className: string }> = {
   task: { label: 'Task', className: 'bg-blue-100 text-blue-800' },
   pin: { label: 'Pin', className: 'bg-purple-100 text-purple-800' },
   page: { label: 'Page', className: 'bg-amber-100 text-amber-800' },
-  ai_message: { label: 'AI', className: 'bg-slate-200 text-slate-700' },
+  ai_message: { label: 'AI', className: 'bg-slate-200 text-[color:var(--color-ink)]' },
 }
-const UNATTACHED_BADGE = { label: 'Unattached', className: 'bg-slate-100 text-muted' }
+const UNATTACHED_BADGE = {
+  label: 'Unattached',
+  className: 'bg-[color:var(--color-surface-2)] text-muted',
+}
 
 function parentBadge(f: FileRecord) {
   if (!f.parent_type) return UNATTACHED_BADGE
@@ -134,9 +137,11 @@ async function deleteFile(f: FileRecord) {
 </script>
 
 <template>
-  <div class="flex h-full min-w-0 flex-1 flex-col overflow-y-auto bg-slate-50">
+  <div
+    class="flex h-full min-w-0 flex-1 flex-col overflow-y-auto bg-[color:var(--color-surface-2)]"
+  >
     <header
-      class="flex shrink-0 flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-4 py-2"
+      class="flex shrink-0 flex-wrap items-center gap-3 border-b border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-4 py-2"
     >
       <div class="flex items-baseline gap-2">
         <h1 class="text-base font-semibold text-ink">Files</h1>
@@ -149,7 +154,7 @@ async function deleteFile(f: FileRecord) {
         v-model="query"
         type="search"
         placeholder="Search by filename"
-        class="ml-auto w-64 max-w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+        class="ml-auto w-64 max-w-full rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-3 py-1.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
       />
     </header>
 
@@ -169,11 +174,11 @@ async function deleteFile(f: FileRecord) {
         <li
           v-for="f in filtered"
           :key="f.id"
-          class="flex items-center gap-3 rounded-md bg-white px-3 py-2 ring-1 ring-slate-200 transition hover:ring-brand"
+          class="flex items-center gap-3 rounded-md bg-[color:var(--color-surface)] px-3 py-2 ring-1 ring-[color:var(--color-rule)] transition hover:ring-brand"
         >
           <!-- Thumbnail / type chip -->
           <div
-            class="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md bg-slate-100 text-[10px] font-medium uppercase text-muted"
+            class="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md bg-[color:var(--color-surface-2)] text-[10px] font-medium uppercase text-muted"
           >
             <img
               v-if="isImage(f) && thumbUrls[f.storage_path]"
@@ -210,7 +215,7 @@ async function deleteFile(f: FileRecord) {
           <div class="flex shrink-0 items-center gap-1">
             <button
               type="button"
-              class="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-ink transition hover:border-brand hover:text-brand"
+              class="rounded-md border border-[color:var(--color-rule)] px-2 py-1 text-xs font-medium text-ink transition hover:border-brand hover:text-brand"
               @click="download(f)"
             >
               Download

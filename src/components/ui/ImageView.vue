@@ -159,7 +159,7 @@ function openLightbox() {
     <!-- State 1: empty placeholder picker -->
     <div
       v-if="isEmpty && editable"
-      class="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3"
+      class="rounded-lg border border-dashed border-[color:var(--color-rule)] bg-[color:var(--color-surface-2)] p-3"
     >
       <p class="mb-2 text-xs font-medium text-muted">Add an image</p>
 
@@ -170,7 +170,7 @@ function openLightbox() {
             v-model="urlDraft"
             type="url"
             placeholder="Paste an image URL"
-            class="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-sm outline-none focus:ring-2 focus:ring-brand/20"
+            class="min-w-0 flex-1 rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-2 py-1 text-sm outline-none focus:ring-2 focus:ring-brand/20"
           />
           <button type="submit" class="btn-primary px-3 py-1 text-sm" :disabled="!urlDraft.trim()">
             Embed
@@ -179,7 +179,7 @@ function openLightbox() {
 
         <!-- Upload / drop -->
         <div
-          class="flex flex-1 cursor-pointer items-center justify-center rounded-md border border-slate-300 bg-white px-3 py-1 text-center text-sm transition"
+          class="flex flex-1 cursor-pointer items-center justify-center rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-3 py-1 text-center text-sm transition"
           :class="
             dropActive
               ? 'border-brand bg-brand/5 text-brand'
@@ -217,7 +217,7 @@ function openLightbox() {
     <!-- State 1 (read-only) — guests just see a placeholder -->
     <div
       v-else-if="isEmpty"
-      class="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-4 text-center text-xs italic text-muted"
+      class="rounded-lg border border-dashed border-[color:var(--color-rule)] bg-[color:var(--color-surface-2)] px-3 py-4 text-center text-xs italic text-muted"
     >
       Empty image
     </div>
@@ -234,7 +234,10 @@ function openLightbox() {
     <!-- State 2: rendered image. Click opens the lightbox for
          zoom + pan; that's the canonical way to interact with an
          embedded image in either edit or read-only mode. -->
-    <div v-else-if="resolvedSrc" class="overflow-hidden rounded-lg border border-slate-200">
+    <div
+      v-else-if="resolvedSrc"
+      class="overflow-hidden rounded-lg border border-[color:var(--color-rule)]"
+    >
       <img
         :src="resolvedSrc"
         :alt="node.attrs.alt ?? ''"

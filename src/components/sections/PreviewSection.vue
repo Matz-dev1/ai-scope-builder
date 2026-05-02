@@ -432,7 +432,7 @@ async function deleteSnapshot(snap: Snapshot) {
   <div class="flex h-full min-w-0 flex-1 flex-col">
     <!-- Toolbar -->
     <header
-      class="flex shrink-0 flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-4 py-2"
+      class="flex shrink-0 flex-wrap items-center gap-3 border-b border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-4 py-2"
     >
       <div class="flex min-w-0 flex-1 items-center gap-2">
         <span class="text-xs font-semibold uppercase tracking-wider text-muted">URL</span>
@@ -441,14 +441,14 @@ async function deleteSnapshot(snap: Snapshot) {
           v-model="urlDraft"
           type="url"
           placeholder="https://staging.example.com"
-          class="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-default disabled:opacity-60"
+          class="min-w-0 flex-1 rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-2 py-1 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-default disabled:opacity-60"
           :disabled="savingUrl"
           @blur="commitUrl"
           @keydown.enter.prevent="commitUrl"
         />
         <span
           v-else
-          class="min-w-0 flex-1 truncate rounded-md bg-slate-50 px-2 py-1 text-sm text-muted"
+          class="min-w-0 flex-1 truncate rounded-md bg-[color:var(--color-surface-2)] px-2 py-1 text-sm text-muted"
           :title="workspace.staging_url ?? ''"
         >
           {{ workspace.staging_url || 'No staging URL set' }}
@@ -483,7 +483,7 @@ async function deleteSnapshot(snap: Snapshot) {
 
       <div
         v-if="!readOnly && activeSnapshot"
-        class="flex items-center gap-0.5 rounded-md border border-slate-300 bg-white p-0.5"
+        class="flex items-center gap-0.5 rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] p-0.5"
       >
         <button
           type="button"
@@ -533,7 +533,7 @@ async function deleteSnapshot(snap: Snapshot) {
     <!-- Empty state: no snapshots yet -->
     <div
       v-if="snapshots.list.length === 0 && !snapshots.loading"
-      class="flex flex-1 items-center justify-center bg-slate-50 px-6 text-center"
+      class="flex flex-1 items-center justify-center bg-[color:var(--color-surface-2)] px-6 text-center"
     >
       <div class="max-w-md">
         <p class="text-base font-medium text-ink">No snapshots yet</p>
@@ -564,7 +564,7 @@ async function deleteSnapshot(snap: Snapshot) {
     <div v-else class="relative flex min-h-0 flex-1">
       <!-- Snapshots list -->
       <aside
-        class="flex w-56 shrink-0 flex-col gap-1 overflow-y-auto border-r border-slate-200 bg-slate-50 p-2"
+        class="flex w-56 shrink-0 flex-col gap-1 overflow-y-auto border-r border-[color:var(--color-rule)] bg-[color:var(--color-surface-2)] p-2"
       >
         <p class="px-2 pt-1 text-[10px] font-semibold uppercase tracking-wider text-muted">
           Snapshots
@@ -573,11 +573,11 @@ async function deleteSnapshot(snap: Snapshot) {
           v-for="snap in snapshots.list"
           :key="snap.id"
           type="button"
-          class="group flex flex-col rounded-md border bg-white p-2 text-left transition hover:border-brand"
+          class="group flex flex-col rounded-md border bg-[color:var(--color-surface)] p-2 text-left transition hover:border-brand"
           :class="
             activeSnapshot?.id === snap.id
               ? 'border-brand ring-2 ring-brand/20'
-              : 'border-slate-200'
+              : 'border-[color:var(--color-rule)]'
           "
           @click="activeSnapshotId = snap.id"
         >
@@ -591,7 +591,7 @@ async function deleteSnapshot(snap: Snapshot) {
             <button
               v-if="isOwner"
               type="button"
-              class="rounded p-0.5 text-muted opacity-0 transition hover:bg-slate-100 hover:text-red-600 group-hover:opacity-100"
+              class="rounded p-0.5 text-muted opacity-0 transition hover:bg-[color:var(--color-surface-2)] hover:text-red-600 group-hover:opacity-100"
               :title="'Delete snapshot'"
               aria-label="Delete snapshot"
               @click.stop="deleteSnapshot(snap)"
@@ -635,9 +635,11 @@ async function deleteSnapshot(snap: Snapshot) {
           v-for="row in workspacePinsList"
           :key="row.pin.id"
           type="button"
-          class="group flex flex-col rounded-md border bg-white p-2 text-left transition hover:border-brand"
+          class="group flex flex-col rounded-md border bg-[color:var(--color-surface)] p-2 text-left transition hover:border-brand"
           :class="
-            activePinId === row.pin.id ? 'border-brand ring-2 ring-brand/20' : 'border-slate-200'
+            activePinId === row.pin.id
+              ? 'border-brand ring-2 ring-brand/20'
+              : 'border-[color:var(--color-rule)]'
           "
           @click="openPin(row.pin)"
         >
@@ -665,7 +667,7 @@ async function deleteSnapshot(snap: Snapshot) {
             </span>
             <span
               v-if="pinCommentCount(row.pin) > 0"
-              class="ml-auto rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-muted"
+              class="ml-auto rounded-full bg-[color:var(--color-surface-2)] px-1.5 py-0.5 text-[9px] font-medium text-muted"
               :title="`${pinCommentCount(row.pin)} comment${pinCommentCount(row.pin) === 1 ? '' : 's'}`"
             >
               {{ pinCommentCount(row.pin) }}
@@ -681,7 +683,7 @@ async function deleteSnapshot(snap: Snapshot) {
       </aside>
 
       <!-- Canvas column -->
-      <div class="relative flex min-h-0 flex-1 overflow-auto bg-slate-100">
+      <div class="relative flex min-h-0 flex-1 overflow-auto bg-[color:var(--color-surface-2)]">
         <!-- No active snapshot (e.g. all pending or just deleted) -->
         <div
           v-if="!activeSnapshot"
@@ -766,7 +768,7 @@ async function deleteSnapshot(snap: Snapshot) {
               </span>
               <span
                 v-if="pinCommentCount(pin) > 0"
-                class="absolute -right-2 -top-2 flex size-4 items-center justify-center rounded-full bg-white text-[9px] font-bold text-ink ring-2 ring-white"
+                class="absolute -right-2 -top-2 flex size-4 items-center justify-center rounded-full bg-[color:var(--color-surface)] text-[9px] font-bold text-ink ring-2 ring-white"
                 aria-hidden="true"
               >
                 {{ pinCommentCount(pin) }}
@@ -793,7 +795,7 @@ async function deleteSnapshot(snap: Snapshot) {
               </span>
               <span
                 v-if="pinCommentCount(pin) > 0"
-                class="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-white text-[9px] font-bold text-ink ring-2 ring-white"
+                class="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-[color:var(--color-surface)] text-[9px] font-bold text-ink ring-2 ring-white"
                 aria-hidden="true"
               >
                 {{ pinCommentCount(pin) }}
@@ -844,9 +846,11 @@ async function deleteSnapshot(snap: Snapshot) {
            tall snapshots. -->
       <aside
         v-if="activePin"
-        class="absolute bottom-0 right-0 top-0 z-20 flex w-96 flex-col overflow-y-auto border-l border-slate-200 bg-white shadow-lg"
+        class="absolute bottom-0 right-0 top-0 z-20 flex w-96 flex-col overflow-y-auto border-l border-[color:var(--color-rule)] bg-[color:var(--color-surface)] shadow-lg"
       >
-        <header class="flex items-center justify-between border-b border-slate-200 px-4 py-2">
+        <header
+          class="flex items-center justify-between border-b border-[color:var(--color-rule)] px-4 py-2"
+        >
           <div class="flex items-center gap-2">
             <span
               class="flex size-6 items-center justify-center rounded-full text-xs font-bold text-white"
@@ -860,7 +864,7 @@ async function deleteSnapshot(snap: Snapshot) {
           </div>
           <button
             type="button"
-            class="rounded-md p-1.5 text-muted transition hover:bg-slate-100 hover:text-ink"
+            class="rounded-md p-1.5 text-muted transition hover:bg-[color:var(--color-surface-2)] hover:text-ink"
             aria-label="Close"
             @click="closePinPanel"
           >
@@ -872,7 +876,7 @@ async function deleteSnapshot(snap: Snapshot) {
           <button
             v-if="!readOnly"
             type="button"
-            class="rounded-md border border-slate-300 px-3 py-1 text-xs font-medium text-ink transition hover:border-brand hover:text-brand"
+            class="rounded-md border border-[color:var(--color-rule)] px-3 py-1 text-xs font-medium text-ink transition hover:border-brand hover:text-brand"
             @click="toggleResolved(activePin)"
           >
             {{ activePin.resolved ? 'Reopen' : 'Mark resolved' }}
@@ -900,7 +904,7 @@ async function deleteSnapshot(snap: Snapshot) {
         class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40"
         @click.self="!capturing && closeCapture()"
       >
-        <div class="w-full max-w-md rounded-lg bg-white p-5 shadow-xl">
+        <div class="w-full max-w-md rounded-lg bg-[color:var(--color-surface)] p-5 shadow-xl">
           <h2 class="text-lg font-semibold text-ink">Capture a page</h2>
           <p class="mt-1 text-xs text-muted">
             Screenshots a URL into a snapshot you can pin comments on. Capture takes 5–15 seconds.
@@ -914,7 +918,7 @@ async function deleteSnapshot(snap: Snapshot) {
                 type="url"
                 required
                 placeholder="https://example.com"
-                class="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+                class="rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-2 py-1.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
                 :disabled="capturing"
               />
             </label>
@@ -924,7 +928,7 @@ async function deleteSnapshot(snap: Snapshot) {
                 v-model="captureTitle"
                 type="text"
                 placeholder="e.g. Homepage with hero, Cart with 3 items"
-                class="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+                class="rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-2 py-1.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
                 :disabled="capturing"
               />
             </label>
@@ -940,7 +944,7 @@ async function deleteSnapshot(snap: Snapshot) {
             <div class="mt-2 flex items-center justify-end gap-2">
               <button
                 type="button"
-                class="rounded-md px-3 py-1.5 text-sm text-muted transition hover:bg-slate-50"
+                class="rounded-md px-3 py-1.5 text-sm text-muted transition hover:bg-[color:var(--color-surface-2)]"
                 :disabled="capturing"
                 @click="closeCapture"
               >

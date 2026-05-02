@@ -59,7 +59,7 @@ async function onToggle(emoji: string) {
       :class="
         r.byMe
           ? 'border-brand bg-brand/10 text-brand'
-          : 'border-slate-200 bg-slate-50 text-muted hover:border-slate-300 hover:bg-slate-100'
+          : 'border-[color:var(--color-rule)] bg-[color:var(--color-surface-2)] text-muted hover:border-[color:var(--color-rule)] hover:bg-[color:var(--color-surface-2)]'
       "
       :title="
         r.byMe
@@ -76,7 +76,7 @@ async function onToggle(emoji: string) {
     <div ref="pickerRef" class="relative">
       <button
         type="button"
-        class="rounded-full border border-dashed border-slate-300 px-2 py-0.5 text-xs text-muted transition hover:border-slate-400 hover:text-ink"
+        class="rounded-full border border-dashed border-[color:var(--color-rule)] px-2 py-0.5 text-xs text-muted transition hover:border-slate-400 hover:text-ink"
         title="Add reaction"
         @click.stop="pickerOpen = !pickerOpen"
       >
@@ -85,13 +85,13 @@ async function onToggle(emoji: string) {
 
       <div
         v-if="pickerOpen"
-        class="absolute left-0 top-full z-10 mt-1 flex gap-0.5 rounded-lg border border-slate-200 bg-white p-1 shadow-md"
+        class="absolute left-0 top-full z-10 mt-1 flex gap-0.5 rounded-lg border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] p-1 shadow-md"
       >
         <button
           v-for="emoji in QUICK_EMOJIS"
           :key="emoji"
           type="button"
-          class="rounded p-1 text-base transition hover:bg-slate-100"
+          class="rounded p-1 text-base transition hover:bg-[color:var(--color-surface-2)]"
           @click="onToggle(emoji)"
         >
           {{ emoji }}

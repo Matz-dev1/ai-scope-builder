@@ -55,7 +55,7 @@ defineExpose({
 
 <template>
   <div
-    class="flex w-72 max-w-[18rem] flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg"
+    class="flex w-72 max-w-[18rem] flex-col overflow-hidden rounded-lg border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] shadow-lg"
   >
     <p v-if="items.length === 0" class="px-3 py-2 text-xs italic text-muted">No matches</p>
     <button
@@ -63,12 +63,16 @@ defineExpose({
       :key="item.id"
       type="button"
       class="flex w-full items-center gap-3 px-3 py-2 text-left text-sm transition"
-      :class="index === selected ? 'bg-brand/10 text-brand' : 'text-ink hover:bg-slate-50'"
+      :class="
+        index === selected
+          ? 'bg-brand/10 text-brand'
+          : 'text-ink hover:bg-[color:var(--color-surface-2)]'
+      "
       @mouseenter="selected = index"
       @click="pick(index)"
     >
       <span
-        class="flex size-8 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-base font-semibold text-ink"
+        class="flex size-8 shrink-0 items-center justify-center rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface-2)] text-base font-semibold text-ink"
         aria-hidden="true"
       >
         {{ item.icon }}

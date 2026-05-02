@@ -67,10 +67,12 @@ function copyDebugInfo() {
   <slot v-if="!error" />
   <div
     v-else
-    class="flex min-h-screen items-center justify-center bg-slate-50 px-6 py-10"
+    class="flex min-h-screen items-center justify-center bg-[color:var(--color-surface-2)] px-6 py-10"
     role="alert"
   >
-    <div class="w-full max-w-lg rounded-xl bg-white p-8 shadow-sm ring-1 ring-slate-200">
+    <div
+      class="w-full max-w-lg rounded-xl bg-[color:var(--color-surface)] p-8 shadow-sm ring-1 ring-[color:var(--color-rule)]"
+    >
       <p class="text-xs font-semibold uppercase tracking-wider text-red-600">Something broke</p>
       <h1 class="mt-2 text-xl font-bold text-ink">The app hit an unexpected error</h1>
       <p class="mt-2 text-sm text-muted">
@@ -82,7 +84,7 @@ function copyDebugInfo() {
       </p>
 
       <pre
-        class="mt-4 max-h-40 overflow-auto rounded-md bg-slate-50 p-3 text-[11px] leading-snug text-slate-800 ring-1 ring-slate-200"
+        class="mt-4 max-h-40 overflow-auto rounded-md bg-[color:var(--color-surface-2)] p-3 text-[11px] leading-snug text-[color:var(--color-ink)] ring-1 ring-[color:var(--color-rule)]"
         >{{ error?.message }}</pre
       >
 
@@ -92,14 +94,14 @@ function copyDebugInfo() {
         </button>
         <button
           type="button"
-          class="rounded-md border border-slate-300 px-4 py-2 text-sm text-muted transition hover:bg-slate-50"
+          class="rounded-md border border-[color:var(--color-rule)] px-4 py-2 text-sm text-muted transition hover:bg-[color:var(--color-surface-2)]"
           @click="reload"
         >
           Reload page
         </button>
         <button
           type="button"
-          class="rounded-md border border-slate-300 px-4 py-2 text-sm text-muted transition hover:bg-slate-50"
+          class="rounded-md border border-[color:var(--color-rule)] px-4 py-2 text-sm text-muted transition hover:bg-[color:var(--color-surface-2)]"
           @click="copyDebugInfo"
         >
           Copy debug info

@@ -168,7 +168,7 @@ watch(() => props.src, reset)
       >
         <button
           type="button"
-          class="rounded px-2 py-1 transition hover:bg-white/10"
+          class="rounded px-2 py-1 transition hover:bg-[color:var(--color-surface)]/10"
           title="Zoom out (-)"
           @click="zoomOut"
         >
@@ -177,25 +177,25 @@ watch(() => props.src, reset)
         <span class="px-2 text-xs tabular-nums text-white/70">{{ Math.round(scale * 100) }}%</span>
         <button
           type="button"
-          class="rounded px-2 py-1 transition hover:bg-white/10"
+          class="rounded px-2 py-1 transition hover:bg-[color:var(--color-surface)]/10"
           title="Zoom in (+)"
           @click="zoomIn"
         >
           +
         </button>
-        <span aria-hidden="true" class="mx-1 h-4 w-px bg-white/20" />
+        <span aria-hidden="true" class="mx-1 h-4 w-px bg-[color:var(--color-surface)]/20" />
         <button
           type="button"
-          class="rounded px-2 py-1 text-xs transition hover:bg-white/10"
+          class="rounded px-2 py-1 text-xs transition hover:bg-[color:var(--color-surface)]/10"
           title="Reset (0)"
           @click="reset"
         >
           100%
         </button>
-        <span aria-hidden="true" class="mx-1 h-4 w-px bg-white/20" />
+        <span aria-hidden="true" class="mx-1 h-4 w-px bg-[color:var(--color-surface)]/20" />
         <button
           type="button"
-          class="rounded px-2 py-1 transition hover:bg-white/10"
+          class="rounded px-2 py-1 transition hover:bg-[color:var(--color-surface)]/10"
           title="Close (Esc)"
           @click="emit('close')"
         >

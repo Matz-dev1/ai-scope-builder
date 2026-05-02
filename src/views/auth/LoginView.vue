@@ -31,8 +31,10 @@ function tryAgain() {
 </script>
 
 <template>
-  <main class="flex min-h-screen items-center justify-center bg-slate-50 px-6">
-    <div class="w-full max-w-md rounded-xl bg-white p-8 shadow-sm ring-1 ring-slate-200">
+  <main class="mesh-gradient noise-overlay flex min-h-screen items-center justify-center px-6">
+    <div
+      class="w-full max-w-md rounded-xl bg-[color:var(--color-surface)]/80 p-8 shadow-2xl ring-1 ring-[color:var(--color-rule)] backdrop-blur-xl"
+    >
       <h1 class="text-2xl font-bold text-ink">Sign in to AI Scope Builder</h1>
       <p class="mt-1 text-sm text-muted">
         Enter your email — we'll send you a magic link. No password needed.
@@ -48,7 +50,7 @@ function tryAgain() {
             required
             autocomplete="email"
             placeholder="you@example.com"
-            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+            class="mt-1 w-full rounded-lg border border-[color:var(--color-rule)] px-3 py-2 text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
           />
         </label>
 
@@ -72,7 +74,7 @@ function tryAgain() {
         </div>
         <button
           type="button"
-          class="w-full rounded-lg border border-slate-300 px-4 py-2 text-sm text-muted transition hover:bg-slate-50"
+          class="w-full rounded-lg border border-[color:var(--color-rule)] px-4 py-2 text-sm text-muted transition hover:bg-[color:var(--color-surface-2)]"
           @click="tryAgain"
         >
           Use a different email

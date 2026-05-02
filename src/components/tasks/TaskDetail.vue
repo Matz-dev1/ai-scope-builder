@@ -276,19 +276,19 @@ const maxDueDate = new Date('2099-12-31')
          stacking ambiguity. -->
     <aside
       v-if="task"
-      class="fixed top-0 right-0 z-50 flex h-full w-full max-w-xl flex-col bg-white shadow-2xl"
+      class="fixed top-0 right-0 z-50 flex h-full w-full max-w-xl flex-col bg-[color:var(--color-surface)] shadow-2xl"
       role="dialog"
       aria-modal="true"
       @keydown="onKeydown"
     >
       <div class="flex h-full flex-col">
         <header
-          class="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-3"
+          class="flex shrink-0 items-center justify-between border-b border-[color:var(--color-rule)] px-5 py-3"
         >
           <p class="text-xs uppercase tracking-wider text-muted">Task</p>
           <button
             type="button"
-            class="rounded-md p-1.5 text-muted transition hover:bg-slate-100 hover:text-ink"
+            class="rounded-md p-1.5 text-muted transition hover:bg-[color:var(--color-surface-2)] hover:text-ink"
             aria-label="Close"
             @click="emit('close')"
           >
@@ -319,7 +319,7 @@ const maxDueDate = new Date('2099-12-31')
                 :class="
                   task.status === s
                     ? 'border-brand bg-brand text-white'
-                    : 'border-slate-300 text-muted enabled:hover:bg-slate-100'
+                    : 'border-[color:var(--color-rule)] text-muted enabled:hover:bg-[color:var(--color-surface-2)]'
                 "
                 @click="setStatus(s)"
               >
@@ -338,7 +338,7 @@ const maxDueDate = new Date('2099-12-31')
                 :class="
                   task.priority === p.value
                     ? 'border-brand bg-brand/10 text-brand'
-                    : 'border-slate-300 text-muted enabled:hover:bg-slate-100'
+                    : 'border-[color:var(--color-rule)] text-muted enabled:hover:bg-[color:var(--color-surface-2)]'
                 "
                 @click="setPriority(p.value)"
               >
@@ -352,7 +352,7 @@ const maxDueDate = new Date('2099-12-31')
               <select
                 :value="task.assignee_id ?? ''"
                 :disabled="props.readOnly"
-                class="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-60"
+                class="rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-2 py-1 text-xs text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-60"
                 @change="onAssigneeChange"
               >
                 <option value="">Unassigned</option>
@@ -395,7 +395,7 @@ const maxDueDate = new Date('2099-12-31')
                 :class="
                   isOverdue
                     ? 'bg-red-50 text-red-700 ring-1 ring-red-200'
-                    : 'bg-slate-50 text-muted ring-1 ring-slate-200'
+                    : 'bg-[color:var(--color-surface-2)] text-muted ring-1 ring-[color:var(--color-rule)]'
                 "
               >
                 {{ dueLabel }}
@@ -456,7 +456,7 @@ const maxDueDate = new Date('2099-12-31')
             <!-- View — empty state -->
             <p
               v-else-if="descriptionEmpty"
-              class="rounded-md border border-dashed border-slate-200 px-3 py-3 text-sm italic text-muted"
+              class="rounded-md border border-dashed border-[color:var(--color-rule)] px-3 py-3 text-sm italic text-muted"
             >
               No description yet.
             </p>

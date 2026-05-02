@@ -241,7 +241,7 @@ function statusClass(invitation: Invitation): string {
     case 'revoked':
       return 'bg-red-100 text-red-700'
     case 'expired':
-      return 'bg-slate-200 text-slate-700'
+      return 'bg-slate-200 text-[color:var(--color-ink)]'
   }
 }
 
@@ -275,7 +275,9 @@ async function deleteWorkspace() {
 </script>
 
 <template>
-  <div class="flex h-full min-w-0 flex-1 flex-col overflow-y-auto bg-slate-50">
+  <div
+    class="flex h-full min-w-0 flex-1 flex-col overflow-y-auto bg-[color:var(--color-surface-2)]"
+  >
     <div class="mx-auto w-full max-w-2xl px-6 py-8">
       <h1 class="text-xl font-semibold text-ink">Settings</h1>
       <p class="mt-1 text-sm text-muted">
@@ -283,7 +285,9 @@ async function deleteWorkspace() {
       </p>
 
       <!-- ===== Workspace ===== -->
-      <section class="mt-8 rounded-lg bg-white p-5 ring-1 ring-slate-200">
+      <section
+        class="mt-8 rounded-lg bg-[color:var(--color-surface)] p-5 ring-1 ring-[color:var(--color-rule)]"
+      >
         <h2 class="text-sm font-semibold uppercase tracking-wider text-muted">Workspace</h2>
 
         <div class="mt-4 flex flex-col gap-1">
@@ -292,7 +296,7 @@ async function deleteWorkspace() {
             id="ws-name"
             v-model="nameDraft"
             type="text"
-            class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-default disabled:opacity-60"
+            class="rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-default disabled:opacity-60"
             :disabled="!isOwner || savingName"
             @blur="commitName"
             @keydown.enter.prevent="commitName"
@@ -311,7 +315,7 @@ async function deleteWorkspace() {
             v-model="urlDraft"
             type="url"
             placeholder="https://staging.example.com"
-            class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-default disabled:opacity-60"
+            class="rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-default disabled:opacity-60"
             :disabled="!isOwner || savingUrl"
             @blur="commitUrl"
             @keydown.enter.prevent="commitUrl"
@@ -321,7 +325,9 @@ async function deleteWorkspace() {
       </section>
 
       <!-- ===== Invitations ===== -->
-      <section class="mt-6 rounded-lg bg-white p-5 ring-1 ring-slate-200">
+      <section
+        class="mt-6 rounded-lg bg-[color:var(--color-surface)] p-5 ring-1 ring-[color:var(--color-rule)]"
+      >
         <h2 class="text-sm font-semibold uppercase tracking-wider text-muted">
           Client invitations
         </h2>
@@ -333,7 +339,7 @@ async function deleteWorkspace() {
             <div
               v-for="inv in activeInvites"
               :key="inv.id"
-              class="flex flex-wrap items-center gap-2 rounded-md border border-slate-200 px-3 py-2"
+              class="flex flex-wrap items-center gap-2 rounded-md border border-[color:var(--color-rule)] px-3 py-2"
             >
               <span class="min-w-0 flex-1 truncate text-sm font-medium text-ink">
                 {{ inv.email }}
@@ -350,7 +356,7 @@ async function deleteWorkspace() {
               </span>
               <button
                 type="button"
-                class="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-ink transition hover:border-brand hover:text-brand"
+                class="rounded-md border border-[color:var(--color-rule)] px-2 py-1 text-xs font-medium text-ink transition hover:border-brand hover:text-brand"
                 @click="copyLink(inv)"
               >
                 {{ copiedToken === inv.token ? 'Copied!' : 'Copy link' }}
@@ -400,7 +406,9 @@ async function deleteWorkspace() {
       </section>
 
       <!-- ===== Members ===== -->
-      <section class="mt-6 rounded-lg bg-white p-5 ring-1 ring-slate-200">
+      <section
+        class="mt-6 rounded-lg bg-[color:var(--color-surface)] p-5 ring-1 ring-[color:var(--color-rule)]"
+      >
         <h2 class="text-sm font-semibold uppercase tracking-wider text-muted">Members</h2>
         <p class="mt-1 text-sm text-muted">
           People with access to this workspace. The owner can change roles or remove members;
@@ -419,7 +427,7 @@ async function deleteWorkspace() {
           Loading members…
         </div>
 
-        <ul v-else class="mt-4 divide-y divide-slate-100">
+        <ul v-else class="mt-4 divide-y divide-[color:var(--color-rule)]">
           <li
             v-for="m in memberRows"
             :key="m.user_id ?? m.email"
@@ -454,7 +462,7 @@ async function deleteWorkspace() {
               <select
                 :value="m.role"
                 :disabled="!isOwner || memberMutating === m.user_id"
-                class="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-60"
+                class="rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-2 py-1 text-xs text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-60"
                 @change="onChangeRole(m, $event)"
               >
                 <option v-for="opt in ROLE_OPTIONS" :key="opt.value" :value="opt.value">
@@ -464,7 +472,7 @@ async function deleteWorkspace() {
               <button
                 v-if="isOwner"
                 type="button"
-                class="rounded-md border border-slate-200 px-2 py-1 text-xs text-muted transition hover:border-red-300 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+                class="rounded-md border border-[color:var(--color-rule)] px-2 py-1 text-xs text-muted transition hover:border-red-300 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-60"
                 :disabled="memberMutating === m.user_id"
                 @click="onRemoveMember(m)"
               >
@@ -487,7 +495,7 @@ async function deleteWorkspace() {
         <input
           v-model="confirmName"
           type="text"
-          class="mt-1 w-full rounded-md border border-red-300 bg-white px-3 py-2 text-sm outline-none focus:border-red-600 focus:ring-2 focus:ring-red-300 disabled:cursor-default disabled:opacity-60"
+          class="mt-1 w-full rounded-md border border-red-300 bg-[color:var(--color-surface)] px-3 py-2 text-sm outline-none focus:border-red-600 focus:ring-2 focus:ring-red-300 disabled:cursor-default disabled:opacity-60"
           :placeholder="workspace.name"
           :disabled="deleting"
         />

@@ -119,13 +119,15 @@ function onCancel() {
     @click.self="onCancel"
   >
     <div
-      class="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-white shadow-xl"
+      class="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-[color:var(--color-surface)] shadow-xl"
     >
-      <header class="flex items-center justify-between border-b border-slate-200 px-5 py-3">
+      <header
+        class="flex items-center justify-between border-b border-[color:var(--color-rule)] px-5 py-3"
+      >
         <h2 class="text-base font-semibold text-ink">Create tasks from this discussion</h2>
         <button
           type="button"
-          class="rounded-md p-1 text-muted hover:bg-slate-100 hover:text-ink"
+          class="rounded-md p-1 text-muted hover:bg-[color:var(--color-surface-2)] hover:text-ink"
           aria-label="Close"
           @click="onCancel"
         >
@@ -161,26 +163,30 @@ function onCancel() {
           <div
             v-for="(row, i) in rows"
             :key="i"
-            class="flex gap-3 rounded-lg border border-slate-200 p-3"
-            :class="row.selected ? 'bg-white' : 'bg-slate-50 opacity-60'"
+            class="flex gap-3 rounded-lg border border-[color:var(--color-rule)] p-3"
+            :class="
+              row.selected
+                ? 'bg-[color:var(--color-surface)]'
+                : 'bg-[color:var(--color-surface-2)] opacity-60'
+            "
           >
             <input
               :id="`row-${i}`"
               v-model="row.selected"
               type="checkbox"
-              class="mt-1 size-4 rounded border-slate-300 text-brand focus:ring-brand"
+              class="mt-1 size-4 rounded border-[color:var(--color-rule)] text-brand focus:ring-brand"
             />
             <div class="min-w-0 flex-1">
               <input
                 v-model="row.title"
                 type="text"
-                class="w-full rounded-md border border-slate-200 px-2 py-1 text-sm font-medium text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+                class="w-full rounded-md border border-[color:var(--color-rule)] px-2 py-1 text-sm font-medium text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
                 placeholder="Task title"
               />
               <textarea
                 v-model="row.description"
                 rows="2"
-                class="mt-2 w-full resize-y rounded-md border border-slate-200 px-2 py-1 text-xs text-muted outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+                class="mt-2 w-full resize-y rounded-md border border-[color:var(--color-rule)] px-2 py-1 text-xs text-muted outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
                 placeholder="Description (optional)"
               />
             </div>
@@ -188,10 +194,12 @@ function onCancel() {
         </div>
       </div>
 
-      <footer class="flex items-center justify-end gap-2 border-t border-slate-200 px-5 py-3">
+      <footer
+        class="flex items-center justify-end gap-2 border-t border-[color:var(--color-rule)] px-5 py-3"
+      >
         <button
           type="button"
-          class="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-muted transition hover:bg-slate-50"
+          class="rounded-md border border-[color:var(--color-rule)] px-3 py-1.5 text-sm text-muted transition hover:bg-[color:var(--color-surface-2)]"
           :disabled="creating"
           @click="onCancel"
         >

@@ -151,13 +151,17 @@ watch(
 </script>
 
 <template>
-  <aside class="flex h-full w-60 shrink-0 flex-col border-r border-slate-200 bg-white">
-    <header class="flex shrink-0 items-center justify-between border-b border-slate-200 px-3 py-2">
+  <aside
+    class="flex h-full w-60 shrink-0 flex-col border-r border-[color:var(--color-rule)] bg-[color:var(--color-surface)]"
+  >
+    <header
+      class="flex shrink-0 items-center justify-between border-b border-[color:var(--color-rule)] px-3 py-2"
+    >
       <p class="text-xs font-semibold uppercase tracking-wider text-muted">Pages</p>
       <button
         v-if="!props.readOnly"
         type="button"
-        class="rounded p-1 text-muted transition hover:bg-slate-100 hover:text-ink disabled:opacity-50"
+        class="rounded p-1 text-muted transition hover:bg-[color:var(--color-surface-2)] hover:text-ink disabled:opacity-50"
         title="New page"
         :disabled="creating"
         @click="onNewRootPage"

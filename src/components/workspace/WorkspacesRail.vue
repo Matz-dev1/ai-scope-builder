@@ -103,8 +103,8 @@ async function onSignOut() {
          otherwise. -->
     <RouterLink
       to="/"
-      class="mb-2.5 flex size-9 items-center justify-center rounded-md transition hover:bg-white/5"
-      :class="{ 'bg-white/8': !activeId }"
+      class="mb-2.5 flex size-9 items-center justify-center rounded-md transition hover:bg-[color:var(--color-surface)]/5"
+      :class="{ 'bg-[color:var(--color-surface)]/8': !activeId }"
       title="Home"
     >
       <span
@@ -143,7 +143,7 @@ async function onSignOut() {
       <li>
         <button
           type="button"
-          class="flex size-9 items-center justify-center rounded-md text-base text-white/60 transition hover:bg-white/5 hover:text-white"
+          class="flex size-9 items-center justify-center rounded-md text-base text-white/60 transition hover:bg-[color:var(--color-surface)]/5 hover:text-white"
           title="New workspace"
           @click="newOpen = true"
         >
@@ -159,7 +159,7 @@ async function onSignOut() {
     >
       <NotificationsBell />
       <span
-        class="flex size-7 items-center justify-center rounded-full bg-white/8 text-[10px] font-semibold"
+        class="flex size-7 items-center justify-center rounded-full bg-[color:var(--color-surface)]/8 text-[10px] font-semibold"
         :title="user?.email ?? ''"
       >
         {{ user?.email?.charAt(0).toUpperCase() ?? '?' }}

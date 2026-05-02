@@ -135,8 +135,12 @@ async function onSignOutAndRetry() {
 </script>
 
 <template>
-  <main class="flex min-h-screen items-center justify-center bg-slate-50 px-6">
-    <div class="w-full max-w-md rounded-xl bg-white p-8 shadow-sm ring-1 ring-slate-200">
+  <main
+    class="flex min-h-screen items-center justify-center bg-[color:var(--color-surface-2)] px-6"
+  >
+    <div
+      class="w-full max-w-md rounded-xl bg-[color:var(--color-surface)] p-8 shadow-sm ring-1 ring-[color:var(--color-rule)]"
+    >
       <!-- Loading -->
       <div v-if="phase === 'loading'" class="text-center text-sm text-muted">
         Looking up your invitation…
@@ -218,7 +222,7 @@ async function onSignOutAndRetry() {
         <p class="text-sm text-muted">{{ errorMsg }}</p>
         <button
           type="button"
-          class="rounded-lg border border-slate-300 px-4 py-2 text-sm text-muted transition hover:bg-slate-50"
+          class="rounded-lg border border-[color:var(--color-rule)] px-4 py-2 text-sm text-muted transition hover:bg-[color:var(--color-surface-2)]"
           @click="lookupInvitation"
         >
           Try again

@@ -130,7 +130,7 @@ const STATUS_BADGE: Record<
   },
   revoked: {
     label: 'Revoked',
-    class: 'bg-slate-200 text-slate-600',
+    class: 'bg-slate-200 text-muted',
     description: (i) =>
       i.revoked_at
         ? `Revoked ${formatDistanceToNow(new Date(i.revoked_at), { addSuffix: true })}`
@@ -156,7 +156,7 @@ const STATUS_BADGE: Record<
         </div>
         <button
           type="button"
-          class="rounded-md p-1.5 text-muted transition hover:bg-slate-100 hover:text-ink"
+          class="rounded-md p-1.5 text-muted transition hover:bg-[color:var(--color-surface-2)] hover:text-ink"
           aria-label="Close"
           @click="onClose"
         >
@@ -173,7 +173,7 @@ const STATUS_BADGE: Record<
             type="email"
             required
             placeholder="client@example.com"
-            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+            class="mt-1 w-full rounded-lg border border-[color:var(--color-rule)] px-3 py-2 text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
           />
           <span class="mt-1 block text-xs text-muted">
             They must sign in with this exact email to accept.
@@ -184,7 +184,7 @@ const STATUS_BADGE: Record<
           <span class="text-sm font-medium text-ink">Role</span>
           <select
             v-model="role"
-            class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+            class="mt-1 w-full rounded-lg border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-3 py-2 text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
           >
             <option v-for="opt in ROLE_OPTIONS" :key="opt.value" :value="opt.value">
               {{ opt.label }} — {{ opt.description }}
@@ -219,7 +219,7 @@ const STATUS_BADGE: Record<
           <input
             :value="inviteUrl(justCreated.token)"
             readonly
-            class="min-w-0 flex-1 truncate rounded border border-emerald-300 bg-white px-2 py-1 text-xs text-ink"
+            class="min-w-0 flex-1 truncate rounded border border-emerald-300 bg-[color:var(--color-surface)] px-2 py-1 text-xs text-ink"
           />
           <button
             type="button"
@@ -250,7 +250,7 @@ const STATUS_BADGE: Record<
           <li
             v-for="invitation in list"
             :key="invitation.id"
-            class="flex flex-col gap-1 rounded-lg ring-1 ring-slate-200 p-3"
+            class="flex flex-col gap-1 rounded-lg ring-1 ring-[color:var(--color-rule)] p-3"
           >
             <div class="flex items-center gap-2">
               <span class="min-w-0 flex-1 truncate text-sm font-medium text-ink">
@@ -269,7 +269,7 @@ const STATUS_BADGE: Record<
             <div v-if="statusOf(invitation) === 'active'" class="mt-1 flex justify-end gap-1">
               <button
                 type="button"
-                class="rounded border border-slate-300 px-2 py-1 text-xs text-muted transition hover:bg-slate-50"
+                class="rounded border border-[color:var(--color-rule)] px-2 py-1 text-xs text-muted transition hover:bg-[color:var(--color-surface-2)]"
                 @click="copyLink(invitation)"
               >
                 {{ copiedId === invitation.id ? 'Copied ✓' : 'Copy link' }}

@@ -130,8 +130,8 @@ const visible = computed(() => notifications.list)
     <button
       ref="triggerEl"
       type="button"
-      class="relative flex size-7 items-center justify-center rounded-full text-base text-white/60 transition hover:bg-white/8 hover:text-white"
-      :class="open && 'bg-white/8 text-white'"
+      class="relative flex size-7 items-center justify-center rounded-full text-base text-white/60 transition hover:bg-[color:var(--color-surface)]/8 hover:text-white"
+      :class="open && 'bg-[color:var(--color-surface)]/8 text-white'"
       :title="
         notifications.unreadCount > 0
           ? `${notifications.unreadCount} unread notification${notifications.unreadCount === 1 ? '' : 's'}`
@@ -161,10 +161,12 @@ const visible = computed(() => notifications.list)
     <div
       v-if="open"
       data-notifications-popover="true"
-      class="fixed inset-x-2 bottom-2 z-50 max-w-[96vw] rounded-lg bg-white text-ink shadow-2xl ring-1 ring-slate-200 md:inset-x-auto md:bottom-12 md:left-14 md:w-80 md:max-w-[90vw]"
+      class="fixed inset-x-2 bottom-2 z-50 max-w-[96vw] rounded-lg bg-[color:var(--color-surface)] text-ink shadow-2xl ring-1 ring-[color:var(--color-rule)] md:inset-x-auto md:bottom-12 md:left-14 md:w-80 md:max-w-[90vw]"
       role="menu"
     >
-      <header class="flex items-center justify-between border-b border-slate-200 px-3 py-2">
+      <header
+        class="flex items-center justify-between border-b border-[color:var(--color-rule)] px-3 py-2"
+      >
         <p class="text-xs font-semibold uppercase tracking-wider text-muted">Notifications</p>
         <button
           v-if="notifications.unreadCount > 0"
@@ -189,7 +191,7 @@ const visible = computed(() => notifications.list)
         <li
           v-for="n in visible"
           :key="n.id"
-          class="group flex cursor-pointer items-start gap-2 border-b border-slate-100 px-3 py-2 last:border-b-0 hover:bg-slate-50"
+          class="group flex cursor-pointer items-start gap-2 border-b border-slate-100 px-3 py-2 last:border-b-0 hover:bg-[color:var(--color-surface-2)]"
           :class="!n.read_at && 'bg-violet-50/40'"
           role="menuitem"
           @click="onClickNotification(n)"
@@ -207,7 +209,7 @@ const visible = computed(() => notifications.list)
           />
           <button
             type="button"
-            class="ml-1 mt-0.5 rounded p-0.5 text-muted opacity-0 transition hover:bg-slate-100 hover:text-red-600 group-hover:opacity-100"
+            class="ml-1 mt-0.5 rounded p-0.5 text-muted opacity-0 transition hover:bg-[color:var(--color-surface-2)] hover:text-red-600 group-hover:opacity-100"
             :aria-label="`Dismiss notification`"
             @click="onDismiss(n, $event)"
           >

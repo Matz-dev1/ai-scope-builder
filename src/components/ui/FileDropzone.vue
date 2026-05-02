@@ -153,9 +153,9 @@ const hasFiles = computed(() => list.value.length > 0)
       <li
         v-for="file in list"
         :key="file.id"
-        class="group relative overflow-hidden rounded-lg ring-1 ring-slate-200"
+        class="group relative overflow-hidden rounded-lg ring-1 ring-[color:var(--color-rule)]"
       >
-        <div class="aspect-video bg-slate-100">
+        <div class="aspect-video bg-[color:var(--color-surface-2)]">
           <template v-if="kindOf(file) === 'image' && signedUrls[file.id]">
             <img
               :src="signedUrls[file.id]"
@@ -186,7 +186,7 @@ const hasFiles = computed(() => list.value.length > 0)
         </div>
 
         <div
-          class="flex items-center justify-between gap-1 border-t border-slate-200 bg-white px-2 py-1"
+          class="flex items-center justify-between gap-1 border-t border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-2 py-1"
         >
           <a
             v-if="signedUrls[file.id]"
@@ -205,7 +205,7 @@ const hasFiles = computed(() => list.value.length > 0)
           <span class="shrink-0 text-[10px] text-muted">{{ humanSize(file.size_bytes) }}</span>
           <button
             type="button"
-            class="rounded p-0.5 text-muted opacity-0 transition hover:bg-slate-100 hover:text-red-600 group-hover:opacity-100"
+            class="rounded p-0.5 text-muted opacity-0 transition hover:bg-[color:var(--color-surface-2)] hover:text-red-600 group-hover:opacity-100"
             aria-label="Delete attachment"
             title="Delete"
             @click="onRemove(file)"
@@ -225,7 +225,7 @@ const hasFiles = computed(() => list.value.length > 0)
       :class="
         dragOver
           ? 'border-brand bg-brand/5 text-brand'
-          : 'border-slate-300 text-muted hover:border-brand/50 hover:bg-slate-50'
+          : 'border-[color:var(--color-rule)] text-muted hover:border-brand/50 hover:bg-[color:var(--color-surface-2)]'
       "
       @dragenter.prevent="dragOver = true"
       @dragover.prevent="dragOver = true"

@@ -58,7 +58,7 @@ const body = computed(() => (props.comment.body ?? null) as object | null)
         <button
           v-if="isAuthor"
           type="button"
-          class="ml-auto rounded p-0.5 text-xs text-muted opacity-0 transition hover:bg-slate-100 hover:text-red-600 group-hover:opacity-100"
+          class="ml-auto rounded p-0.5 text-xs text-muted opacity-0 transition hover:bg-[color:var(--color-surface-2)] hover:text-red-600 group-hover:opacity-100"
           aria-label="Delete comment"
           title="Delete comment"
           @click="emit('remove', comment.id)"

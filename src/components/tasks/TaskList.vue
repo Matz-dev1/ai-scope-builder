@@ -140,7 +140,9 @@ const totalTasks = computed(() => tasks.list.length)
 <template>
   <div class="flex h-full flex-col">
     <!-- Toolbar -->
-    <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-2">
+    <div
+      class="flex shrink-0 items-center justify-between border-b border-[color:var(--color-rule)] px-4 py-2"
+    >
       <p class="text-sm text-muted">
         {{ totalTasks }} task<span v-if="totalTasks !== 1">s</span>
         <span class="ml-2 text-xs italic text-muted"> · click a task to change its status </span>
@@ -174,7 +176,7 @@ const totalTasks = computed(() => tasks.list.length)
     >
       <!-- Idea -->
       <section
-        class="flex flex-col rounded-lg bg-slate-100/70 ring-1 ring-slate-200 md:min-w-[14rem]"
+        class="flex flex-col rounded-lg bg-[color:var(--color-surface-2)]/70 ring-1 ring-[color:var(--color-rule)] md:min-w-[14rem]"
         :class="['border-t-4', columnAccent.idea]"
       >
         <header class="flex shrink-0 items-center justify-between px-3 py-2">
@@ -185,7 +187,7 @@ const totalTasks = computed(() => tasks.list.length)
         </header>
         <div v-if="!props.readOnly && composerOpen" class="px-2 pb-2">
           <form
-            class="rounded-md bg-white p-2 shadow-sm ring-1 ring-brand/30"
+            class="rounded-md bg-[color:var(--color-surface)] p-2 shadow-sm ring-1 ring-brand/30"
             @submit.prevent="submitComposer"
           >
             <input
@@ -193,13 +195,13 @@ const totalTasks = computed(() => tasks.list.length)
               v-model="draftTitle"
               type="text"
               placeholder="Task title"
-              class="w-full rounded border border-slate-200 px-2 py-1 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+              class="w-full rounded border border-[color:var(--color-rule)] px-2 py-1 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
               @keydown.escape.prevent="cancelComposer"
             />
             <div class="mt-2 flex justify-end gap-1">
               <button
                 type="button"
-                class="rounded px-2 py-1 text-xs text-muted hover:bg-slate-50"
+                class="rounded px-2 py-1 text-xs text-muted hover:bg-[color:var(--color-surface-2)]"
                 @click="cancelComposer"
               >
                 Cancel
@@ -235,7 +237,7 @@ const totalTasks = computed(() => tasks.list.length)
 
       <!-- Agreed -->
       <section
-        class="flex flex-col rounded-lg bg-slate-100/70 ring-1 ring-slate-200 md:min-w-[14rem]"
+        class="flex flex-col rounded-lg bg-[color:var(--color-surface-2)]/70 ring-1 ring-[color:var(--color-rule)] md:min-w-[14rem]"
         :class="['border-t-4', columnAccent.agreed]"
       >
         <header class="flex shrink-0 items-center justify-between px-3 py-2">
@@ -264,7 +266,7 @@ const totalTasks = computed(() => tasks.list.length)
 
       <!-- In progress -->
       <section
-        class="flex flex-col rounded-lg bg-slate-100/70 ring-1 ring-slate-200 md:min-w-[14rem]"
+        class="flex flex-col rounded-lg bg-[color:var(--color-surface-2)]/70 ring-1 ring-[color:var(--color-rule)] md:min-w-[14rem]"
         :class="['border-t-4', columnAccent.in_progress]"
       >
         <header class="flex shrink-0 items-center justify-between px-3 py-2">
@@ -293,7 +295,7 @@ const totalTasks = computed(() => tasks.list.length)
 
       <!-- Review -->
       <section
-        class="flex flex-col rounded-lg bg-slate-100/70 ring-1 ring-slate-200 md:min-w-[14rem]"
+        class="flex flex-col rounded-lg bg-[color:var(--color-surface-2)]/70 ring-1 ring-[color:var(--color-rule)] md:min-w-[14rem]"
         :class="['border-t-4', columnAccent.review]"
       >
         <header class="flex shrink-0 items-center justify-between px-3 py-2">
@@ -322,7 +324,7 @@ const totalTasks = computed(() => tasks.list.length)
 
       <!-- Done -->
       <section
-        class="flex flex-col rounded-lg bg-slate-100/70 ring-1 ring-slate-200 md:min-w-[14rem]"
+        class="flex flex-col rounded-lg bg-[color:var(--color-surface-2)]/70 ring-1 ring-[color:var(--color-rule)] md:min-w-[14rem]"
         :class="['border-t-4', columnAccent.done]"
       >
         <header class="flex shrink-0 items-center justify-between px-3 py-2">

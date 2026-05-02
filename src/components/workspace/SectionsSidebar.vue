@@ -86,8 +86,8 @@ function selectSection(key: string) {
         class="group relative flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition"
         :class="
           activeSection === s.key
-            ? 'bg-white/8 text-white'
-            : 'text-[color:var(--color-muted-on-dark)] hover:bg-white/5 hover:text-white'
+            ? 'bg-[color:var(--color-surface)]/8 text-white'
+            : 'text-[color:var(--color-muted-on-dark)] hover:bg-[color:var(--color-surface)]/5 hover:text-white'
         "
         @click="selectSection(s.key)"
       >
@@ -107,7 +107,7 @@ function selectSection(key: string) {
     <div v-if="isOwner" class="shrink-0 border-t rule-on-dark px-1.5 py-2">
       <button
         type="button"
-        class="flex w-full items-center justify-center gap-1 rounded-md border border-white/15 px-3 py-1.5 text-xs font-medium text-[color:var(--color-ink-on-dark)] transition hover:border-[color:var(--color-brand)] hover:bg-white/5 hover:text-white"
+        class="flex w-full items-center justify-center gap-1 rounded-md border border-white/15 px-3 py-1.5 text-xs font-medium text-[color:var(--color-ink-on-dark)] transition hover:border-[color:var(--color-brand)] hover:bg-[color:var(--color-surface)]/5 hover:text-white"
         @click="emit('open-invitations')"
       >
         + Invite client

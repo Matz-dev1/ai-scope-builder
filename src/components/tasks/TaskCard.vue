@@ -100,7 +100,7 @@ const showDuePill = computed(() => dueLabel.value !== null && props.task.status 
 // hue as the column accent. Done is intentionally muted — finished
 // work shouldn't visually compete with active work.
 const STATUS_STYLE: Record<TaskStatus, string> = {
-  idea: 'bg-slate-50 border-slate-200 hover:ring-slate-400',
+  idea: 'bg-[color:var(--color-surface-2)] border-[color:var(--color-rule)] hover:ring-slate-400',
   agreed: 'bg-blue-50 border-blue-200 hover:ring-blue-400',
   in_progress: 'bg-amber-50 border-amber-200 hover:ring-amber-400',
   review: 'bg-purple-50 border-purple-200 hover:ring-purple-400',
@@ -121,7 +121,7 @@ const cardClass = computed(() => STATUS_STYLE[props.task.status])
       <button
         v-if="!props.readOnly"
         type="button"
-        class="rounded p-0.5 text-muted opacity-0 transition hover:bg-white/70 hover:text-red-600 group-hover:opacity-100"
+        class="rounded p-0.5 text-muted opacity-0 transition hover:bg-[color:var(--color-surface)]/70 hover:text-red-600 group-hover:opacity-100"
         aria-label="Delete task"
         title="Delete task"
         @click.stop="emit('remove', task.id)"
@@ -135,7 +135,9 @@ const cardClass = computed(() => STATUS_STYLE[props.task.status])
         v-if="showDuePill"
         class="rounded-full px-1.5 py-0.5 text-[10px] font-medium"
         :class="
-          isOverdue ? 'bg-red-100 text-red-700' : 'bg-white/70 text-muted ring-1 ring-slate-200'
+          isOverdue
+            ? 'bg-red-100 text-red-700'
+            : 'bg-[color:var(--color-surface)]/70 text-muted ring-1 ring-[color:var(--color-rule)]'
         "
         :title="task.due_at ? `Due ${new Date(task.due_at).toLocaleString()}` : ''"
       >

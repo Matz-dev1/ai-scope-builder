@@ -78,7 +78,7 @@ async function onSubmit() {
             required
             maxlength="80"
             placeholder="Acme Corp marketing site"
-            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+            class="mt-1 w-full rounded-lg border border-[color:var(--color-rule)] px-3 py-2 text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
           />
         </label>
 
@@ -90,7 +90,7 @@ async function onSubmit() {
             v-model="stagingUrl"
             type="url"
             placeholder="https://acme-staging.vercel.app"
-            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+            class="mt-1 w-full rounded-lg border border-[color:var(--color-rule)] px-3 py-2 text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
           />
           <span class="mt-1 block text-xs text-muted">
             Used by the Live Preview pane. You can add it later.
@@ -103,7 +103,7 @@ async function onSubmit() {
       <div class="mt-6 flex justify-end gap-2">
         <button
           type="button"
-          class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-muted transition hover:bg-slate-50"
+          class="rounded-lg border border-[color:var(--color-rule)] px-4 py-2 text-sm font-medium text-muted transition hover:bg-[color:var(--color-surface-2)]"
           @click="onClose"
         >
           Cancel

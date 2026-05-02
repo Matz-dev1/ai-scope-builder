@@ -102,7 +102,11 @@ function cancelRename() {
   <div class="flex flex-col">
     <div
       class="group flex items-center gap-0.5 rounded-md py-1 pr-1 text-sm transition"
-      :class="[page.id === activePageId ? 'bg-brand/10 text-brand' : 'text-ink hover:bg-slate-100']"
+      :class="[
+        page.id === activePageId
+          ? 'bg-brand/10 text-brand'
+          : 'text-ink hover:bg-[color:var(--color-surface-2)]',
+      ]"
       :style="{ paddingLeft: `${depth * 12 + 4}px` }"
     >
       <!-- Chevron (only when children exist) -->
@@ -139,7 +143,7 @@ function cancelRename() {
         ref="renameInputRef"
         v-model="renameDraft"
         type="text"
-        class="min-w-0 flex-1 rounded border border-brand/40 bg-white px-1 py-0.5 text-sm outline-none focus:ring-2 focus:ring-brand/20"
+        class="min-w-0 flex-1 rounded border border-brand/40 bg-[color:var(--color-surface)] px-1 py-0.5 text-sm outline-none focus:ring-2 focus:ring-brand/20"
         @blur="commitRename"
         @keydown.enter.prevent="commitRename"
         @keydown.escape.prevent="cancelRename"

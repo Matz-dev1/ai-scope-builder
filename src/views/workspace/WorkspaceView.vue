@@ -202,14 +202,14 @@ watch(id, load)
 </script>
 
 <template>
-  <div class="flex h-screen bg-slate-50">
+  <div class="flex h-screen bg-[color:var(--color-surface-2)]">
     <!-- Mobile-only top bar with hamburger. Hidden at md+. -->
     <div
-      class="fixed inset-x-0 top-0 z-30 flex h-12 items-center justify-between border-b border-slate-200 bg-[color:var(--color-surface-dark)] px-3 text-white md:hidden"
+      class="fixed inset-x-0 top-0 z-30 flex h-12 items-center justify-between border-b border-[color:var(--color-rule)] bg-[color:var(--color-surface-dark)] px-3 text-white md:hidden"
     >
       <button
         type="button"
-        class="flex size-8 items-center justify-center rounded-md hover:bg-white/10"
+        class="flex size-8 items-center justify-center rounded-md hover:bg-[color:var(--color-surface)]/10"
         aria-label="Open navigation"
         @click="openDrawer"
       >
@@ -237,7 +237,7 @@ watch(id, load)
       >
         <button
           type="button"
-          class="absolute right-2 top-2 z-10 flex size-7 items-center justify-center rounded-md text-white/70 hover:bg-white/10 hover:text-white"
+          class="absolute right-2 top-2 z-10 flex size-7 items-center justify-center rounded-md text-white/70 hover:bg-[color:var(--color-surface)]/10 hover:text-white"
           aria-label="Close navigation"
           @click="closeDrawer"
         >
@@ -283,7 +283,7 @@ watch(id, load)
       <button
         v-else
         type="button"
-        class="rounded-lg border border-slate-300 px-4 py-2 text-sm text-muted transition hover:bg-slate-50"
+        class="rounded-lg border border-[color:var(--color-rule)] px-4 py-2 text-sm text-muted transition hover:bg-[color:var(--color-surface-2)]"
         @click="onSignOut"
       >
         Sign out
@@ -307,7 +307,7 @@ watch(id, load)
         <!-- Top bar shows section title + guest indicator. The big
              workspace name lives in the SectionsSidebar header. -->
         <header
-          class="flex h-10 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4"
+          class="flex h-10 shrink-0 items-center justify-between border-b border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-4"
         >
           <h1 class="text-sm font-semibold capitalize text-ink">
             {{ section.replace('-', ' ') }}
@@ -321,7 +321,7 @@ watch(id, load)
                   ? 'bg-violet-50 text-violet-800'
                   : myRole === 'commenter'
                     ? 'bg-emerald-50 text-emerald-800'
-                    : 'bg-slate-100 text-slate-700'
+                    : 'bg-[color:var(--color-surface-2)] text-[color:var(--color-ink)]'
               "
             >
               {{

@@ -173,9 +173,11 @@ function onCloseCreateTasks() {
   <div class="flex h-full min-w-0 flex-1 flex-col">
     <!-- Header: scope tabs + scope-specific note -->
     <header
-      class="flex shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 py-2"
+      class="flex shrink-0 items-center justify-between border-b border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-4 py-2"
     >
-      <div class="flex items-center gap-1 rounded-md border border-slate-300 bg-white p-0.5">
+      <div
+        class="flex items-center gap-1 rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] p-0.5"
+      >
         <button
           type="button"
           class="rounded px-3 py-1 text-xs font-medium transition"
@@ -199,7 +201,7 @@ function onCloseCreateTasks() {
         <button
           v-if="!readOnly && list.length > 0"
           type="button"
-          class="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-muted transition hover:border-brand hover:text-ink disabled:opacity-50"
+          class="rounded-md border border-[color:var(--color-rule)] px-2 py-1 text-xs font-medium text-muted transition hover:border-brand hover:text-ink disabled:opacity-50"
           :disabled="summarizing"
           :title="summarizeError ?? 'Ask the AI to summarize this thread'"
           @click="onSummarize"
@@ -217,12 +219,15 @@ function onCloseCreateTasks() {
     </header>
 
     <!-- Thread -->
-    <div ref="threadRef" class="flex flex-1 flex-col gap-3 overflow-y-auto bg-slate-50 px-5 py-4">
+    <div
+      ref="threadRef"
+      class="flex flex-1 flex-col gap-3 overflow-y-auto bg-[color:var(--color-surface-2)] px-5 py-4"
+    >
       <p v-if="loading && list.length === 0" class="text-sm italic text-muted">Loading…</p>
 
       <div
         v-else-if="list.length === 0"
-        class="m-auto max-w-md rounded-lg border border-dashed border-slate-300 bg-white p-6 text-center"
+        class="mesh-gradient m-auto max-w-md rounded-xl ring-1 ring-[color:var(--color-rule)] p-6 text-center shadow-lg"
       >
         <p class="text-sm font-medium text-ink">
           {{ scope === 'private' ? 'Private AI thread' : 'Shared AI thread' }}
@@ -269,7 +274,7 @@ function onCloseCreateTasks() {
           <!-- Pending placeholder = animated dots -->
           <p
             v-if="isPendingAssistant(msg)"
-            class="mt-1 inline-flex gap-1 rounded-md bg-white px-3 py-2 text-sm text-muted shadow-sm ring-1 ring-slate-200"
+            class="mt-1 inline-flex gap-1 rounded-md bg-[color:var(--color-surface)] px-3 py-2 text-sm text-muted shadow-sm ring-1 ring-[color:var(--color-rule)]"
           >
             <span class="size-1.5 animate-bounce rounded-full bg-slate-400" />
             <span
@@ -289,7 +294,7 @@ function onCloseCreateTasks() {
           </p>
           <pre
             v-else
-            class="mt-1 whitespace-pre-wrap break-words rounded-md bg-white px-3 py-2 font-sans text-sm text-ink shadow-sm ring-1 ring-slate-200"
+            class="mt-1 whitespace-pre-wrap break-words rounded-md bg-[color:var(--color-surface)] px-3 py-2 font-sans text-sm text-ink shadow-sm ring-1 ring-[color:var(--color-rule)]"
             >{{ msg.content }}</pre
           >
 
@@ -307,7 +312,7 @@ function onCloseCreateTasks() {
           >
             <button
               type="button"
-              class="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-muted transition hover:border-brand hover:text-ink"
+              class="rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-2 py-0.5 text-[11px] font-medium text-muted transition hover:border-brand hover:text-ink"
               @click="onOpenCreateTasks(msg)"
             >
               + Create tasks
@@ -320,7 +325,7 @@ function onCloseCreateTasks() {
     <!-- Composer -->
     <div
       v-if="!readOnly"
-      class="flex shrink-0 flex-col gap-1 border-t border-slate-200 bg-white px-5 py-3"
+      class="flex shrink-0 flex-col gap-1 border-t border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-5 py-3"
     >
       <p v-if="sendError" class="rounded-md bg-red-50 px-2 py-1 text-xs text-red-700" role="alert">
         {{ sendError }}
@@ -331,7 +336,7 @@ function onCloseCreateTasks() {
           v-model="draft"
           :placeholder="placeholder"
           rows="2"
-          class="min-h-[3rem] flex-1 resize-y rounded-md border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-default disabled:opacity-60"
+          class="min-h-[3rem] flex-1 resize-y rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-default disabled:opacity-60"
           :disabled="sending"
           @keydown="onComposerKeydown"
         />
@@ -351,7 +356,7 @@ function onCloseCreateTasks() {
          catch-all for any future read-only client cases). -->
     <div
       v-else
-      class="shrink-0 border-t border-slate-200 bg-slate-50 px-5 py-3 text-xs italic text-muted"
+      class="shrink-0 border-t border-[color:var(--color-rule)] bg-[color:var(--color-surface-2)] px-5 py-3 text-xs italic text-muted"
     >
       You can read this thread but not post.
     </div>

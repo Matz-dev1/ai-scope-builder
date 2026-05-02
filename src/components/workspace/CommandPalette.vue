@@ -281,10 +281,10 @@ function isNav(item: Item): item is NavCommand {
       @click.self="close"
     >
       <div
-        class="w-full max-w-xl overflow-hidden rounded-xl bg-white shadow-2xl ring-1 ring-slate-200"
+        class="w-full max-w-xl overflow-hidden rounded-xl bg-[color:var(--color-surface)] shadow-2xl ring-1 ring-[color:var(--color-rule)]"
       >
         <!-- Search input -->
-        <div class="flex items-center gap-2 border-b border-slate-200 px-4 py-3">
+        <div class="flex items-center gap-2 border-b border-[color:var(--color-rule)] px-4 py-3">
           <span aria-hidden="true" class="text-base text-muted">⌘</span>
           <input
             ref="inputRef"
@@ -295,7 +295,7 @@ function isNav(item: Item): item is NavCommand {
             @keydown="onInputKey"
           />
           <kbd
-            class="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-muted"
+            class="rounded border border-[color:var(--color-rule)] bg-[color:var(--color-surface-2)] px-1.5 py-0.5 font-mono text-[10px] text-muted"
             aria-hidden="true"
           >
             esc
@@ -317,7 +317,7 @@ function isNav(item: Item): item is NavCommand {
               v-for="(item, idx) in items"
               :key="isNav(item) ? 'nav-' + item.label : item.kind + '-' + item.id"
               class="flex cursor-pointer items-center gap-3 px-4 py-2 transition"
-              :class="isSelected(idx) ? 'bg-violet-50' : 'hover:bg-slate-50'"
+              :class="isSelected(idx) ? 'bg-violet-50' : 'hover:bg-[color:var(--color-surface-2)]'"
               role="option"
               :aria-selected="isSelected(idx)"
               @mouseenter="selected = idx"
@@ -348,7 +348,7 @@ function isNav(item: Item): item is NavCommand {
 
         <!-- Footer hint row -->
         <div
-          class="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-1.5 text-[10px] text-muted"
+          class="flex items-center justify-between border-t border-[color:var(--color-rule)] bg-[color:var(--color-surface-2)] px-4 py-1.5 text-[10px] text-muted"
         >
           <div class="flex items-center gap-3">
             <span><kbd class="font-mono">↑↓</kbd> navigate</span>

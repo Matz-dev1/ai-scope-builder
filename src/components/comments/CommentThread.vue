@@ -196,7 +196,7 @@ async function onRemove(id: string) {
     </div>
     <p
       v-else
-      class="rounded-md bg-slate-50 px-3 py-2 text-xs italic text-muted ring-1 ring-slate-200"
+      class="rounded-md bg-[color:var(--color-surface-2)] px-3 py-2 text-xs italic text-muted ring-1 ring-[color:var(--color-rule)]"
     >
       You have read-only access to this workspace. Ask the owner for commenter access to post.
     </p>

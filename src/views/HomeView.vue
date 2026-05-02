@@ -54,11 +54,14 @@ async function onSignOut() {
 </script>
 
 <template>
-  <div class="flex min-h-screen items-center justify-center bg-slate-50 px-6">
+  <div class="mesh-gradient noise-overlay flex min-h-screen items-center justify-center px-6">
     <div
-      class="w-full max-w-lg rounded-xl bg-white p-10 text-center shadow-sm ring-1 ring-slate-200"
+      class="w-full max-w-lg rounded-xl bg-[color:var(--color-surface)]/80 p-10 text-center shadow-2xl ring-1 ring-[color:var(--color-rule)] backdrop-blur-xl"
     >
-      <span class="size-3 rounded-full bg-brand" aria-hidden="true" />
+      <span
+        class="gradient-brand inline-block size-3 rounded-full shadow-[0_0_16px_rgba(167,139,250,0.6)]"
+        aria-hidden="true"
+      />
       <h1 class="mt-3 text-2xl font-bold text-ink">Welcome to AI Scope Builder</h1>
       <p class="mt-2 text-sm text-muted">
         <template v-if="user?.email">Signed in as {{ user.email }}.</template>

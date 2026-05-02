@@ -2,36 +2,53 @@
 
 /* Design tokens — accessible as Tailwind v4 utilities (e.g.
    text-brand, bg-accent, border-rule).
-   Dev-tool theme: dark left rails, light content; electric
-   purple → fuchsia accent gradient for AI/IT feel without
-   sacrificing readability of long pages or docs. */
+
+   2026 dark + gradient theme: every surface is dark slate;
+   gradients (brand → accent purple/fuchsia) appear as
+   atmospheric accents on empty states, focused buttons, and
+   the AI thread. Inspired by Cursor / Linear-pro / Vercel
+   / Supabase Studio.
+
+   Color tokens originally split into "light surfaces" + "dark
+   surfaces" (when the app was light-content / dark-rail). Now
+   the whole app is dark; the legacy `--color-*-on-dark`
+   tokens are kept as aliases so the SectionsSidebar and
+   WorkspacesRail (which used them explicitly) keep working. */
 @theme {
   /* Brand */
-  --color-brand: #8b5cf6; /* violet-500, slightly more electric than the previous #7c3aed */
-  --color-brand-strong: #7c3aed; /* violet-600, for active / pressed */
-  --color-accent: #d946ef; /* fuchsia-500, gradient endpoint + occasional standalone accent */
+  --color-brand: #a78bfa; /* violet-400 — boosted to stay vivid on dark */
+  --color-brand-strong: #8b5cf6; /* violet-500, for active / pressed */
+  --color-accent: #e879f9; /* fuchsia-400 — boosted for dark backgrounds */
 
-  /* Surfaces */
-  --color-ink: #0f172a; /* slate-900: primary text on light surfaces */
-  --color-muted: #64748b; /* slate-500: secondary text on light */
-  --color-rule: #e2e8f0; /* slate-200: subtle borders on light */
+  /* Primary surfaces (the whole app sits on these now). */
+  --color-bg: #0a0e1a; /* near-black slate, the deepest layer */
+  --color-surface: #0f1424; /* default card / sidebar surface */
+  --color-surface-2: #161c30; /* hover / active rows, raised cards */
+  --color-surface-3: #1f2742; /* highest elevation (dropdowns, popovers) */
 
-  /* Dark surfaces (sidebars, toolbars-on-dark, ai chat avatars). */
-  --color-surface-dark: #0b1220; /* near-black with a hint of blue for tech feel */
-  --color-surface-dark-2: #111a2c; /* slightly lighter for hover/active rows */
-  --color-ink-on-dark: #e2e8f0; /* slate-200: primary text on dark */
-  --color-muted-on-dark: #94a3b8; /* slate-400: secondary text on dark */
-  --color-rule-on-dark: rgba(148, 163, 184, 0.15); /* hairline rules on dark */
+  /* Text. `--color-ink` is the primary text token used across the
+     whole app; we re-point it from slate-900 to slate-100 so any
+     existing `text-ink` callsite flips automatically. */
+  --color-ink: #e5e7eb; /* slate-200: primary text */
+  --color-muted: #94a3b8; /* slate-400: secondary text */
+  --color-rule: rgba(148, 163, 184, 0.18); /* hairline borders */
+
+  /* Legacy aliases — the SectionsSidebar + WorkspacesRail used
+     these explicitly when the app was light-content. They map
+     onto the unified dark palette so existing class strings
+     like `bg-[color:var(--color-surface-dark)]` still resolve. */
+  --color-surface-dark: var(--color-surface);
+  --color-surface-dark-2: var(--color-surface-2);
+  --color-ink-on-dark: var(--color-ink);
+  --color-muted-on-dark: var(--color-muted);
+  --color-rule-on-dark: var(--color-rule);
 
   /* Default sans-serif: Inter (variable). Loaded from Google
-     Fonts in index.html with the full weight (100..900) and
-     optical size (14..32) range. Tailwind's `font-sans` utility
-     uses this. */
+     Fonts in index.html. Tailwind's `font-sans` utility uses this. */
   --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
   /* Monospace family for technical bits (URLs, IDs, timestamps,
-     code). System mono is fast and consistent for our limited
-     mono surfaces (URLs, status hashes); we don't ship a
+     code). System mono is fast and consistent; we don't ship a
      dedicated mono webfont. */
   --font-mono:
     ui-monospace, SFMono-Regular, 'JetBrains Mono', Menlo, Monaco, Consolas, 'Liberation Mono',
@@ -45,25 +62,42 @@ body,
   height: 100%;
 }
 
+/* Force dark color-scheme so the browser's native UI (scrollbars,
+   form controls, focus rings, autofill) renders against the dark
+   palette instead of switching to light defaults. Pair with the
+   tokens above so every default-styled element looks coherent. */
+html {
+  color-scheme: dark;
+}
+
 body {
   margin: 0;
   font-family: var(--font-sans);
-  background: #fff;
+  /* Atmospheric mesh-gradient backdrop layered under the deep
+     base color. Two soft radial highlights — one violet, one
+     fuchsia — give the whole app a sense of depth without
+     being loud. fixed attachment so scrolling doesn't reveal
+     misalignments. */
+  background-color: var(--color-bg);
+  background-image:
+    radial-gradient(at 12% 6%, rgba(167, 139, 250, 0.16) 0px, transparent 55%),
+    radial-gradient(at 88% 96%, rgba(232, 121, 249, 0.12) 0px, transparent 55%);
+  background-attachment: fixed;
   color: var(--color-ink);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  /* Inter looks crisp at default tracking; a hair of negative
-     tracking nudges it toward the modern dev-tool aesthetic
-     without making it feel cramped. */
-  letter-spacing: -0.005em;
+  /* Body font: bumped from default 16px to 16.5px for slightly
+     more breathing room on dark surfaces (text reads heavier on
+     dark; needs the air). Tracking sits a touch wider too — the
+     previous -0.005em was tight for dark-mode contrast. */
+  font-size: 16.5px;
+  letter-spacing: 0.005em;
   /* OpenType: tabular numerals so timestamps and counts don't
      jitter as digits change. ss01 enables Inter's single-storey
      'a' for a cleaner geometric look. */
   font-feature-settings: 'tnum', 'ss01';
   /* Variable font: let the browser pick the optical size axis
-     (Inter exposes 14..32) based on the rendered font-size. Body
-     text uses tighter shapes; large headings render with the
-     loosened display proportions automatically. Free polish. */
+     based on the rendered font-size. Free polish. */
   font-optical-sizing: auto;
 }
 
@@ -97,23 +131,29 @@ select:disabled {
   background-image: linear-gradient(135deg, var(--color-brand) 0%, var(--color-accent) 100%);
 }
 
-/* Primary CTA — bundles gradient + corner + shadow + hover.
-   Sizing (px-* py-*) stays inline so each button can be sized
-   for its context. Using `transition` + `hover:opacity-90` keeps
-   the gradient visible while still indicating hover; the previous
-   `hover:bg-brand/90` doesn't compose with a gradient. */
+/* Primary CTA — bundles gradient + corner + shadow + hover. Sizing
+   (px-* py-*) stays inline so each button can be sized for its
+   context. The hover lift + soft brand-tinted glow give a tactile
+   feel without adding a separate hover background. */
 .btn-primary {
   background-image: linear-gradient(135deg, var(--color-brand) 0%, var(--color-accent) 100%);
   color: white;
   border-radius: 0.375rem; /* rounded-md */
   font-weight: 500;
-  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  box-shadow:
+    0 1px 2px 0 rgba(0, 0, 0, 0.3),
+    0 0 0 1px rgba(255, 255, 255, 0.05) inset;
   transition:
     opacity 0.15s ease,
-    transform 0.15s ease;
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
 }
 .btn-primary:hover:not(:disabled) {
-  opacity: 0.92;
+  opacity: 0.95;
+  transform: translateY(-1px);
+  box-shadow:
+    0 4px 14px -2px rgba(167, 139, 250, 0.45),
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset;
 }
 .btn-primary:disabled {
   opacity: 0.5;
@@ -124,4 +164,118 @@ select:disabled {
    dark mode (avoids the harsh slate-200 line look). */
 .rule-on-dark {
   border-color: var(--color-rule-on-dark);
+}
+
+/* Mesh-gradient utility for empty states + hero blocks. Two soft
+   radial blobs (violet + fuchsia) at low alpha layered on the
+   default surface. The blobs sit at corners so content centred in
+   the block reads against a calm middle. */
+.mesh-gradient {
+  background-color: var(--color-surface);
+  background-image:
+    radial-gradient(at 8% 12%, rgba(167, 139, 250, 0.22) 0px, transparent 50%),
+    radial-gradient(at 92% 88%, rgba(232, 121, 249, 0.18) 0px, transparent 50%),
+    radial-gradient(at 50% 50%, rgba(99, 102, 241, 0.06) 0px, transparent 60%);
+}
+
+/* Subtle paper-grain noise overlay. Apply via .noise-overlay on a
+   parent that has its own background; the ::after layer just adds
+   a touch of texture. Keeps dark surfaces from looking like flat
+   gradients on retina displays. */
+.noise-overlay {
+  position: relative;
+}
+.noise-overlay::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.06;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='1.6' numOctaves='2' seed='3'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='0.7'/></svg>");
+  mix-blend-mode: overlay;
+}
+
+/* Soft glow halo on focused / active surfaces. Used on the AI
+   composer and the command palette when open. */
+.glow-brand {
+  box-shadow:
+    0 0 0 1px rgba(167, 139, 250, 0.35),
+    0 0 24px -6px rgba(167, 139, 250, 0.45);
+}
+
+/* @vuepic/vue-datepicker dark theme override. The library exposes
+   a long list of CSS variables prefixed with --dp-; we re-point
+   the surface / text / accent ones at our tokens so the picker
+   doesn't sit on top of our dark UI as a glaring white sheet.
+   Variables documented at https://vue3datepicker.com/api/css-variables/ */
+:root {
+  --dp-background-color: var(--color-surface);
+  --dp-text-color: var(--color-ink);
+  --dp-hover-color: var(--color-surface-2);
+  --dp-hover-text-color: var(--color-ink);
+  --dp-hover-icon-color: var(--color-ink);
+  --dp-primary-color: var(--color-brand);
+  --dp-primary-disabled-color: var(--color-surface-2);
+  --dp-primary-text-color: white;
+  --dp-secondary-color: var(--color-muted);
+  --dp-border-color: var(--color-rule);
+  --dp-menu-border-color: var(--color-rule);
+  --dp-border-color-hover: var(--color-brand);
+  --dp-border-color-focus: var(--color-brand);
+  --dp-disabled-color: var(--color-surface-2);
+  --dp-disabled-color-text: var(--color-muted);
+  --dp-scroll-bar-background: transparent;
+  --dp-scroll-bar-color: rgba(148, 163, 184, 0.3);
+  --dp-success-color: var(--color-brand);
+  --dp-success-color-disabled: var(--color-surface-2);
+  --dp-icon-color: var(--color-muted);
+  --dp-danger-color: #f87171;
+  --dp-marker-color: var(--color-accent);
+  --dp-tooltip-color: var(--color-surface-2);
+  --dp-highlight-color: rgba(167, 139, 250, 0.2);
+  --dp-range-between-dates-background-color: rgba(167, 139, 250, 0.15);
+  --dp-range-between-dates-text-color: var(--color-ink);
+  --dp-range-between-border-color: var(--color-brand);
+  --dp-loader: 5px solid var(--color-brand);
+}
+
+/* Hover halo on the picker's input field to match other inputs in
+   the app (which use focus:ring-brand). */
+.dp__input:focus,
+.dp__input:hover {
+  border-color: var(--color-brand) !important;
+}
+
+/* Tighten the picker input so it visually matches our other tiny
+   form controls in TaskDetail (text-xs, px-2 py-1). */
+.dp__input {
+  font-size: 0.75rem;
+  padding: 0.25rem 0.5rem 0.25rem 2rem;
+  min-height: 0;
+}
+
+/* Custom scrollbar so the default Windows / Linux chrome doesn't
+   slap a beige rectangle onto our dark palette. WebKit only —
+   Firefox uses scrollbar-color. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.25);
+  border-radius: 5px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.45);
+  background-clip: padding-box;
+  border: 2px solid transparent;
 }

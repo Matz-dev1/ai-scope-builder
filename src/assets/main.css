@@ -27,11 +27,15 @@
   --color-surface-3: #1f2742; /* highest elevation (dropdowns, popovers) */
 
   /* Text. `--color-ink` is the primary text token used across the
-     whole app; we re-point it from slate-900 to slate-100 so any
-     existing `text-ink` callsite flips automatically. */
-  --color-ink: #e5e7eb; /* slate-200: primary text */
-  --color-muted: #94a3b8; /* slate-400: secondary text */
-  --color-rule: rgba(148, 163, 184, 0.18); /* hairline borders */
+     whole app. Warm vanilla off-white instead of cool slate so it
+     pops against the cool blue-tinted dark surfaces — the warm/cool
+     contrast makes body type read brighter without nudging
+     foreground luminance into eye-strain territory.
+     --color-muted is a desaturated companion (warm grey) so
+     secondary text harmonizes with the primary tone. */
+  --color-ink: #f5ecd6; /* vanilla off-white: primary text */
+  --color-muted: #a39a87; /* warm grey, secondary text */
+  --color-rule: rgba(245, 236, 214, 0.14); /* hairlines tinted to ink */
 
   /* Legacy aliases — the SectionsSidebar + WorkspacesRail used
      these explicitly when the app was light-content. They map
@@ -88,10 +92,11 @@ body {
   -moz-osx-font-smoothing: grayscale;
   /* Body font: bumped from default 16px to 16.5px for slightly
      more breathing room on dark surfaces (text reads heavier on
-     dark; needs the air). Tracking sits a touch wider too — the
-     previous -0.005em was tight for dark-mode contrast. */
+     dark; needs the air). Tracking opened up to +0.015em — dark
+     mode swallows letter shapes when set tight, looser tracking
+     keeps glyphs distinct without looking spacey. */
   font-size: 16.5px;
-  letter-spacing: 0.005em;
+  letter-spacing: 0.015em;
   /* OpenType: tabular numerals so timestamps and counts don't
      jitter as digits change. ss01 enables Inter's single-storey
      'a' for a cleaner geometric look. */

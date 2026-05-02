@@ -95,16 +95,17 @@ const isOverdue = computed(() => {
 
 const showDuePill = computed(() => dueLabel.value !== null && props.task.status !== 'done')
 
-// Per-status palette. Background is a soft tint, border a slightly
-// stronger version of the same hue, and the hover ring uses the same
-// hue as the column accent. Done is intentionally muted — finished
-// work shouldn't visually compete with active work.
+// Uniform dark surface for every card so the task title text reads
+// identically regardless of column. Status differentiation comes
+// from a colored border (one hue per column) plus the matching
+// hover ring. Done is NOT dimmed — title text needs to read the
+// same brightness as every other column per the user's preference.
 const STATUS_STYLE: Record<TaskStatus, string> = {
-  idea: 'bg-[color:var(--color-surface-2)] border-[color:var(--color-rule)] hover:ring-slate-400',
-  agreed: 'bg-blue-50 border-blue-200 hover:ring-blue-400',
-  in_progress: 'bg-amber-50 border-amber-200 hover:ring-amber-400',
-  review: 'bg-purple-50 border-purple-200 hover:ring-purple-400',
-  done: 'bg-emerald-50 border-emerald-200 hover:ring-emerald-400 opacity-80',
+  idea: 'bg-[color:var(--color-surface)] border-cyan-500/50 hover:ring-cyan-500',
+  agreed: 'bg-[color:var(--color-surface)] border-blue-500/50 hover:ring-blue-500',
+  in_progress: 'bg-[color:var(--color-surface)] border-amber-500/50 hover:ring-amber-500',
+  review: 'bg-[color:var(--color-surface)] border-purple-500/50 hover:ring-purple-500',
+  done: 'bg-[color:var(--color-surface)] border-emerald-500/50 hover:ring-emerald-500',
 }
 
 const cardClass = computed(() => STATUS_STYLE[props.task.status])
@@ -130,7 +131,12 @@ const cardClass = computed(() => STATUS_STYLE[props.task.status])
       </button>
     </div>
 
-    <div v-if="assigneeLabel || showDuePill" class="flex items-center gap-1.5">
+    <!-- Meta row — always rendered (with invisible spacer placeholders
+         when due / assignee are missing) so every card in a column
+         has the same height. Real values show as a pill / initial
+         chip; missing values reserve the same vertical footprint
+         silently. -->
+    <div class="flex items-center gap-1.5">
       <span
         v-if="showDuePill"
         class="rounded-full px-1.5 py-0.5 text-[10px] font-medium"
@@ -144,6 +150,13 @@ const cardClass = computed(() => STATUS_STYLE[props.task.status])
         {{ dueLabel }}
       </span>
       <span
+        v-else
+        class="px-1.5 py-0.5 text-[10px] font-medium opacity-0 select-none"
+        aria-hidden="true"
+      >
+        &nbsp;
+      </span>
+      <span
         v-if="assigneeLabel"
         class="ml-auto flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold"
         :class="assigneeColor"
@@ -151,6 +164,7 @@ const cardClass = computed(() => STATUS_STYLE[props.task.status])
       >
         {{ assigneeInitial }}
       </span>
+      <span v-else class="ml-auto size-5 shrink-0" aria-hidden="true" />
     </div>
   </div>
 </template>

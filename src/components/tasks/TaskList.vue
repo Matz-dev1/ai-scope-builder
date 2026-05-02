@@ -126,12 +126,15 @@ async function onRemove(id: string) {
 }
 
 // ---------- column meta ----------
+// Cyan for Idea (kanban entry point), then the same hue family
+// each column's cards use. 500-tone here is the saturated accent
+// edge; the cards themselves use the 950/40 darker tint.
 const columnAccent: Record<TaskStatus, string> = {
-  idea: 'border-t-slate-400',
-  agreed: 'border-t-blue-400',
-  in_progress: 'border-t-amber-400',
-  review: 'border-t-purple-400',
-  done: 'border-t-emerald-400',
+  idea: 'border-t-cyan-500',
+  agreed: 'border-t-blue-500',
+  in_progress: 'border-t-amber-500',
+  review: 'border-t-purple-500',
+  done: 'border-t-emerald-500',
 }
 
 const totalTasks = computed(() => tasks.list.length)

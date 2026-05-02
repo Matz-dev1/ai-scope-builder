@@ -247,6 +247,17 @@ const PRIORITIES: { value: TaskPriority; label: string; class: string }[] = [
   { value: 'medium', label: 'Medium', class: 'bg-amber-400' },
   { value: 'high', label: 'High', class: 'bg-red-500' },
 ]
+
+// Min/max bounds for the due-date picker. minDate = today's local
+// midnight so past years vanish from the year selector and past
+// days in the current month render as disabled. Computed (not a
+// constant) so the picker stays accurate across day boundaries
+// without a page reload.
+const minDueDate = computed(() => {
+  const now = new Date()
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0)
+})
+const maxDueDate = new Date('2099-12-31')
 </script>
 
 <template>
@@ -373,7 +384,9 @@ const PRIORITIES: { value: TaskPriority; label: string; class: string }[] = [
                 auto-apply
                 format="yyyy-MM-dd"
                 placeholder="Pick a date"
-                :max-date="new Date('2099-12-31')"
+                :min-date="minDueDate"
+                :max-date="maxDueDate"
+                prevent-min-max-navigation
                 input-class-name="datepicker-input"
               />
               <span

@@ -67,12 +67,12 @@ defineExpose({
   <div
     class="flex max-w-xs flex-col overflow-hidden rounded-lg border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] shadow-md"
   >
-    <p v-if="empty" class="px-3 py-2 text-xs italic text-muted">No matches</p>
+    <p v-if="empty" class="px-3 py-2 text-sm italic text-muted">No matches</p>
     <button
       v-for="(item, index) in items"
       :key="(item.user_id ?? item.email) + index"
       type="button"
-      class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition"
+      class="flex w-full items-center gap-2 px-3 py-2 text-left text-md transition"
       :class="
         index === selected
           ? 'bg-brand/10 text-brand'
@@ -82,13 +82,13 @@ defineExpose({
       @click="pick(index)"
     >
       <span
-        class="flex size-7 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold uppercase"
+        class="flex size-7 shrink-0 items-center justify-center rounded-full bg-slate-200 text-sm font-semibold uppercase"
       >
         {{ (item.display_name ?? item.email).charAt(0) }}
       </span>
       <span class="min-w-0 flex-1">
         <span class="block truncate font-medium">{{ labelFor(item) }}</span>
-        <span class="block truncate text-xs text-muted">
+        <span class="block truncate text-sm text-muted">
           {{ item.email }}<span v-if="item.is_owner" class="ml-1 text-brand">· owner</span>
         </span>
       </span>

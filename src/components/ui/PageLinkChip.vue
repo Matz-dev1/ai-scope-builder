@@ -110,7 +110,7 @@ onBeforeUnmount(closePicker)
     <button
       v-if="linked"
       type="button"
-      class="inline-flex items-center gap-1 rounded-md bg-[color:var(--color-surface-2)] px-2 py-0.5 text-sm font-medium text-ink transition hover:bg-slate-200"
+      class="inline-flex items-center gap-1 rounded-md bg-[color:var(--color-surface-2)] px-2 py-0.5 text-md font-medium text-ink transition hover:bg-slate-200"
       @click="open"
     >
       <span aria-hidden="true">📄</span>
@@ -124,7 +124,7 @@ onBeforeUnmount(closePicker)
       v-else-if="editable"
       ref="buttonRef"
       type="button"
-      class="inline-flex items-center gap-1 rounded-md border border-dashed border-[color:var(--color-rule)] bg-[color:var(--color-surface-2)] px-2 py-0.5 text-sm font-medium text-muted transition hover:border-brand hover:text-brand"
+      class="inline-flex items-center gap-1 rounded-md border border-dashed border-[color:var(--color-rule)] bg-[color:var(--color-surface-2)] px-2 py-0.5 text-md font-medium text-muted transition hover:border-brand hover:text-brand"
       @click="openPicker"
     >
       <span aria-hidden="true">📄</span>
@@ -134,7 +134,7 @@ onBeforeUnmount(closePicker)
     <!-- State 3: empty + read-only -->
     <span
       v-else
-      class="inline-flex items-center gap-1 rounded-md bg-[color:var(--color-surface-2)] px-2 py-0.5 text-sm italic text-muted"
+      class="inline-flex items-center gap-1 rounded-md bg-[color:var(--color-surface-2)] px-2 py-0.5 text-md italic text-muted"
     >
       <span aria-hidden="true">📄</span>
       <span>Untitled page</span>
@@ -152,19 +152,19 @@ onBeforeUnmount(closePicker)
           v-model="pickerQuery"
           type="text"
           placeholder="Search pages…"
-          class="border-b border-[color:var(--color-rule)] px-3 py-2 text-sm outline-none placeholder:text-slate-400"
+          class="border-b border-[color:var(--color-rule)] px-3 py-2 text-md outline-none placeholder:text-slate-400"
           @keydown.escape.prevent="closePicker"
           @keydown.enter.prevent="pickerItems[0] && pick(pickerItems[0])"
         />
         <div class="max-h-60 overflow-y-auto">
-          <p v-if="pickerItems.length === 0" class="px-3 py-2 text-xs italic text-muted">
+          <p v-if="pickerItems.length === 0" class="px-3 py-2 text-sm italic text-muted">
             No pages match.
           </p>
           <button
             v-for="p in pickerItems"
             :key="p.id"
             type="button"
-            class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-ink transition hover:bg-[color:var(--color-surface-2)]"
+            class="flex w-full items-center gap-2 px-3 py-2 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
             @click="pick(p)"
           >
             <span aria-hidden="true">📄</span>

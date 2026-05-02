@@ -140,23 +140,23 @@ function onCancel() {
       </header>
 
       <div class="flex flex-1 flex-col overflow-y-auto px-5 py-4">
-        <p v-if="loading" class="my-8 text-center text-sm italic text-muted">
+        <p v-if="loading" class="my-8 text-center text-md italic text-muted">
           Asking the AI to draft tasks…
         </p>
 
         <p
           v-else-if="errorMsg"
-          class="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 ring-1 ring-red-200"
+          class="rounded-md bg-red-50 px-3 py-2 text-md text-red-700 ring-1 ring-red-200"
         >
           {{ errorMsg }}
         </p>
 
-        <p v-else-if="rows.length === 0" class="my-8 text-center text-sm italic text-muted">
+        <p v-else-if="rows.length === 0" class="my-8 text-center text-md italic text-muted">
           The AI didn't propose any tasks. Try a different message or refine the discussion first.
         </p>
 
         <div v-else class="space-y-3">
-          <p class="text-xs text-muted">
+          <p class="text-sm text-muted">
             Review the proposed tasks. Edit the title, untick rows you don't want, and click
             <strong>Create</strong> to add them to the board.
           </p>
@@ -180,13 +180,13 @@ function onCancel() {
               <input
                 v-model="row.title"
                 type="text"
-                class="w-full rounded-md border border-[color:var(--color-rule)] px-2 py-1 text-sm font-medium text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+                class="w-full rounded-md border border-[color:var(--color-rule)] px-2 py-1 text-md font-medium text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
                 placeholder="Task title"
               />
               <textarea
                 v-model="row.description"
                 rows="2"
-                class="mt-2 w-full resize-y rounded-md border border-[color:var(--color-rule)] px-2 py-1 text-xs text-muted outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+                class="mt-2 w-full resize-y rounded-md border border-[color:var(--color-rule)] px-2 py-1 text-sm text-muted outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
                 placeholder="Description (optional)"
               />
             </div>
@@ -199,7 +199,7 @@ function onCancel() {
       >
         <button
           type="button"
-          class="rounded-md border border-[color:var(--color-rule)] px-3 py-1.5 text-sm text-muted transition hover:bg-[color:var(--color-surface-2)]"
+          class="rounded-md border border-[color:var(--color-rule)] px-3 py-1.5 text-md text-muted transition hover:bg-[color:var(--color-surface-2)]"
           :disabled="creating"
           @click="onCancel"
         >
@@ -207,7 +207,7 @@ function onCancel() {
         </button>
         <button
           type="button"
-          class="btn-primary px-3 py-1.5 text-sm"
+          class="btn-primary px-3 py-1.5 text-md"
           :disabled="creating || loading || selectedCount === 0"
           @click="onCreate"
         >

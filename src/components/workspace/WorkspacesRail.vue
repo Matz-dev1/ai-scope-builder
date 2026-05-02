@@ -126,7 +126,7 @@ async function onSignOut() {
       <li v-for="ws in workspaces.list" :key="ws.id">
         <button
           type="button"
-          class="flex size-9 items-center justify-center rounded-md text-xs font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          class="flex size-9 items-center justify-center rounded-md text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           :class="[
             chipFor(ws.id),
             activeId === ws.id

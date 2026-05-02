@@ -180,7 +180,7 @@ watch(
     <header
       class="flex shrink-0 items-center justify-between border-b border-[color:var(--color-rule)] px-3 py-2"
     >
-      <p class="text-xs font-semibold uppercase tracking-wider text-muted">Pages</p>
+      <p class="text-sm font-semibold uppercase tracking-wider text-muted">Pages</p>
       <button
         v-if="!props.readOnly"
         type="button"
@@ -194,13 +194,13 @@ watch(
       </button>
     </header>
 
-    <p v-if="createError" class="px-3 py-2 text-xs text-red-600" role="alert">
+    <p v-if="createError" class="px-3 py-2 text-sm text-red-600" role="alert">
       {{ createError }}
     </p>
 
-    <p v-if="pages.loading" class="px-3 py-2 text-xs italic text-muted">Loading…</p>
+    <p v-if="pages.loading" class="px-3 py-2 text-sm italic text-muted">Loading…</p>
 
-    <p v-else-if="isEmpty" class="px-3 py-2 text-xs italic text-muted">
+    <p v-else-if="isEmpty" class="px-3 py-2 text-sm italic text-muted">
       {{ props.readOnly ? 'No pages yet.' : 'No pages yet. Click + to create one.' }}
     </p>
 

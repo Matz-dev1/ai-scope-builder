@@ -60,7 +60,7 @@ function selectSection(key: string) {
     <!-- Workspace header -->
     <header class="flex shrink-0 flex-col gap-0.5 border-b rule-on-dark px-3 py-3">
       <p
-        class="truncate text-sm font-semibold text-[color:var(--color-ink-on-dark)]"
+        class="truncate text-md font-semibold text-[color:var(--color-ink-on-dark)]"
         :title="workspace.name"
       >
         {{ workspace.name }}
@@ -83,7 +83,7 @@ function selectSection(key: string) {
         v-for="s in visibleSections"
         :key="s.key"
         type="button"
-        class="group relative flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition"
+        class="group relative flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-md transition"
         :class="
           activeSection === s.key
             ? 'bg-[color:var(--color-surface)]/8 text-white'
@@ -107,7 +107,7 @@ function selectSection(key: string) {
     <div v-if="isOwner" class="shrink-0 border-t rule-on-dark px-1.5 py-2">
       <button
         type="button"
-        class="flex w-full items-center justify-center gap-1 rounded-md border border-white/15 px-3 py-1.5 text-xs font-medium text-[color:var(--color-ink-on-dark)] transition hover:border-[color:var(--color-brand)] hover:bg-[color:var(--color-surface)]/5 hover:text-white"
+        class="flex w-full items-center justify-center gap-1 rounded-md border border-white/15 px-3 py-1.5 text-sm font-medium text-[color:var(--color-ink-on-dark)] transition hover:border-[color:var(--color-brand)] hover:bg-[color:var(--color-surface)]/5 hover:text-white"
         @click="emit('open-invitations')"
       >
         + Invite client

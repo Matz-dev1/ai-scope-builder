@@ -36,14 +36,14 @@ function tryAgain() {
       class="w-full max-w-md rounded-xl bg-[color:var(--color-surface)]/80 p-8 shadow-2xl ring-1 ring-[color:var(--color-rule)] backdrop-blur-xl"
     >
       <h1 class="text-2xl font-bold text-ink">Sign in to AI Scope Builder</h1>
-      <p class="mt-1 text-sm text-muted">
+      <p class="mt-1 text-md text-muted">
         Enter your email — we'll send you a magic link. No password needed.
       </p>
 
       <!-- Email form -->
       <form v-if="!sent" class="mt-6 space-y-4" @submit.prevent="onSubmit">
         <label class="block">
-          <span class="text-sm font-medium text-ink">Email</span>
+          <span class="text-md font-medium text-ink">Email</span>
           <input
             v-model="email"
             type="email"
@@ -58,7 +58,7 @@ function tryAgain() {
           {{ submitting ? 'Sending…' : 'Send magic link' }}
         </button>
 
-        <p v-if="errorMsg" class="text-sm text-red-600" role="alert">
+        <p v-if="errorMsg" class="text-md text-red-600" role="alert">
           {{ errorMsg }}
         </p>
       </form>
@@ -67,14 +67,14 @@ function tryAgain() {
       <div v-else class="mt-6 space-y-4">
         <div class="rounded-lg bg-emerald-50 p-4 text-emerald-900 ring-1 ring-emerald-200">
           <p class="font-medium">Check your inbox</p>
-          <p class="mt-1 text-sm">
+          <p class="mt-1 text-md">
             We sent a sign-in link to <strong>{{ email }}</strong
             >. Click it to continue.
           </p>
         </div>
         <button
           type="button"
-          class="w-full rounded-lg border border-[color:var(--color-rule)] px-4 py-2 text-sm text-muted transition hover:bg-[color:var(--color-surface-2)]"
+          class="w-full rounded-lg border border-[color:var(--color-rule)] px-4 py-2 text-md text-muted transition hover:bg-[color:var(--color-surface-2)]"
           @click="tryAgain"
         >
           Use a different email

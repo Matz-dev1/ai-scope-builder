@@ -145,7 +145,7 @@ async function deleteFile(f: FileRecord) {
     >
       <div class="flex items-baseline gap-2">
         <h1 class="text-base font-semibold text-ink">Files</h1>
-        <span class="text-xs text-muted">
+        <span class="text-sm text-muted">
           {{ list.length }}
           file<span v-if="list.length !== 1">s</span>
         </span>
@@ -154,19 +154,19 @@ async function deleteFile(f: FileRecord) {
         v-model="query"
         type="search"
         placeholder="Search by filename"
-        class="ml-auto w-64 max-w-full rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-3 py-1.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+        class="ml-auto w-64 max-w-full rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-3 py-1.5 text-md outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
       />
     </header>
 
     <div class="flex-1 px-5 py-4">
-      <p v-if="files.loading && list.length === 0" class="text-sm italic text-muted">Loading…</p>
-      <p v-else-if="files.error" class="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
+      <p v-if="files.loading && list.length === 0" class="text-md italic text-muted">Loading…</p>
+      <p v-else-if="files.error" class="rounded-md bg-red-50 px-3 py-2 text-md text-red-700">
         {{ files.error }}
       </p>
-      <p v-else-if="filtered.length === 0 && query" class="text-sm italic text-muted">
+      <p v-else-if="filtered.length === 0 && query" class="text-md italic text-muted">
         No files match "{{ query }}".
       </p>
-      <p v-else-if="filtered.length === 0" class="text-sm italic text-muted">
+      <p v-else-if="filtered.length === 0" class="text-md italic text-muted">
         No files yet. Upload them by attaching to a task, page, or preview pin.
       </p>
 
@@ -195,10 +195,10 @@ async function deleteFile(f: FileRecord) {
 
           <!-- Name + meta -->
           <div class="min-w-0 flex-1">
-            <p class="truncate text-sm font-medium text-ink" :title="filenameOf(f)">
+            <p class="truncate text-md font-medium text-ink" :title="filenameOf(f)">
               {{ filenameOf(f) }}
             </p>
-            <p class="flex items-center gap-2 truncate text-xs text-muted">
+            <p class="flex items-center gap-2 truncate text-sm text-muted">
               <span
                 class="rounded-full px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide"
                 :class="parentBadge(f).className"
@@ -215,7 +215,7 @@ async function deleteFile(f: FileRecord) {
           <div class="flex shrink-0 items-center gap-1">
             <button
               type="button"
-              class="rounded-md border border-[color:var(--color-rule)] px-2 py-1 text-xs font-medium text-ink transition hover:border-brand hover:text-brand"
+              class="rounded-md border border-[color:var(--color-rule)] px-2 py-1 text-sm font-medium text-ink transition hover:border-brand hover:text-brand"
               @click="download(f)"
             >
               Download
@@ -223,7 +223,7 @@ async function deleteFile(f: FileRecord) {
             <button
               v-if="isOwner"
               type="button"
-              class="rounded-md border border-red-200 px-2 py-1 text-xs font-medium text-red-700 transition hover:bg-red-50"
+              class="rounded-md border border-red-200 px-2 py-1 text-sm font-medium text-red-700 transition hover:bg-red-50"
               @click="deleteFile(f)"
             >
               Delete

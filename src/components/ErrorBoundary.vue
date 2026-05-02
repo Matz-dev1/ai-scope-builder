@@ -73,9 +73,9 @@ function copyDebugInfo() {
     <div
       class="w-full max-w-lg rounded-xl bg-[color:var(--color-surface)] p-8 shadow-sm ring-1 ring-[color:var(--color-rule)]"
     >
-      <p class="text-xs font-semibold uppercase tracking-wider text-red-600">Something broke</p>
+      <p class="text-sm font-semibold uppercase tracking-wider text-red-600">Something broke</p>
       <h1 class="mt-2 text-xl font-bold text-ink">The app hit an unexpected error</h1>
-      <p class="mt-2 text-sm text-muted">
+      <p class="mt-2 text-md text-muted">
         This is almost certainly a bug. The error is logged in your browser's console.
         <span v-if="componentName">
           The fault was in <code class="font-mono text-[12px]">{{ componentName }}</code
@@ -89,19 +89,19 @@ function copyDebugInfo() {
       >
 
       <div class="mt-5 flex flex-wrap gap-2">
-        <button type="button" class="btn-primary px-4 py-2 text-sm" @click="reset">
+        <button type="button" class="btn-primary px-4 py-2 text-md" @click="reset">
           Try again
         </button>
         <button
           type="button"
-          class="rounded-md border border-[color:var(--color-rule)] px-4 py-2 text-sm text-muted transition hover:bg-[color:var(--color-surface-2)]"
+          class="rounded-md border border-[color:var(--color-rule)] px-4 py-2 text-md text-muted transition hover:bg-[color:var(--color-surface-2)]"
           @click="reload"
         >
           Reload page
         </button>
         <button
           type="button"
-          class="rounded-md border border-[color:var(--color-rule)] px-4 py-2 text-sm text-muted transition hover:bg-[color:var(--color-surface-2)]"
+          class="rounded-md border border-[color:var(--color-rule)] px-4 py-2 text-md text-muted transition hover:bg-[color:var(--color-surface-2)]"
           @click="copyDebugInfo"
         >
           Copy debug info

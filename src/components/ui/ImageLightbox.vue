@@ -164,7 +164,7 @@ watch(() => props.src, reset)
     >
       <!-- Toolbar (top-right) -->
       <div
-        class="absolute right-4 top-4 flex items-center gap-0.5 rounded-lg bg-slate-800/95 p-1 text-sm text-white shadow-xl"
+        class="absolute right-4 top-4 flex items-center gap-0.5 rounded-lg bg-slate-800/95 p-1 text-md text-white shadow-xl"
       >
         <button
           type="button"
@@ -174,7 +174,7 @@ watch(() => props.src, reset)
         >
           −
         </button>
-        <span class="px-2 text-xs tabular-nums text-white/70">{{ Math.round(scale * 100) }}%</span>
+        <span class="px-2 text-sm tabular-nums text-white/70">{{ Math.round(scale * 100) }}%</span>
         <button
           type="button"
           class="rounded px-2 py-1 transition hover:bg-[color:var(--color-surface)]/10"
@@ -186,7 +186,7 @@ watch(() => props.src, reset)
         <span aria-hidden="true" class="mx-1 h-4 w-px bg-[color:var(--color-surface)]/20" />
         <button
           type="button"
-          class="rounded px-2 py-1 text-xs transition hover:bg-[color:var(--color-surface)]/10"
+          class="rounded px-2 py-1 text-sm transition hover:bg-[color:var(--color-surface)]/10"
           title="Reset (0)"
           @click="reset"
         >
@@ -220,7 +220,7 @@ watch(() => props.src, reset)
 
       <!-- Help footer -->
       <p
-        class="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded-md bg-slate-800/80 px-3 py-1 text-xs text-white/70"
+        class="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded-md bg-slate-800/80 px-3 py-1 text-sm text-white/70"
       >
         Scroll to zoom · Drag to pan · Esc to close
       </p>

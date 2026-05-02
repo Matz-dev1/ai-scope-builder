@@ -161,7 +161,7 @@ function openLightbox() {
       v-if="isEmpty && editable"
       class="rounded-lg border border-dashed border-[color:var(--color-rule)] bg-[color:var(--color-surface-2)] p-3"
     >
-      <p class="mb-2 text-xs font-medium text-muted">Add an image</p>
+      <p class="mb-2 text-sm font-medium text-muted">Add an image</p>
 
       <div class="flex flex-col gap-2 sm:flex-row">
         <!-- URL -->
@@ -170,16 +170,16 @@ function openLightbox() {
             v-model="urlDraft"
             type="url"
             placeholder="Paste an image URL"
-            class="min-w-0 flex-1 rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-2 py-1 text-sm outline-none focus:ring-2 focus:ring-brand/20"
+            class="min-w-0 flex-1 rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-2 py-1 text-md outline-none focus:ring-2 focus:ring-brand/20"
           />
-          <button type="submit" class="btn-primary px-3 py-1 text-sm" :disabled="!urlDraft.trim()">
+          <button type="submit" class="btn-primary px-3 py-1 text-md" :disabled="!urlDraft.trim()">
             Embed
           </button>
         </form>
 
         <!-- Upload / drop -->
         <div
-          class="flex flex-1 cursor-pointer items-center justify-center rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-3 py-1 text-center text-sm transition"
+          class="flex flex-1 cursor-pointer items-center justify-center rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-3 py-1 text-center text-md transition"
           :class="
             dropActive
               ? 'border-brand bg-brand/5 text-brand'
@@ -203,11 +203,11 @@ function openLightbox() {
         />
       </div>
 
-      <p v-if="uploadError" class="mt-2 text-xs text-red-600" role="alert">{{ uploadError }}</p>
+      <p v-if="uploadError" class="mt-2 text-sm text-red-600" role="alert">{{ uploadError }}</p>
 
       <button
         type="button"
-        class="mt-2 text-xs text-muted underline-offset-2 hover:text-ink hover:underline"
+        class="mt-2 text-sm text-muted underline-offset-2 hover:text-ink hover:underline"
         @click="deleteNode()"
       >
         Cancel
@@ -217,7 +217,7 @@ function openLightbox() {
     <!-- State 1 (read-only) — guests just see a placeholder -->
     <div
       v-else-if="isEmpty"
-      class="rounded-lg border border-dashed border-[color:var(--color-rule)] bg-[color:var(--color-surface-2)] px-3 py-4 text-center text-xs italic text-muted"
+      class="rounded-lg border border-dashed border-[color:var(--color-rule)] bg-[color:var(--color-surface-2)] px-3 py-4 text-center text-sm italic text-muted"
     >
       Empty image
     </div>
@@ -225,7 +225,7 @@ function openLightbox() {
     <!-- State 3: error -->
     <div
       v-else-if="resolveError"
-      class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+      class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-md text-red-700"
       role="alert"
     >
       {{ resolveError }}

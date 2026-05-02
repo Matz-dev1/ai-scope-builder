@@ -150,7 +150,7 @@ const saving = ref(false)
 </script>
 
 <template>
-  <div v-if="!page" class="flex flex-1 items-center justify-center text-sm italic text-muted">
+  <div v-if="!page" class="flex flex-1 items-center justify-center text-md italic text-muted">
     Select a page from the list, or create a new one.
   </div>
 

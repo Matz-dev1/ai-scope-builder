@@ -435,20 +435,20 @@ async function deleteSnapshot(snap: Snapshot) {
       class="flex shrink-0 flex-wrap items-center gap-3 border-b border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-4 py-2"
     >
       <div class="flex min-w-0 flex-1 items-center gap-2">
-        <span class="text-xs font-semibold uppercase tracking-wider text-muted">URL</span>
+        <span class="text-sm font-semibold uppercase tracking-wider text-muted">URL</span>
         <input
           v-if="isOwner"
           v-model="urlDraft"
           type="url"
           placeholder="https://staging.example.com"
-          class="min-w-0 flex-1 rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-2 py-1 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-default disabled:opacity-60"
+          class="min-w-0 flex-1 rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-2 py-1 text-md outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-default disabled:opacity-60"
           :disabled="savingUrl"
           @blur="commitUrl"
           @keydown.enter.prevent="commitUrl"
         />
         <span
           v-else
-          class="min-w-0 flex-1 truncate rounded-md bg-[color:var(--color-surface-2)] px-2 py-1 text-sm text-muted"
+          class="min-w-0 flex-1 truncate rounded-md bg-[color:var(--color-surface-2)] px-2 py-1 text-md text-muted"
           :title="workspace.staging_url ?? ''"
         >
           {{ workspace.staging_url || 'No staging URL set' }}
@@ -458,14 +458,14 @@ async function deleteSnapshot(snap: Snapshot) {
           :href="workspace.staging_url"
           target="_blank"
           rel="noopener"
-          class="text-xs text-muted underline-offset-2 hover:text-brand hover:underline"
+          class="text-sm text-muted underline-offset-2 hover:text-brand hover:underline"
           title="Open the live page in a new tab"
         >
           Open live →
         </a>
         <span
           v-if="urlError"
-          class="rounded bg-red-50 px-2 py-0.5 text-xs text-red-700"
+          class="rounded bg-red-50 px-2 py-0.5 text-sm text-red-700"
           role="alert"
         >
           {{ urlError }}
@@ -475,7 +475,7 @@ async function deleteSnapshot(snap: Snapshot) {
       <button
         v-if="isOwner"
         type="button"
-        class="btn-primary px-3 py-1 text-xs"
+        class="btn-primary px-3 py-1 text-sm"
         @click="openCapture"
       >
         + Capture
@@ -487,7 +487,7 @@ async function deleteSnapshot(snap: Snapshot) {
       >
         <button
           type="button"
-          class="rounded px-2 py-1 text-xs font-medium transition"
+          class="rounded px-2 py-1 text-sm font-medium transition"
           :class="mode === 'view' ? 'bg-brand text-white' : 'text-muted hover:text-ink'"
           @click="mode = 'view'"
         >
@@ -495,7 +495,7 @@ async function deleteSnapshot(snap: Snapshot) {
         </button>
         <button
           type="button"
-          class="rounded px-2 py-1 text-xs font-medium transition"
+          class="rounded px-2 py-1 text-sm font-medium transition"
           :class="mode === 'pin' ? 'bg-brand text-white' : 'text-muted hover:text-ink'"
           @click="mode = 'pin'"
         >
@@ -503,7 +503,7 @@ async function deleteSnapshot(snap: Snapshot) {
         </button>
         <button
           type="button"
-          class="rounded px-2 py-1 text-xs font-medium transition"
+          class="rounded px-2 py-1 text-sm font-medium transition"
           :class="mode === 'region' ? 'bg-brand text-white' : 'text-muted hover:text-ink'"
           @click="mode = 'region'"
         >
@@ -513,7 +513,7 @@ async function deleteSnapshot(snap: Snapshot) {
 
       <label
         v-if="activeSnapshot"
-        class="flex cursor-pointer items-center gap-1 text-xs text-muted"
+        class="flex cursor-pointer items-center gap-1 text-sm text-muted"
       >
         <input v-model="showResolved" type="checkbox" class="size-3" />
         Show resolved
@@ -537,7 +537,7 @@ async function deleteSnapshot(snap: Snapshot) {
     >
       <div class="max-w-md">
         <p class="text-base font-medium text-ink">No snapshots yet</p>
-        <p class="mt-1 text-sm text-muted">
+        <p class="mt-1 text-md text-muted">
           {{
             isOwner
               ? 'Capture a screenshot of any URL to start pinning comments. Pins anchor to the captured image — they stay put even when the live site changes.'
@@ -547,7 +547,7 @@ async function deleteSnapshot(snap: Snapshot) {
         <button
           v-if="isOwner"
           type="button"
-          class="btn-primary mt-4 px-4 py-2 text-sm"
+          class="btn-primary mt-4 px-4 py-2 text-md"
           @click="openCapture"
         >
           + Capture page
@@ -583,7 +583,7 @@ async function deleteSnapshot(snap: Snapshot) {
         >
           <div class="flex items-start justify-between gap-1">
             <p
-              class="min-w-0 flex-1 truncate text-xs font-medium text-ink"
+              class="min-w-0 flex-1 truncate text-sm font-medium text-ink"
               :title="snap.title || snap.url"
             >
               {{ snap.title || snap.url }}
@@ -687,7 +687,7 @@ async function deleteSnapshot(snap: Snapshot) {
         <!-- No active snapshot (e.g. all pending or just deleted) -->
         <div
           v-if="!activeSnapshot"
-          class="flex min-h-full flex-1 items-center justify-center px-6 text-sm italic text-muted"
+          class="flex min-h-full flex-1 items-center justify-center px-6 text-md italic text-muted"
         >
           Pick a snapshot from the list.
         </div>
@@ -695,11 +695,11 @@ async function deleteSnapshot(snap: Snapshot) {
         <!-- Pending state -->
         <div
           v-else-if="activeSnapshot.status === 'pending'"
-          class="flex min-h-full flex-1 items-center justify-center px-6 text-sm text-muted"
+          class="flex min-h-full flex-1 items-center justify-center px-6 text-md text-muted"
         >
           <div class="text-center">
             <p class="text-base font-medium text-ink">Capturing…</p>
-            <p class="mt-1 text-xs">Browser is rendering the page. Usually 5–15 seconds.</p>
+            <p class="mt-1 text-sm">Browser is rendering the page. Usually 5–15 seconds.</p>
           </div>
         </div>
 
@@ -708,13 +708,13 @@ async function deleteSnapshot(snap: Snapshot) {
           v-else-if="activeSnapshot.status === 'failed'"
           class="flex min-h-full flex-1 items-center justify-center px-6"
         >
-          <div class="max-w-md rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          <div class="max-w-md rounded-md border border-red-200 bg-red-50 p-4 text-md text-red-700">
             <p class="font-medium">Capture failed</p>
-            <p class="mt-1 text-xs">{{ activeSnapshot.error || 'Unknown error.' }}</p>
+            <p class="mt-1 text-sm">{{ activeSnapshot.error || 'Unknown error.' }}</p>
             <button
               v-if="isOwner"
               type="button"
-              class="mt-2 rounded-md border border-red-300 px-2 py-1 text-xs font-medium text-red-700 transition hover:bg-red-100"
+              class="mt-2 rounded-md border border-red-300 px-2 py-1 text-sm font-medium text-red-700 transition hover:bg-red-100"
               @click="deleteSnapshot(activeSnapshot)"
             >
               Remove this snapshot
@@ -761,7 +761,7 @@ async function deleteSnapshot(snap: Snapshot) {
               @click.stop="openPin(pin)"
             >
               <span
-                class="absolute -left-3 -top-3 flex size-7 items-center justify-center rounded-full text-xs font-bold text-white shadow-md"
+                class="absolute -left-3 -top-3 flex size-7 items-center justify-center rounded-full text-sm font-bold text-white shadow-md"
                 :class="pin.resolved ? 'bg-emerald-500' : 'bg-brand'"
               >
                 {{ pinIndex(pin) }}
@@ -790,7 +790,7 @@ async function deleteSnapshot(snap: Snapshot) {
               :title="pin.resolved ? 'Resolved pin' : 'Open pin'"
               @click.stop="openPin(pin)"
             >
-              <span class="flex size-7 items-center justify-center text-xs font-bold leading-none">
+              <span class="flex size-7 items-center justify-center text-sm font-bold leading-none">
                 {{ pinIndex(pin) }}
               </span>
               <span
@@ -819,7 +819,7 @@ async function deleteSnapshot(snap: Snapshot) {
         <!-- Mode hints -->
         <div
           v-if="activeSnapshot && activeSnapshot.status === 'ready' && mode === 'pin' && !creating"
-          class="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-md bg-slate-900/85 px-3 py-1 text-xs text-white shadow"
+          class="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-md bg-slate-900/85 px-3 py-1 text-sm text-white shadow"
         >
           Click to drop a pin
         </div>
@@ -831,7 +831,7 @@ async function deleteSnapshot(snap: Snapshot) {
             !creating &&
             !dragging
           "
-          class="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-md bg-slate-900/85 px-3 py-1 text-xs text-white shadow"
+          class="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-md bg-slate-900/85 px-3 py-1 text-sm text-white shadow"
         >
           Click and drag to outline a region
         </div>
@@ -853,12 +853,12 @@ async function deleteSnapshot(snap: Snapshot) {
         >
           <div class="flex items-center gap-2">
             <span
-              class="flex size-6 items-center justify-center rounded-full text-xs font-bold text-white"
+              class="flex size-6 items-center justify-center rounded-full text-sm font-bold text-white"
               :class="activePin.resolved ? 'bg-emerald-500' : 'bg-brand'"
             >
               {{ pinIndex(activePin) }}
             </span>
-            <span class="text-sm font-medium text-ink">
+            <span class="text-md font-medium text-ink">
               {{ activePin.resolved ? 'Resolved pin' : 'Pin' }}
             </span>
           </div>
@@ -876,7 +876,7 @@ async function deleteSnapshot(snap: Snapshot) {
           <button
             v-if="!readOnly"
             type="button"
-            class="rounded-md border border-[color:var(--color-rule)] px-3 py-1 text-xs font-medium text-ink transition hover:border-brand hover:text-brand"
+            class="rounded-md border border-[color:var(--color-rule)] px-3 py-1 text-sm font-medium text-ink transition hover:border-brand hover:text-brand"
             @click="toggleResolved(activePin)"
           >
             {{ activePin.resolved ? 'Reopen' : 'Mark resolved' }}
@@ -884,7 +884,7 @@ async function deleteSnapshot(snap: Snapshot) {
           <button
             v-if="isOwner"
             type="button"
-            class="rounded-md border border-red-200 px-3 py-1 text-xs font-medium text-red-700 transition hover:bg-red-50"
+            class="rounded-md border border-red-200 px-3 py-1 text-sm font-medium text-red-700 transition hover:bg-red-50"
             @click="deletePin(activePin)"
           >
             Delete pin
@@ -906,36 +906,36 @@ async function deleteSnapshot(snap: Snapshot) {
       >
         <div class="w-full max-w-md rounded-lg bg-[color:var(--color-surface)] p-5 shadow-xl">
           <h2 class="text-lg font-semibold text-ink">Capture a page</h2>
-          <p class="mt-1 text-xs text-muted">
+          <p class="mt-1 text-sm text-muted">
             Screenshots a URL into a snapshot you can pin comments on. Capture takes 5–15 seconds.
           </p>
 
           <form class="mt-4 flex flex-col gap-3" @submit.prevent="submitCapture">
-            <label class="flex flex-col gap-1 text-xs text-muted">
+            <label class="flex flex-col gap-1 text-sm text-muted">
               <span>URL</span>
               <input
                 v-model="captureUrl"
                 type="url"
                 required
                 placeholder="https://example.com"
-                class="rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-2 py-1.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+                class="rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-2 py-1.5 text-md outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
                 :disabled="capturing"
               />
             </label>
-            <label class="flex flex-col gap-1 text-xs text-muted">
+            <label class="flex flex-col gap-1 text-sm text-muted">
               <span>Title <span class="text-slate-400">(optional)</span></span>
               <input
                 v-model="captureTitle"
                 type="text"
                 placeholder="e.g. Homepage with hero, Cart with 3 items"
-                class="rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-2 py-1.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+                class="rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-2 py-1.5 text-md outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
                 :disabled="capturing"
               />
             </label>
 
             <p
               v-if="captureError"
-              class="rounded-md bg-red-50 px-2 py-1 text-xs text-red-700"
+              class="rounded-md bg-red-50 px-2 py-1 text-sm text-red-700"
               role="alert"
             >
               {{ captureError }}
@@ -944,7 +944,7 @@ async function deleteSnapshot(snap: Snapshot) {
             <div class="mt-2 flex items-center justify-end gap-2">
               <button
                 type="button"
-                class="rounded-md px-3 py-1.5 text-sm text-muted transition hover:bg-[color:var(--color-surface-2)]"
+                class="rounded-md px-3 py-1.5 text-md text-muted transition hover:bg-[color:var(--color-surface-2)]"
                 :disabled="capturing"
                 @click="closeCapture"
               >
@@ -952,7 +952,7 @@ async function deleteSnapshot(snap: Snapshot) {
               </button>
               <button
                 type="submit"
-                class="btn-primary px-3 py-1.5 text-sm"
+                class="btn-primary px-3 py-1.5 text-md"
                 :disabled="capturing || !captureUrl.trim()"
               >
                 {{ capturing ? 'Capturing…' : 'Capture' }}

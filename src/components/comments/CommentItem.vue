@@ -44,7 +44,7 @@ const body = computed(() => (props.comment.body ?? null) as object | null)
 <template>
   <article class="group flex gap-3">
     <span
-      class="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand/10 text-xs font-semibold text-brand"
+      class="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand/10 text-sm font-semibold text-brand"
       :title="authorLabel"
       aria-hidden="true"
     >
@@ -53,12 +53,12 @@ const body = computed(() => (props.comment.body ?? null) as object | null)
 
     <div class="min-w-0 flex-1">
       <header class="mb-1 flex items-baseline gap-2">
-        <span class="text-sm font-medium text-ink">{{ authorLabel }}</span>
-        <span class="text-xs text-muted">{{ timeRel }}</span>
+        <span class="text-md font-medium text-ink">{{ authorLabel }}</span>
+        <span class="text-sm text-muted">{{ timeRel }}</span>
         <button
           v-if="isAuthor"
           type="button"
-          class="ml-auto rounded p-0.5 text-xs text-muted opacity-0 transition hover:bg-[color:var(--color-surface-2)] hover:text-red-600 group-hover:opacity-100"
+          class="ml-auto rounded p-0.5 text-sm text-muted opacity-0 transition hover:bg-[color:var(--color-surface-2)] hover:text-red-600 group-hover:opacity-100"
           aria-label="Delete comment"
           title="Delete comment"
           @click="emit('remove', comment.id)"

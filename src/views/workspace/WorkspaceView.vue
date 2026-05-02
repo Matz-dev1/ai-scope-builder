@@ -215,7 +215,7 @@ watch(id, load)
       >
         <span aria-hidden="true">☰</span>
       </button>
-      <p class="truncate text-sm font-semibold">
+      <p class="truncate text-md font-semibold">
         {{ workspace?.name ?? 'AI Scope Builder' }}
       </p>
       <span class="size-8" aria-hidden="true" />
@@ -259,7 +259,7 @@ watch(id, load)
     <WorkspacesRail class="hidden md:flex" />
 
     <!-- Loading the active workspace -->
-    <div v-if="loading" class="flex flex-1 items-center justify-center text-sm text-muted">
+    <div v-if="loading" class="flex flex-1 items-center justify-center text-md text-muted">
       Loading workspace…
     </div>
 
@@ -269,13 +269,13 @@ watch(id, load)
       class="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center"
     >
       <p class="text-lg font-medium text-ink">Workspace not found</p>
-      <p class="max-w-sm text-sm text-muted">
+      <p class="max-w-sm text-md text-muted">
         It may have been deleted, or you don't have access to it.
       </p>
       <button
         v-if="isOwner"
         type="button"
-        class="btn-primary px-4 py-2 text-sm"
+        class="btn-primary px-4 py-2 text-md"
         @click="router.replace('/')"
       >
         Back to home
@@ -283,7 +283,7 @@ watch(id, load)
       <button
         v-else
         type="button"
-        class="rounded-lg border border-[color:var(--color-rule)] px-4 py-2 text-sm text-muted transition hover:bg-[color:var(--color-surface-2)]"
+        class="rounded-lg border border-[color:var(--color-rule)] px-4 py-2 text-md text-muted transition hover:bg-[color:var(--color-surface-2)]"
         @click="onSignOut"
       >
         Sign out
@@ -309,13 +309,13 @@ watch(id, load)
         <header
           class="flex h-10 shrink-0 items-center justify-between border-b border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-4"
         >
-          <h1 class="text-sm font-semibold capitalize text-ink">
+          <h1 class="text-md font-semibold capitalize text-ink">
             {{ section.replace('-', ' ') }}
           </h1>
           <div class="flex items-center gap-2">
             <span
               v-if="!isOwner && myRole"
-              class="rounded-full px-2.5 py-0.5 text-xs font-medium"
+              class="rounded-full px-2.5 py-0.5 text-sm font-medium"
               :class="
                 myRole === 'editor'
                   ? 'bg-violet-50 text-violet-800'

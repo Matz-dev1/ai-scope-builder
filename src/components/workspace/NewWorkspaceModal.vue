@@ -67,11 +67,11 @@ async function onSubmit() {
   >
     <form class="w-md max-w-[90vw] p-6" @submit.prevent="onSubmit">
       <h2 class="text-lg font-semibold text-ink">Create a new workspace</h2>
-      <p class="mt-1 text-sm text-muted">One workspace per client project.</p>
+      <p class="mt-1 text-md text-muted">One workspace per client project.</p>
 
       <div class="mt-5 space-y-4">
         <label class="block">
-          <span class="text-sm font-medium text-ink">Workspace name</span>
+          <span class="text-md font-medium text-ink">Workspace name</span>
           <input
             v-model="name"
             type="text"
@@ -83,7 +83,7 @@ async function onSubmit() {
         </label>
 
         <label class="block">
-          <span class="text-sm font-medium text-ink">
+          <span class="text-md font-medium text-ink">
             Staging URL <span class="font-normal text-muted">(optional)</span>
           </span>
           <input
@@ -92,18 +92,18 @@ async function onSubmit() {
             placeholder="https://acme-staging.vercel.app"
             class="mt-1 w-full rounded-lg border border-[color:var(--color-rule)] px-3 py-2 text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
           />
-          <span class="mt-1 block text-xs text-muted">
+          <span class="mt-1 block text-sm text-muted">
             Used by the Live Preview pane. You can add it later.
           </span>
         </label>
 
-        <p v-if="errorMsg" class="text-sm text-red-600" role="alert">{{ errorMsg }}</p>
+        <p v-if="errorMsg" class="text-md text-red-600" role="alert">{{ errorMsg }}</p>
       </div>
 
       <div class="mt-6 flex justify-end gap-2">
         <button
           type="button"
-          class="rounded-lg border border-[color:var(--color-rule)] px-4 py-2 text-sm font-medium text-muted transition hover:bg-[color:var(--color-surface-2)]"
+          class="rounded-lg border border-[color:var(--color-rule)] px-4 py-2 text-md font-medium text-muted transition hover:bg-[color:var(--color-surface-2)]"
           @click="onClose"
         >
           Cancel
@@ -111,7 +111,7 @@ async function onSubmit() {
         <button
           type="submit"
           :disabled="submitting || !name.trim()"
-          class="btn-primary px-4 py-2 text-sm"
+          class="btn-primary px-4 py-2 text-md"
         >
           {{ submitting ? 'Creating…' : 'Create workspace' }}
         </button>

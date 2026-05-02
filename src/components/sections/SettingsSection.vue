@@ -280,7 +280,7 @@ async function deleteWorkspace() {
   >
     <div class="mx-auto w-full max-w-2xl px-6 py-8">
       <h1 class="text-xl font-semibold text-ink">Settings</h1>
-      <p class="mt-1 text-sm text-muted">
+      <p class="mt-1 text-md text-muted">
         Workspace name, client invitations, and the danger zone.
       </p>
 
@@ -288,25 +288,25 @@ async function deleteWorkspace() {
       <section
         class="mt-8 rounded-lg bg-[color:var(--color-surface)] p-5 ring-1 ring-[color:var(--color-rule)]"
       >
-        <h2 class="text-sm font-semibold uppercase tracking-wider text-muted">Workspace</h2>
+        <h2 class="text-md font-semibold uppercase tracking-wider text-muted">Workspace</h2>
 
         <div class="mt-4 flex flex-col gap-1">
-          <label for="ws-name" class="text-xs text-muted">Name</label>
+          <label for="ws-name" class="text-sm text-muted">Name</label>
           <input
             id="ws-name"
             v-model="nameDraft"
             type="text"
-            class="rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-default disabled:opacity-60"
+            class="rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-3 py-2 text-md outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-default disabled:opacity-60"
             :disabled="!isOwner || savingName"
             @blur="commitName"
             @keydown.enter.prevent="commitName"
           />
-          <p v-if="nameError" class="text-xs text-red-600" role="alert">{{ nameError }}</p>
-          <p v-else-if="savingName" class="text-xs text-muted">Saving…</p>
+          <p v-if="nameError" class="text-sm text-red-600" role="alert">{{ nameError }}</p>
+          <p v-else-if="savingName" class="text-sm text-muted">Saving…</p>
         </div>
 
         <div class="mt-4 flex flex-col gap-1">
-          <label for="ws-staging-url" class="text-xs text-muted">
+          <label for="ws-staging-url" class="text-sm text-muted">
             Staging URL
             <span class="ml-1 text-slate-400">(used by Live preview captures)</span>
           </label>
@@ -315,12 +315,12 @@ async function deleteWorkspace() {
             v-model="urlDraft"
             type="url"
             placeholder="https://staging.example.com"
-            class="rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-default disabled:opacity-60"
+            class="rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-3 py-2 text-md outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-default disabled:opacity-60"
             :disabled="!isOwner || savingUrl"
             @blur="commitUrl"
             @keydown.enter.prevent="commitUrl"
           />
-          <p v-if="urlError" class="text-xs text-red-600" role="alert">{{ urlError }}</p>
+          <p v-if="urlError" class="text-sm text-red-600" role="alert">{{ urlError }}</p>
         </div>
       </section>
 
@@ -328,11 +328,11 @@ async function deleteWorkspace() {
       <section
         class="mt-6 rounded-lg bg-[color:var(--color-surface)] p-5 ring-1 ring-[color:var(--color-rule)]"
       >
-        <h2 class="text-sm font-semibold uppercase tracking-wider text-muted">
+        <h2 class="text-md font-semibold uppercase tracking-wider text-muted">
           Client invitations
         </h2>
 
-        <p v-if="invitations.loading" class="mt-3 text-xs italic text-muted">Loading…</p>
+        <p v-if="invitations.loading" class="mt-3 text-sm italic text-muted">Loading…</p>
 
         <template v-else>
           <div v-if="activeInvites.length > 0" class="mt-4 flex flex-col gap-2">
@@ -341,7 +341,7 @@ async function deleteWorkspace() {
               :key="inv.id"
               class="flex flex-wrap items-center gap-2 rounded-md border border-[color:var(--color-rule)] px-3 py-2"
             >
-              <span class="min-w-0 flex-1 truncate text-sm font-medium text-ink">
+              <span class="min-w-0 flex-1 truncate text-md font-medium text-ink">
                 {{ inv.email }}
               </span>
               <span
@@ -350,13 +350,13 @@ async function deleteWorkspace() {
               >
                 {{ statusLabel(inv) }}
               </span>
-              <span class="text-xs text-muted">
+              <span class="text-sm text-muted">
                 expires
                 {{ new Date(inv.expires_at).toLocaleDateString() }}
               </span>
               <button
                 type="button"
-                class="rounded-md border border-[color:var(--color-rule)] px-2 py-1 text-xs font-medium text-ink transition hover:border-brand hover:text-brand"
+                class="rounded-md border border-[color:var(--color-rule)] px-2 py-1 text-sm font-medium text-ink transition hover:border-brand hover:text-brand"
                 @click="copyLink(inv)"
               >
                 {{ copiedToken === inv.token ? 'Copied!' : 'Copy link' }}
@@ -364,24 +364,24 @@ async function deleteWorkspace() {
               <button
                 v-if="isOwner"
                 type="button"
-                class="rounded-md border border-red-200 px-2 py-1 text-xs font-medium text-red-700 transition hover:bg-red-50"
+                class="rounded-md border border-red-200 px-2 py-1 text-sm font-medium text-red-700 transition hover:bg-red-50"
                 @click="revokeInvite(inv)"
               >
                 Revoke
               </button>
             </div>
           </div>
-          <p v-else class="mt-3 text-xs italic text-muted">No active invitations.</p>
+          <p v-else class="mt-3 text-sm italic text-muted">No active invitations.</p>
 
           <details v-if="pastInvites.length > 0" class="mt-4">
-            <summary class="cursor-pointer text-xs text-muted hover:text-ink">
+            <summary class="cursor-pointer text-sm text-muted hover:text-ink">
               {{ pastInvites.length }} past
             </summary>
             <div class="mt-2 flex flex-col gap-1">
               <div
                 v-for="inv in pastInvites"
                 :key="inv.id"
-                class="flex items-center gap-2 rounded-md px-3 py-1.5 text-xs"
+                class="flex items-center gap-2 rounded-md px-3 py-1.5 text-sm"
               >
                 <span class="min-w-0 flex-1 truncate text-muted">{{ inv.email }}</span>
                 <span
@@ -397,7 +397,7 @@ async function deleteWorkspace() {
             </div>
           </details>
 
-          <p class="mt-4 text-xs text-muted">
+          <p class="mt-4 text-sm text-muted">
             New invites: use the
             <strong class="text-ink">+ Invite client</strong>
             button at the bottom of the sidebar.
@@ -409,21 +409,21 @@ async function deleteWorkspace() {
       <section
         class="mt-6 rounded-lg bg-[color:var(--color-surface)] p-5 ring-1 ring-[color:var(--color-rule)]"
       >
-        <h2 class="text-sm font-semibold uppercase tracking-wider text-muted">Members</h2>
-        <p class="mt-1 text-sm text-muted">
+        <h2 class="text-md font-semibold uppercase tracking-wider text-muted">Members</h2>
+        <p class="mt-1 text-md text-muted">
           People with access to this workspace. The owner can change roles or remove members;
           everyone else can see the list but not change it.
         </p>
 
         <p
           v-if="memberError"
-          class="mt-3 rounded-md bg-red-50 px-3 py-1.5 text-xs text-red-700"
+          class="mt-3 rounded-md bg-red-50 px-3 py-1.5 text-sm text-red-700"
           role="alert"
         >
           {{ memberError }}
         </p>
 
-        <div v-if="memberRows.length === 0" class="mt-4 text-sm italic text-muted">
+        <div v-if="memberRows.length === 0" class="mt-4 text-md italic text-muted">
           Loading members…
         </div>
 
@@ -434,13 +434,13 @@ async function deleteWorkspace() {
             class="flex flex-wrap items-center gap-3 py-2"
           >
             <div class="min-w-0 flex-1">
-              <p class="truncate text-sm font-medium text-ink">
+              <p class="truncate text-md font-medium text-ink">
                 {{ memberLabel(m) }}
-                <span v-if="isSelf(m)" class="text-xs italic text-muted"> (you)</span>
+                <span v-if="isSelf(m)" class="text-sm italic text-muted"> (you)</span>
               </p>
               <p
                 v-if="m.display_name && m.email !== m.display_name"
-                class="truncate text-xs text-muted"
+                class="truncate text-sm text-muted"
               >
                 {{ m.email }}
               </p>
@@ -451,7 +451,7 @@ async function deleteWorkspace() {
                  future feature. -->
             <span
               v-if="m.is_owner"
-              class="rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700"
+              class="rounded-full bg-violet-50 px-2 py-0.5 text-sm font-medium text-violet-700"
             >
               Owner
             </span>
@@ -462,7 +462,7 @@ async function deleteWorkspace() {
               <select
                 :value="m.role"
                 :disabled="!isOwner || memberMutating === m.user_id"
-                class="rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-2 py-1 text-xs text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-60"
+                class="rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-2 py-1 text-sm text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-60"
                 @change="onChangeRole(m, $event)"
               >
                 <option v-for="opt in ROLE_OPTIONS" :key="opt.value" :value="opt.value">
@@ -472,7 +472,7 @@ async function deleteWorkspace() {
               <button
                 v-if="isOwner"
                 type="button"
-                class="rounded-md border border-[color:var(--color-rule)] px-2 py-1 text-xs text-muted transition hover:border-red-300 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+                class="rounded-md border border-[color:var(--color-rule)] px-2 py-1 text-sm text-muted transition hover:border-red-300 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-60"
                 :disabled="memberMutating === m.user_id"
                 @click="onRemoveMember(m)"
               >
@@ -485,24 +485,24 @@ async function deleteWorkspace() {
 
       <!-- ===== Danger zone ===== -->
       <section v-if="isOwner" class="mt-6 rounded-lg border border-red-200 bg-red-50 p-5">
-        <h2 class="text-sm font-semibold uppercase tracking-wider text-red-700">Danger zone</h2>
-        <p class="mt-2 text-sm text-red-800">
+        <h2 class="text-md font-semibold uppercase tracking-wider text-red-700">Danger zone</h2>
+        <p class="mt-2 text-md text-red-800">
           Delete this workspace and everything inside it. This cannot be undone.
         </p>
-        <p class="mt-2 text-xs text-red-700">
+        <p class="mt-2 text-sm text-red-700">
           Type <strong>{{ workspace.name }}</strong> to confirm:
         </p>
         <input
           v-model="confirmName"
           type="text"
-          class="mt-1 w-full rounded-md border border-red-300 bg-[color:var(--color-surface)] px-3 py-2 text-sm outline-none focus:border-red-600 focus:ring-2 focus:ring-red-300 disabled:cursor-default disabled:opacity-60"
+          class="mt-1 w-full rounded-md border border-red-300 bg-[color:var(--color-surface)] px-3 py-2 text-md outline-none focus:border-red-600 focus:ring-2 focus:ring-red-300 disabled:cursor-default disabled:opacity-60"
           :placeholder="workspace.name"
           :disabled="deleting"
         />
-        <p v-if="deleteError" class="mt-2 text-xs text-red-700" role="alert">{{ deleteError }}</p>
+        <p v-if="deleteError" class="mt-2 text-sm text-red-700" role="alert">{{ deleteError }}</p>
         <button
           type="button"
-          class="mt-3 rounded-md bg-red-600 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+          class="mt-3 rounded-md bg-red-600 px-3 py-1.5 text-md font-medium text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
           :disabled="!confirmsMatch || deleting"
           @click="deleteWorkspace"
         >

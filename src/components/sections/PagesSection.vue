@@ -84,7 +84,7 @@ watch(
     >
       <button
         type="button"
-        class="flex shrink-0 items-center gap-1 border-b border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-3 py-2 text-xs font-medium text-muted hover:text-ink md:hidden"
+        class="flex shrink-0 items-center gap-1 border-b border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-3 py-2 text-sm font-medium text-muted hover:text-ink md:hidden"
         @click="clearPage"
       >
         <span aria-hidden="true">←</span>
@@ -93,7 +93,7 @@ watch(
       <PageEditor :page-id="activePageId" :workspace-id="workspaceId" :read-only="readOnly" />
     </div>
 
-    <div v-else class="hidden flex-1 items-center justify-center text-sm italic text-muted md:flex">
+    <div v-else class="hidden flex-1 items-center justify-center text-md italic text-muted md:flex">
       <template v-if="pages.loading">Loading pages…</template>
       <template v-else-if="readOnly">No pages have been shared yet.</template>
       <template v-else>Create a page from the left to get started.</template>

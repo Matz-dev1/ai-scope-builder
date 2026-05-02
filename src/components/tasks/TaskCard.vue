@@ -113,7 +113,7 @@ const cardClass = computed(() => STATUS_STYLE[props.task.status])
 
 <template>
   <div
-    class="group flex cursor-pointer flex-col gap-1.5 rounded-md border p-2.5 text-sm shadow-sm transition hover:shadow hover:ring-2"
+    class="group flex cursor-pointer flex-col gap-1.5 rounded-md border p-2.5 text-md shadow-sm transition hover:shadow hover:ring-2"
     :class="cardClass"
     @click="emit('open', task.id)"
   >

@@ -63,7 +63,7 @@ async function onSignOut() {
         aria-hidden="true"
       />
       <h1 class="mt-3 text-2xl font-bold text-ink">Welcome to AI Scope Builder</h1>
-      <p class="mt-2 text-sm text-muted">
+      <p class="mt-2 text-md text-muted">
         <template v-if="user?.email">Signed in as {{ user.email }}.</template>
         <span v-if="workspaces.loading"> Loading your workspaces…</span>
         <span v-else-if="workspaces.list.length === 0">
@@ -78,7 +78,7 @@ async function onSignOut() {
         </button>
         <button
           type="button"
-          class="text-xs text-muted transition hover:text-ink disabled:opacity-50"
+          class="text-sm text-muted transition hover:text-ink disabled:opacity-50"
           :disabled="signingOut"
           @click="onSignOut"
         >

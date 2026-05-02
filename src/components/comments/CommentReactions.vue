@@ -55,7 +55,7 @@ async function onToggle(emoji: string) {
       v-for="r in summaries"
       :key="r.emoji"
       type="button"
-      class="flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition"
+      class="flex items-center gap-1 rounded-full border px-2 py-0.5 text-sm transition"
       :class="
         r.byMe
           ? 'border-brand bg-brand/10 text-brand'
@@ -76,7 +76,7 @@ async function onToggle(emoji: string) {
     <div ref="pickerRef" class="relative">
       <button
         type="button"
-        class="rounded-full border border-dashed border-[color:var(--color-rule)] px-2 py-0.5 text-xs text-muted transition hover:border-slate-400 hover:text-ink"
+        class="rounded-full border border-dashed border-[color:var(--color-rule)] px-2 py-0.5 text-sm text-muted transition hover:border-slate-400 hover:text-ink"
         title="Add reaction"
         @click.stop="pickerOpen = !pickerOpen"
       >

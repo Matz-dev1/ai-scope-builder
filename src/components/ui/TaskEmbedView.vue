@@ -95,7 +95,7 @@ onMounted(() => {
       >
         <div class="flex items-center gap-2">
           <span aria-hidden="true">📋</span>
-          <span class="text-sm font-semibold text-ink">Tasks</span>
+          <span class="text-md font-semibold text-ink">Tasks</span>
           <span
             class="rounded-full bg-[color:var(--color-surface-2)] px-1.5 py-0.5 text-[10px] font-medium text-muted"
           >
@@ -104,7 +104,7 @@ onMounted(() => {
         </div>
         <button
           type="button"
-          class="text-xs font-medium text-brand transition hover:underline"
+          class="text-sm font-medium text-brand transition hover:underline"
           @click="openTasksSection"
         >
           Open in Tasks →
@@ -134,7 +134,7 @@ onMounted(() => {
             v-for="t in col.items"
             v-else-if="col.items.length > 0"
             :key="t.id"
-            class="flex items-start gap-1.5 rounded border border-[color:var(--color-rule)] px-2 py-1 text-xs leading-tight text-ink"
+            class="flex items-start gap-1.5 rounded border border-[color:var(--color-rule)] px-2 py-1 text-sm leading-tight text-ink"
           >
             <span
               class="mt-1 size-1.5 shrink-0 rounded-full"

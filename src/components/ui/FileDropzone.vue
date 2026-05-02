@@ -142,8 +142,8 @@ const hasFiles = computed(() => list.value.length > 0)
 <template>
   <section class="flex flex-col gap-3">
     <header class="flex items-baseline justify-between">
-      <p class="text-xs font-semibold uppercase tracking-wider text-muted">Attachments</p>
-      <p v-if="hasFiles" class="text-xs text-muted">
+      <p class="text-sm font-semibold uppercase tracking-wider text-muted">Attachments</p>
+      <p v-if="hasFiles" class="text-sm text-muted">
         {{ list.length }} file<span v-if="list.length !== 1">s</span>
       </p>
     </header>
@@ -194,12 +194,12 @@ const hasFiles = computed(() => list.value.length > 0)
             :download="fileName(file)"
             target="_blank"
             rel="noopener"
-            class="min-w-0 flex-1 truncate text-xs text-muted hover:text-brand"
+            class="min-w-0 flex-1 truncate text-sm text-muted hover:text-brand"
             :title="fileName(file)"
           >
             {{ fileName(file) }}
           </a>
-          <span v-else class="min-w-0 flex-1 truncate text-xs text-muted">
+          <span v-else class="min-w-0 flex-1 truncate text-sm text-muted">
             {{ fileName(file) }}
           </span>
           <span class="shrink-0 text-[10px] text-muted">{{ humanSize(file.size_bytes) }}</span>
@@ -233,13 +233,13 @@ const hasFiles = computed(() => list.value.length > 0)
       @drop.prevent="onDrop"
     >
       <input type="file" multiple class="sr-only" @change="onPickerChange" />
-      <span class="text-sm font-medium">
+      <span class="text-md font-medium">
         {{ uploading ? 'Uploading…' : 'Drop files here or click to upload' }}
       </span>
-      <span class="text-xs">Images, video, audio, anything else.</span>
+      <span class="text-sm">Images, video, audio, anything else.</span>
     </label>
 
-    <p v-if="uploadError && allowUpload" class="text-sm text-red-600" role="alert">
+    <p v-if="uploadError && allowUpload" class="text-md text-red-600" role="alert">
       {{ uploadError }}
     </p>
   </section>

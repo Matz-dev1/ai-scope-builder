@@ -47,15 +47,17 @@
   --color-muted-on-dark: var(--color-muted);
   --color-rule-on-dark: var(--color-rule);
 
-  /* Type-scale overrides. Tailwind v4 defaults (12 / 14 / 16)
-     felt too cramped on dark surfaces — the app uses `text-sm`
-     extensively for body copy in cards / popovers / sidebars, so
-     bumping the scale globally is the right lever. Body element
-     stays at 16px so plain `<p>` (no class) doesn't suddenly
-     get 18px headings — only the utility classes shift up.
-     Tailwind v4 reads --text-* tokens directly. */
-  --text-xs: 14px;
-  --text-sm: 16px;
+  /* Type-scale rename + bump. Tailwind v4 defaults were too tight
+     on dark; we shift up AND rename so every callsite that used
+     a name now resolves to the size it always read at, plus a new
+     `text-md` slot opens up between sm and base.
+       text-sm:   14px  (was named text-xs at 14)
+       text-md:   16px  (was named text-sm at 16; new utility name)
+       text-base: 18px  (unchanged in size; the natural body class)
+     Tailwind v4 reads --text-* tokens directly to generate the
+     matching utility classes (so --text-md becomes `text-md`). */
+  --text-sm: 14px;
+  --text-md: 16px;
   --text-base: 18px;
 
   /* Default sans-serif: Inter (variable). Loaded from Google

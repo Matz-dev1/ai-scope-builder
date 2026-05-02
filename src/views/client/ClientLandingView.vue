@@ -142,20 +142,20 @@ async function onSignOutAndRetry() {
       class="w-full max-w-md rounded-xl bg-[color:var(--color-surface)] p-8 shadow-sm ring-1 ring-[color:var(--color-rule)]"
     >
       <!-- Loading -->
-      <div v-if="phase === 'loading'" class="text-center text-sm text-muted">
+      <div v-if="phase === 'loading'" class="text-center text-md text-muted">
         Looking up your invitation…
       </div>
 
       <!-- Exchanging magic-link code -->
       <div v-else-if="phase === 'exchanging'" class="text-center">
         <p class="font-medium text-ink">Signing you in…</p>
-        <p class="mt-1 text-sm text-muted">One moment.</p>
+        <p class="mt-1 text-md text-muted">One moment.</p>
       </div>
 
       <!-- Invalid (unknown / expired / revoked token) -->
       <div v-else-if="phase === 'invalid'" class="text-center">
         <p class="text-lg font-medium text-red-600">Invitation isn't valid</p>
-        <p class="mt-2 text-sm text-muted">
+        <p class="mt-2 text-md text-muted">
           This link may have expired, been revoked, or never existed. Ask the freelancer who shared
           it for a fresh one.
         </p>
@@ -165,7 +165,7 @@ async function onSignOutAndRetry() {
       <div v-else-if="phase === 'wrong-account' && invitation && user" class="space-y-4">
         <div>
           <p class="text-lg font-medium text-amber-700">Signed in as a different user</p>
-          <p class="mt-2 text-sm text-muted">
+          <p class="mt-2 text-md text-muted">
             This invitation is for <strong>{{ invitation.email }}</strong
             >, but you're signed in as <strong>{{ user.email }}</strong
             >. Sign out and try again.
@@ -180,7 +180,7 @@ async function onSignOutAndRetry() {
       <div v-else-if="phase === 'need-magic' && invitation" class="space-y-4">
         <div>
           <h1 class="text-xl font-bold text-ink">Join "{{ invitation.workspace_name }}"</h1>
-          <p class="mt-1 text-sm text-muted">
+          <p class="mt-1 text-md text-muted">
             You've been invited to collaborate. We'll send a one-time sign-in link to
             <strong>{{ invitation.email }}</strong
             >.
@@ -196,7 +196,7 @@ async function onSignOutAndRetry() {
           {{ sending ? 'Sending…' : 'Send my sign-in link' }}
         </button>
 
-        <p class="text-xs text-muted">
+        <p class="text-sm text-muted">
           By accepting, you'll have read + comment access to this workspace until the freelancer
           revokes it. No password, no full account creation.
         </p>
@@ -206,12 +206,12 @@ async function onSignOutAndRetry() {
       <div v-else-if="phase === 'sent' && invitation" class="space-y-4">
         <div class="rounded-lg bg-emerald-50 p-4 text-emerald-900 ring-1 ring-emerald-200">
           <p class="font-medium">Check your inbox</p>
-          <p class="mt-1 text-sm">
+          <p class="mt-1 text-md">
             We sent a sign-in link to <strong>{{ invitation.email }}</strong
             >. Click it to enter the workspace.
           </p>
         </div>
-        <p class="text-xs text-muted">
+        <p class="text-sm text-muted">
           Email not arriving? Check your spam folder. The link is single-use and expires in an hour.
         </p>
       </div>
@@ -219,10 +219,10 @@ async function onSignOutAndRetry() {
       <!-- Error -->
       <div v-else-if="phase === 'error'" class="space-y-3 text-center">
         <p class="text-lg font-medium text-red-600">Something went wrong</p>
-        <p class="text-sm text-muted">{{ errorMsg }}</p>
+        <p class="text-md text-muted">{{ errorMsg }}</p>
         <button
           type="button"
-          class="rounded-lg border border-[color:var(--color-rule)] px-4 py-2 text-sm text-muted transition hover:bg-[color:var(--color-surface-2)]"
+          class="rounded-lg border border-[color:var(--color-rule)] px-4 py-2 text-md text-muted transition hover:bg-[color:var(--color-surface-2)]"
           @click="lookupInvitation"
         >
           Try again

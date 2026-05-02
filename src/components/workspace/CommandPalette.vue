@@ -291,7 +291,7 @@ function isNav(item: Item): item is NavCommand {
             v-model="query"
             type="text"
             placeholder="Type a command or search tasks + pages…"
-            class="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-slate-400"
+            class="min-w-0 flex-1 bg-transparent text-md text-ink outline-none placeholder:text-slate-400"
             @keydown="onInputKey"
           />
           <kbd
@@ -306,7 +306,7 @@ function isNav(item: Item): item is NavCommand {
         <div class="max-h-[60vh] overflow-y-auto">
           <div
             v-if="items.length === 0 && !searching"
-            class="px-4 py-8 text-center text-xs italic text-muted"
+            class="px-4 py-8 text-center text-sm italic text-muted"
           >
             <template v-if="query.trim()">No matches for "{{ query }}".</template>
             <template v-else>Start typing to search, or use ↑↓ to pick a section.</template>
@@ -326,7 +326,7 @@ function isNav(item: Item): item is NavCommand {
               <template v-if="isNav(item)">
                 <span class="w-5 text-base leading-none" aria-hidden="true">{{ item.icon }}</span>
                 <div class="min-w-0 flex-1">
-                  <p class="text-sm font-medium text-ink">{{ item.label }}</p>
+                  <p class="text-md font-medium text-ink">{{ item.label }}</p>
                   <p class="truncate text-[11px] text-muted">{{ item.description }}</p>
                 </div>
                 <span class="text-[10px] uppercase tracking-wider text-muted/70">Section</span>
@@ -336,7 +336,7 @@ function isNav(item: Item): item is NavCommand {
                   {{ item.kind === 'task' ? '✓' : '📄' }}
                 </span>
                 <div class="min-w-0 flex-1">
-                  <p class="truncate text-sm text-ink">{{ item.title }}</p>
+                  <p class="truncate text-md text-ink">{{ item.title }}</p>
                   <p class="text-[11px] text-muted">
                     {{ item.kind === 'task' ? 'Task' : 'Page' }}
                   </p>

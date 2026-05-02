@@ -149,8 +149,8 @@ async function onRemove(id: string) {
 <template>
   <section class="flex flex-col gap-4">
     <header class="flex items-baseline justify-between">
-      <p class="text-xs font-semibold uppercase tracking-wider text-muted">Comments</p>
-      <p v-if="list.length > 0" class="text-xs text-muted">
+      <p class="text-sm font-semibold uppercase tracking-wider text-muted">Comments</p>
+      <p v-if="list.length > 0" class="text-sm text-muted">
         {{ list.length }} comment<span v-if="list.length !== 1">s</span>
       </p>
     </header>
@@ -168,10 +168,10 @@ async function onRemove(id: string) {
       />
     </div>
 
-    <p v-else-if="allowPost" class="text-xs italic text-muted">
+    <p v-else-if="allowPost" class="text-sm italic text-muted">
       No comments yet. Start the thread below.
     </p>
-    <p v-else-if="list.length === 0" class="text-xs italic text-muted">No comments yet.</p>
+    <p v-else-if="list.length === 0" class="text-sm italic text-muted">No comments yet.</p>
 
     <!-- Composer — hidden for viewers (canComment === false). They
          see the thread + reactions but no post UI. -->
@@ -182,12 +182,12 @@ async function onRemove(id: string) {
         placeholder="Leave a comment… (type @ to mention)"
         :workspace-id="props.workspaceId"
       />
-      <p v-if="errorMsg" class="text-sm text-red-600" role="alert">{{ errorMsg }}</p>
+      <p v-if="errorMsg" class="text-md text-red-600" role="alert">{{ errorMsg }}</p>
       <div class="flex justify-end">
         <button
           type="button"
           :disabled="submitting || composerEmpty"
-          class="btn-primary px-3 py-1.5 text-sm"
+          class="btn-primary px-3 py-1.5 text-md"
           @click="submit"
         >
           {{ submitting ? 'Posting…' : 'Post comment' }}
@@ -196,7 +196,7 @@ async function onRemove(id: string) {
     </div>
     <p
       v-else
-      class="rounded-md bg-[color:var(--color-surface-2)] px-3 py-2 text-xs italic text-muted ring-1 ring-[color:var(--color-rule)]"
+      class="rounded-md bg-[color:var(--color-surface-2)] px-3 py-2 text-sm italic text-muted ring-1 ring-[color:var(--color-rule)]"
     >
       You have read-only access to this workspace. Ask the owner for commenter access to post.
     </p>

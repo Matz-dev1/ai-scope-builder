@@ -167,7 +167,7 @@ const visible = computed(() => notifications.list)
       <header
         class="flex items-center justify-between border-b border-[color:var(--color-rule)] px-3 py-2"
       >
-        <p class="text-xs font-semibold uppercase tracking-wider text-muted">Notifications</p>
+        <p class="text-sm font-semibold uppercase tracking-wider text-muted">Notifications</p>
         <button
           v-if="notifications.unreadCount > 0"
           type="button"
@@ -180,11 +180,11 @@ const visible = computed(() => notifications.list)
 
       <div
         v-if="notifications.loading && visible.length === 0"
-        class="px-3 py-6 text-center text-xs italic text-muted"
+        class="px-3 py-6 text-center text-sm italic text-muted"
       >
         Loading…
       </div>
-      <div v-else-if="visible.length === 0" class="px-3 py-6 text-center text-xs italic text-muted">
+      <div v-else-if="visible.length === 0" class="px-3 py-6 text-center text-sm italic text-muted">
         You're all caught up.
       </div>
       <ul v-else class="max-h-96 overflow-y-auto">
@@ -198,7 +198,7 @@ const visible = computed(() => notifications.list)
         >
           <span class="text-base leading-tight" aria-hidden="true">{{ icon(n) }}</span>
           <div class="min-w-0 flex-1">
-            <p class="text-xs leading-tight text-ink">{{ summary(n) }}</p>
+            <p class="text-sm leading-tight text-ink">{{ summary(n) }}</p>
             <p class="mt-0.5 text-[10px] text-muted">{{ formatRelTime(n.created_at) }}</p>
           </div>
           <span

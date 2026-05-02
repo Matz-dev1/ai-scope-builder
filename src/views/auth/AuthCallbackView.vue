@@ -47,12 +47,12 @@ onMounted(async () => {
     <div class="text-center">
       <template v-if="!errorMsg">
         <p class="text-lg font-medium text-ink">Signing you in…</p>
-        <p class="mt-1 text-sm text-muted">One moment.</p>
+        <p class="mt-1 text-md text-muted">One moment.</p>
       </template>
       <template v-else>
         <p class="text-lg font-medium text-red-600">Sign-in failed</p>
-        <p class="mt-1 max-w-md text-sm text-muted">{{ errorMsg }}</p>
-        <RouterLink to="/login" class="btn-primary mt-4 inline-block px-4 py-2 text-sm">
+        <p class="mt-1 max-w-md text-md text-muted">{{ errorMsg }}</p>
+        <RouterLink to="/login" class="btn-primary mt-4 inline-block px-4 py-2 text-md">
           Try again
         </RouterLink>
       </template>

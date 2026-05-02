@@ -146,14 +146,14 @@ const totalTasks = computed(() => tasks.list.length)
     <div
       class="flex shrink-0 items-center justify-between border-b border-[color:var(--color-rule)] px-4 py-2"
     >
-      <p class="text-sm text-muted">
+      <p class="text-md text-muted">
         {{ totalTasks }} task<span v-if="totalTasks !== 1">s</span>
-        <span class="ml-2 text-xs italic text-muted"> · click a task to change its status </span>
+        <span class="ml-2 text-sm italic text-muted"> · click a task to change its status </span>
       </p>
       <button
         v-if="!props.readOnly"
         type="button"
-        class="btn-primary px-3 py-1.5 text-sm"
+        class="btn-primary px-3 py-1.5 text-md"
         @click="openComposer"
       >
         + New task
@@ -161,10 +161,10 @@ const totalTasks = computed(() => tasks.list.length)
     </div>
 
     <!-- Loading / error -->
-    <div v-if="tasks.loading" class="px-6 py-4 text-sm text-muted">Loading tasks…</div>
+    <div v-if="tasks.loading" class="px-6 py-4 text-md text-muted">Loading tasks…</div>
     <div
       v-else-if="tasks.error"
-      class="m-6 rounded-lg bg-red-50 p-4 text-sm text-red-700 ring-1 ring-red-200"
+      class="m-6 rounded-lg bg-red-50 p-4 text-md text-red-700 ring-1 ring-red-200"
       role="alert"
     >
       {{ tasks.error }}
@@ -183,10 +183,10 @@ const totalTasks = computed(() => tasks.list.length)
         :class="['border-t-4', columnAccent.idea]"
       >
         <header class="flex shrink-0 items-center justify-between px-3 py-2">
-          <span class="text-xs font-semibold uppercase tracking-wider text-muted">
+          <span class="text-sm font-semibold uppercase tracking-wider text-muted">
             {{ TASK_STATUS_LABELS.idea }}
           </span>
-          <span class="text-xs text-muted">{{ colIdea.length }}</span>
+          <span class="text-sm text-muted">{{ colIdea.length }}</span>
         </header>
         <div v-if="!props.readOnly && composerOpen" class="px-2 pb-2">
           <form
@@ -198,13 +198,13 @@ const totalTasks = computed(() => tasks.list.length)
               v-model="draftTitle"
               type="text"
               placeholder="Task title"
-              class="w-full rounded border border-[color:var(--color-rule)] px-2 py-1 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+              class="w-full rounded border border-[color:var(--color-rule)] px-2 py-1 text-md outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
               @keydown.escape.prevent="cancelComposer"
             />
             <div class="mt-2 flex justify-end gap-1">
               <button
                 type="button"
-                class="rounded px-2 py-1 text-xs text-muted hover:bg-[color:var(--color-surface-2)]"
+                class="rounded px-2 py-1 text-sm text-muted hover:bg-[color:var(--color-surface-2)]"
                 @click="cancelComposer"
               >
                 Cancel
@@ -212,12 +212,12 @@ const totalTasks = computed(() => tasks.list.length)
               <button
                 type="submit"
                 :disabled="!draftTitle.trim()"
-                class="rounded bg-brand px-2 py-1 text-xs font-medium text-white transition hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-60"
+                class="rounded bg-brand px-2 py-1 text-sm font-medium text-white transition hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 Add
               </button>
             </div>
-            <p v-if="createError" class="mt-1 text-xs text-red-600">{{ createError }}</p>
+            <p v-if="createError" class="mt-1 text-sm text-red-600">{{ createError }}</p>
           </form>
         </div>
         <div class="flex min-h-12 flex-1 flex-col gap-2 px-2 pb-3">
@@ -231,7 +231,7 @@ const totalTasks = computed(() => tasks.list.length)
           />
           <p
             v-if="colIdea.length === 0"
-            class="px-1 pb-1 text-center text-xs italic text-slate-400"
+            class="px-1 pb-1 text-center text-sm italic text-slate-400"
           >
             No tasks
           </p>
@@ -244,10 +244,10 @@ const totalTasks = computed(() => tasks.list.length)
         :class="['border-t-4', columnAccent.agreed]"
       >
         <header class="flex shrink-0 items-center justify-between px-3 py-2">
-          <span class="text-xs font-semibold uppercase tracking-wider text-muted">
+          <span class="text-sm font-semibold uppercase tracking-wider text-muted">
             {{ TASK_STATUS_LABELS.agreed }}
           </span>
-          <span class="text-xs text-muted">{{ colAgreed.length }}</span>
+          <span class="text-sm text-muted">{{ colAgreed.length }}</span>
         </header>
         <div class="flex min-h-12 flex-1 flex-col gap-2 px-2 pb-3">
           <TaskCard
@@ -260,7 +260,7 @@ const totalTasks = computed(() => tasks.list.length)
           />
           <p
             v-if="colAgreed.length === 0"
-            class="px-1 pb-1 text-center text-xs italic text-slate-400"
+            class="px-1 pb-1 text-center text-sm italic text-slate-400"
           >
             No tasks
           </p>
@@ -273,10 +273,10 @@ const totalTasks = computed(() => tasks.list.length)
         :class="['border-t-4', columnAccent.in_progress]"
       >
         <header class="flex shrink-0 items-center justify-between px-3 py-2">
-          <span class="text-xs font-semibold uppercase tracking-wider text-muted">
+          <span class="text-sm font-semibold uppercase tracking-wider text-muted">
             {{ TASK_STATUS_LABELS.in_progress }}
           </span>
-          <span class="text-xs text-muted">{{ colInProgress.length }}</span>
+          <span class="text-sm text-muted">{{ colInProgress.length }}</span>
         </header>
         <div class="flex min-h-12 flex-1 flex-col gap-2 px-2 pb-3">
           <TaskCard
@@ -289,7 +289,7 @@ const totalTasks = computed(() => tasks.list.length)
           />
           <p
             v-if="colInProgress.length === 0"
-            class="px-1 pb-1 text-center text-xs italic text-slate-400"
+            class="px-1 pb-1 text-center text-sm italic text-slate-400"
           >
             No tasks
           </p>
@@ -302,10 +302,10 @@ const totalTasks = computed(() => tasks.list.length)
         :class="['border-t-4', columnAccent.review]"
       >
         <header class="flex shrink-0 items-center justify-between px-3 py-2">
-          <span class="text-xs font-semibold uppercase tracking-wider text-muted">
+          <span class="text-sm font-semibold uppercase tracking-wider text-muted">
             {{ TASK_STATUS_LABELS.review }}
           </span>
-          <span class="text-xs text-muted">{{ colReview.length }}</span>
+          <span class="text-sm text-muted">{{ colReview.length }}</span>
         </header>
         <div class="flex min-h-12 flex-1 flex-col gap-2 px-2 pb-3">
           <TaskCard
@@ -318,7 +318,7 @@ const totalTasks = computed(() => tasks.list.length)
           />
           <p
             v-if="colReview.length === 0"
-            class="px-1 pb-1 text-center text-xs italic text-slate-400"
+            class="px-1 pb-1 text-center text-sm italic text-slate-400"
           >
             No tasks
           </p>
@@ -331,10 +331,10 @@ const totalTasks = computed(() => tasks.list.length)
         :class="['border-t-4', columnAccent.done]"
       >
         <header class="flex shrink-0 items-center justify-between px-3 py-2">
-          <span class="text-xs font-semibold uppercase tracking-wider text-muted">
+          <span class="text-sm font-semibold uppercase tracking-wider text-muted">
             {{ TASK_STATUS_LABELS.done }}
           </span>
-          <span class="text-xs text-muted">{{ colDone.length }}</span>
+          <span class="text-sm text-muted">{{ colDone.length }}</span>
         </header>
         <div class="flex min-h-12 flex-1 flex-col gap-2 px-2 pb-3">
           <TaskCard
@@ -347,7 +347,7 @@ const totalTasks = computed(() => tasks.list.length)
           />
           <p
             v-if="colDone.length === 0"
-            class="px-1 pb-1 text-center text-xs italic text-slate-400"
+            class="px-1 pb-1 text-center text-sm italic text-slate-400"
           >
             No tasks
           </p>

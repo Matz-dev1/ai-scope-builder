@@ -180,7 +180,7 @@ function onCloseCreateTasks() {
       >
         <button
           type="button"
-          class="rounded px-3 py-1 text-xs font-medium transition"
+          class="rounded px-3 py-1 text-sm font-medium transition"
           :class="scope === 'shared' ? 'bg-brand text-white' : 'text-muted hover:text-ink'"
           @click="scope = 'shared'"
         >
@@ -189,7 +189,7 @@ function onCloseCreateTasks() {
         <button
           v-if="isOwner"
           type="button"
-          class="rounded px-3 py-1 text-xs font-medium transition"
+          class="rounded px-3 py-1 text-sm font-medium transition"
           :class="scope === 'private' ? 'bg-brand text-white' : 'text-muted hover:text-ink'"
           @click="scope = 'private'"
         >
@@ -201,7 +201,7 @@ function onCloseCreateTasks() {
         <button
           v-if="!readOnly && list.length > 0"
           type="button"
-          class="rounded-md border border-[color:var(--color-rule)] px-2 py-1 text-xs font-medium text-muted transition hover:border-brand hover:text-ink disabled:opacity-50"
+          class="rounded-md border border-[color:var(--color-rule)] px-2 py-1 text-sm font-medium text-muted transition hover:border-brand hover:text-ink disabled:opacity-50"
           :disabled="summarizing"
           :title="summarizeError ?? 'Ask the AI to summarize this thread'"
           @click="onSummarize"
@@ -209,7 +209,7 @@ function onCloseCreateTasks() {
           {{ summarizing ? 'Summarizing…' : 'Summarize thread' }}
         </button>
 
-        <p class="text-xs italic text-muted">
+        <p class="text-sm italic text-muted">
           <template v-if="scope === 'shared'">
             Visible to you and the {{ isOwner ? 'client' : 'freelancer' }}.
           </template>
@@ -223,16 +223,16 @@ function onCloseCreateTasks() {
       ref="threadRef"
       class="flex flex-1 flex-col gap-3 overflow-y-auto bg-[color:var(--color-surface-2)] px-5 py-4"
     >
-      <p v-if="loading && list.length === 0" class="text-sm italic text-muted">Loading…</p>
+      <p v-if="loading && list.length === 0" class="text-md italic text-muted">Loading…</p>
 
       <div
         v-else-if="list.length === 0"
         class="mesh-gradient m-auto max-w-md rounded-xl ring-1 ring-[color:var(--color-rule)] p-6 text-center shadow-lg"
       >
-        <p class="text-sm font-medium text-ink">
+        <p class="text-md font-medium text-ink">
           {{ scope === 'private' ? 'Private AI thread' : 'Shared AI thread' }}
         </p>
-        <p class="mt-1 text-xs text-muted">
+        <p class="mt-1 text-sm text-muted">
           The AI has access to this workspace's tasks, pages, and recent comments. Ask it to
           summarize the scope, point out missing details, or suggest next steps.
         </p>
@@ -240,7 +240,7 @@ function onCloseCreateTasks() {
 
       <div v-for="msg in list" :key="msg.id" class="flex gap-2">
         <span
-          class="flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
+          class="flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
           :class="msg.role === 'assistant' ? 'bg-slate-700' : 'bg-brand'"
           aria-hidden="true"
         >
@@ -248,7 +248,7 @@ function onCloseCreateTasks() {
         </span>
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-2">
-            <span class="text-xs font-semibold text-ink">{{ authorLabel(msg) }}</span>
+            <span class="text-sm font-semibold text-ink">{{ authorLabel(msg) }}</span>
             <span class="text-[10px] text-muted">{{ formatRelTime(msg.created_at) }}</span>
             <span
               v-if="isPendingAssistant(msg)"
@@ -274,7 +274,7 @@ function onCloseCreateTasks() {
           <!-- Pending placeholder = animated dots -->
           <p
             v-if="isPendingAssistant(msg)"
-            class="mt-1 inline-flex gap-1 rounded-md bg-[color:var(--color-surface)] px-3 py-2 text-sm text-muted shadow-sm ring-1 ring-[color:var(--color-rule)]"
+            class="mt-1 inline-flex gap-1 rounded-md bg-[color:var(--color-surface)] px-3 py-2 text-md text-muted shadow-sm ring-1 ring-[color:var(--color-rule)]"
           >
             <span class="size-1.5 animate-bounce rounded-full bg-slate-400" />
             <span
@@ -288,13 +288,13 @@ function onCloseCreateTasks() {
           </p>
           <p
             v-else-if="isFailedAssistant(msg)"
-            class="mt-1 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 shadow-sm ring-1 ring-red-200"
+            class="mt-1 rounded-md bg-red-50 px-3 py-2 text-md text-red-700 shadow-sm ring-1 ring-red-200"
           >
             {{ msg.error || 'AI request failed.' }}
           </p>
           <pre
             v-else
-            class="mt-1 whitespace-pre-wrap break-words rounded-md bg-[color:var(--color-surface)] px-3 py-2 font-sans text-sm text-ink shadow-sm ring-1 ring-[color:var(--color-rule)]"
+            class="mt-1 whitespace-pre-wrap break-words rounded-md bg-[color:var(--color-surface)] px-3 py-2 font-sans text-md text-ink shadow-sm ring-1 ring-[color:var(--color-rule)]"
             >{{ msg.content }}</pre
           >
 
@@ -327,7 +327,7 @@ function onCloseCreateTasks() {
       v-if="!readOnly"
       class="flex shrink-0 flex-col gap-1 border-t border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-5 py-3"
     >
-      <p v-if="sendError" class="rounded-md bg-red-50 px-2 py-1 text-xs text-red-700" role="alert">
+      <p v-if="sendError" class="rounded-md bg-red-50 px-2 py-1 text-sm text-red-700" role="alert">
         {{ sendError }}
       </p>
       <div class="flex items-end gap-2">
@@ -336,13 +336,13 @@ function onCloseCreateTasks() {
           v-model="draft"
           :placeholder="placeholder"
           rows="2"
-          class="min-h-[3rem] flex-1 resize-y rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-default disabled:opacity-60"
+          class="min-h-[3rem] flex-1 resize-y rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-3 py-2 text-md outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-default disabled:opacity-60"
           :disabled="sending"
           @keydown="onComposerKeydown"
         />
         <button
           type="button"
-          class="btn-primary shrink-0 px-4 py-2 text-sm"
+          class="btn-primary shrink-0 px-4 py-2 text-md"
           :disabled="sending || !draft.trim()"
           @click="send"
         >
@@ -356,7 +356,7 @@ function onCloseCreateTasks() {
          catch-all for any future read-only client cases). -->
     <div
       v-else
-      class="shrink-0 border-t border-[color:var(--color-rule)] bg-[color:var(--color-surface-2)] px-5 py-3 text-xs italic text-muted"
+      class="shrink-0 border-t border-[color:var(--color-rule)] bg-[color:var(--color-surface-2)] px-5 py-3 text-sm italic text-muted"
     >
       You can read this thread but not post.
     </div>

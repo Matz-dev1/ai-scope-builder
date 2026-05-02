@@ -107,11 +107,15 @@ const emit = defineEmits<{ 'update:modelValue': [value: object] }>()
 // editor stretches to fill its parent.
 const contentClass = computed(() => {
   if (props.bare) {
-    return 'page-prose flex-1 cursor-text px-0 py-0 text-base text-ink focus:outline-none'
+    // Page editor body uses text-sm (14px after the type-scale
+    // rename) — feels closest to a comfortable docs-app reading
+    // size at the page-canvas's wide measure. Headings keep their
+    // explicit sizes from the page-prose styles below.
+    return 'page-prose flex-1 cursor-text px-0 py-0 text-sm text-ink focus:outline-none'
   }
   return props.editable
-    ? 'min-h-[8rem] cursor-text px-3 py-2 text-sm text-ink focus:outline-none'
-    : 'px-3 py-2 text-sm text-ink focus:outline-none'
+    ? 'min-h-[8rem] cursor-text px-3 py-2 text-md text-ink focus:outline-none'
+    : 'px-3 py-2 text-md text-ink focus:outline-none'
 })
 
 // Outer wrapper switches between the original bordered card and a flat
@@ -792,7 +796,7 @@ function toggleOrderedList() {
 }
 
 const BTN_BASE =
-  'min-w-7 rounded px-2 py-1 text-xs text-muted transition hover:bg-[color:var(--color-surface-2)] hover:text-ink'
+  'min-w-7 rounded px-2 py-1 text-sm text-muted transition hover:bg-[color:var(--color-surface-2)] hover:text-ink'
 const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
 </script>
 
@@ -880,8 +884,8 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
       v-else
       :class="
         bare
-          ? 'flex-1 cursor-text px-0 py-0 text-base italic text-muted'
-          : 'min-h-[8rem] cursor-text px-3 py-2 text-sm italic text-muted'
+          ? 'flex-1 cursor-text px-0 py-0 text-sm italic text-muted'
+          : 'min-h-[8rem] cursor-text px-3 py-2 text-md italic text-muted'
       "
     >
       Loading editor…
@@ -943,7 +947,7 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
         </p>
         <button
           type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-[color:var(--color-surface-2)]"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
           @mousedown.prevent
           @click="applyMark('bold')"
         >
@@ -952,7 +956,7 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
         </button>
         <button
           type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-[color:var(--color-surface-2)]"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
           @mousedown.prevent
           @click="applyMark('italic')"
         >
@@ -961,7 +965,7 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
         </button>
         <button
           type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-[color:var(--color-surface-2)]"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
           @mousedown.prevent
           @click="applyMark('underline')"
         >
@@ -970,7 +974,7 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
         </button>
         <button
           type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-[color:var(--color-surface-2)]"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
           @mousedown.prevent
           @click="applyMark('strike')"
         >
@@ -979,7 +983,7 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
         </button>
         <button
           type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-[color:var(--color-surface-2)]"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
           @mousedown.prevent
           @click="applyMark('highlight')"
         >
@@ -990,7 +994,7 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
         </button>
         <button
           type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-[color:var(--color-surface-2)]"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
           @mousedown.prevent
           @click="applyMark('code')"
         >
@@ -999,7 +1003,7 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
         </button>
         <button
           type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-[color:var(--color-surface-2)]"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
           @mousedown.prevent
           @click="applyLink"
         >
@@ -1013,43 +1017,43 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
         </p>
         <button
           type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-[color:var(--color-surface-2)]"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
           @mousedown.prevent
           @click="turnInto('paragraph')"
         >
-          <span aria-hidden="true" class="w-5 text-xs">¶</span>
+          <span aria-hidden="true" class="w-5 text-sm">¶</span>
           <span>Text</span>
         </button>
         <button
           type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-[color:var(--color-surface-2)]"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
           @mousedown.prevent
           @click="turnInto('h1')"
         >
-          <span aria-hidden="true" class="w-5 text-xs font-bold">H1</span>
+          <span aria-hidden="true" class="w-5 text-sm font-bold">H1</span>
           <span>Heading 1</span>
         </button>
         <button
           type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-[color:var(--color-surface-2)]"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
           @mousedown.prevent
           @click="turnInto('h2')"
         >
-          <span aria-hidden="true" class="w-5 text-xs font-bold">H2</span>
+          <span aria-hidden="true" class="w-5 text-sm font-bold">H2</span>
           <span>Heading 2</span>
         </button>
         <button
           type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-[color:var(--color-surface-2)]"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
           @mousedown.prevent
           @click="turnInto('h3')"
         >
-          <span aria-hidden="true" class="w-5 text-xs font-bold">H3</span>
+          <span aria-hidden="true" class="w-5 text-sm font-bold">H3</span>
           <span>Heading 3</span>
         </button>
         <button
           type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-[color:var(--color-surface-2)]"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
           @mousedown.prevent
           @click="turnInto('bulletList')"
         >
@@ -1058,25 +1062,25 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
         </button>
         <button
           type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-[color:var(--color-surface-2)]"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
           @mousedown.prevent
           @click="turnInto('orderedList')"
         >
-          <span aria-hidden="true" class="w-5 text-xs">1.</span>
+          <span aria-hidden="true" class="w-5 text-sm">1.</span>
           <span>Numbered list</span>
         </button>
         <button
           type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-[color:var(--color-surface-2)]"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
           @mousedown.prevent
           @click="turnInto('taskList')"
         >
-          <span aria-hidden="true" class="w-5 text-xs">☑</span>
+          <span aria-hidden="true" class="w-5 text-sm">☑</span>
           <span>To-do list</span>
         </button>
         <button
           type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-[color:var(--color-surface-2)]"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
           @mousedown.prevent
           @click="turnInto('blockquote')"
         >
@@ -1085,7 +1089,7 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
         </button>
         <button
           type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-[color:var(--color-surface-2)]"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
           @mousedown.prevent
           @click="turnInto('codeBlock')"
         >
@@ -1099,7 +1103,7 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
         </p>
         <button
           type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-ink transition hover:bg-[color:var(--color-surface-2)]"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
           @mousedown.prevent
           @click="duplicateBlock"
         >
@@ -1108,7 +1112,7 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
         </button>
         <button
           type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-sm text-red-600 transition hover:bg-red-50"
+          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-red-600 transition hover:bg-red-50"
           @mousedown.prevent
           @click="deleteBlock"
         >

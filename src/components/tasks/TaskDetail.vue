@@ -285,7 +285,7 @@ const maxDueDate = new Date('2099-12-31')
         <header
           class="flex shrink-0 items-center justify-between border-b border-[color:var(--color-rule)] px-5 py-3"
         >
-          <p class="text-xs uppercase tracking-wider text-muted">Task</p>
+          <p class="text-sm uppercase tracking-wider text-muted">Task</p>
           <button
             type="button"
             class="rounded-md p-1.5 text-muted transition hover:bg-[color:var(--color-surface-2)] hover:text-ink"
@@ -307,7 +307,7 @@ const maxDueDate = new Date('2099-12-31')
           />
 
           <!-- Status / priority / meta -->
-          <dl class="grid grid-cols-[6rem_1fr] items-center gap-y-3 text-sm">
+          <dl class="grid grid-cols-[6rem_1fr] items-center gap-y-3 text-md">
             <dt class="text-muted">Status</dt>
             <dd class="flex flex-wrap gap-1">
               <button
@@ -315,7 +315,7 @@ const maxDueDate = new Date('2099-12-31')
                 :key="s"
                 type="button"
                 :disabled="props.readOnly"
-                class="rounded-full border px-2 py-0.5 text-xs transition disabled:cursor-not-allowed disabled:opacity-60"
+                class="rounded-full border px-2 py-0.5 text-sm transition disabled:cursor-not-allowed disabled:opacity-60"
                 :class="
                   task.status === s
                     ? 'border-brand bg-brand text-white'
@@ -334,7 +334,7 @@ const maxDueDate = new Date('2099-12-31')
                 :key="p.value"
                 type="button"
                 :disabled="props.readOnly"
-                class="flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs transition disabled:cursor-not-allowed disabled:opacity-60"
+                class="flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-sm transition disabled:cursor-not-allowed disabled:opacity-60"
                 :class="
                   task.priority === p.value
                     ? 'border-brand bg-brand/10 text-brand'
@@ -352,7 +352,7 @@ const maxDueDate = new Date('2099-12-31')
               <select
                 :value="task.assignee_id ?? ''"
                 :disabled="props.readOnly"
-                class="rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-2 py-1 text-xs text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-60"
+                class="rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-2 py-1 text-sm text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-60"
                 @change="onAssigneeChange"
               >
                 <option value="">Unassigned</option>
@@ -403,7 +403,7 @@ const maxDueDate = new Date('2099-12-31')
             </dd>
 
             <dt class="text-muted">Updated</dt>
-            <dd class="text-xs text-muted">{{ updatedRel }}</dd>
+            <dd class="text-sm text-muted">{{ updatedRel }}</dd>
           </dl>
 
           <!-- Description editor — uses the same bare/page-canvas mode
@@ -415,11 +415,11 @@ const maxDueDate = new Date('2099-12-31')
                edit and view, just the affordances disappear. -->
           <div>
             <div class="mb-2 flex items-center justify-between">
-              <p class="text-xs font-semibold uppercase tracking-wider text-muted">Description</p>
+              <p class="text-sm font-semibold uppercase tracking-wider text-muted">Description</p>
               <button
                 v-if="!props.readOnly && !descriptionEditing"
                 type="button"
-                class="text-xs font-medium text-brand transition hover:underline"
+                class="text-sm font-medium text-brand transition hover:underline"
                 @click="startEdit"
               >
                 {{ descriptionEmpty ? '+ Add' : 'Edit' }}
@@ -427,7 +427,7 @@ const maxDueDate = new Date('2099-12-31')
               <button
                 v-else-if="!props.readOnly && descriptionEditing"
                 type="button"
-                class="text-xs font-medium text-brand transition hover:underline"
+                class="text-sm font-medium text-brand transition hover:underline"
                 @click="endEdit"
               >
                 Done
@@ -456,7 +456,7 @@ const maxDueDate = new Date('2099-12-31')
             <!-- View — empty state -->
             <p
               v-else-if="descriptionEmpty"
-              class="rounded-md border border-dashed border-[color:var(--color-rule)] px-3 py-3 text-sm italic text-muted"
+              class="rounded-md border border-dashed border-[color:var(--color-rule)] px-3 py-3 text-md italic text-muted"
             >
               No description yet.
             </p>

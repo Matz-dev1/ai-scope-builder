@@ -61,10 +61,68 @@ export const useMembersStore = defineStore('members', () => {
       .slice(0, limit)
   }
 
+  /** Owner-only: change a member's role. Direct UPDATE on
+   * workspace_members; RLS enforces is_owner on writes. After the
+   * row updates, re-call loadByWorkspace so the local cache picks
+   * up the new role + the canEdit/canComment computeds in
+   * WorkspaceView re-evaluate. */
+  async function changeRole(
+    workspaceId: string,
+    userId: string,
+    role: 'editor' | 'commenter' | 'viewer',
+  ): Promise<void> {
+    const { error: err } = await supabase
+      .from('workspace_members')
+      .update({ role })
+      .eq('workspace_id', workspaceId)
+      .eq('user_id', userId)
+    if (err) throw err
+    await loadByWorkspace(workspaceId)
+  }
+
+  /** Owner-only: remove a member from the workspace. Drops their
+   * workspace_members row + (if they were invited) revokes the
+   * matching active invitation so they can't silently re-accept. */
+  async function remove(workspaceId: string, userId: string): Promise<void> {
+    // 1. Drop the membership row.
+    const { error: memErr } = await supabase
+      .from('workspace_members')
+      .delete()
+      .eq('workspace_id', workspaceId)
+      .eq('user_id', userId)
+    if (memErr) throw memErr
+    // 2. Look up the user's email so we can revoke any active
+    //    invitation (otherwise the link would still work + auto-grant
+    //    access on next click via has_workspace_access fallback).
+    const { data: prof } = await supabase
+      .from('profiles')
+      .select('email')
+      .eq('id', userId)
+      .maybeSingle()
+    if (prof?.email) {
+      await supabase
+        .from('invitations')
+        .update({ revoked_at: new Date().toISOString() })
+        .eq('workspace_id', workspaceId)
+        .eq('email', prof.email)
+        .is('revoked_at', null)
+    }
+    await loadByWorkspace(workspaceId)
+  }
+
   function reset() {
     byWorkspace.value = {}
     loading.value = false
   }
 
-  return { byWorkspace, loading, listFor, loadByWorkspace, search, reset }
+  return {
+    byWorkspace,
+    loading,
+    listFor,
+    loadByWorkspace,
+    search,
+    changeRole,
+    remove,
+    reset,
+  }
 })

@@ -24,6 +24,8 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useWorkspacesStore, type Workspace } from '@/stores/workspaces'
 import { useInvitationsStore, inviteUrl, statusOf, type Invitation } from '@/stores/invitations'
+import { useMembersStore, type WorkspaceMember } from '@/stores/members'
+import { useAuth } from '@/composables/useAuth'
 import { formatRelTime } from '@/lib/time'
 
 const props = defineProps<{
@@ -34,6 +36,8 @@ const props = defineProps<{
 const router = useRouter()
 const workspaces = useWorkspacesStore()
 const invitations = useInvitationsStore()
+const members = useMembersStore()
+const { user } = useAuth()
 
 // ---------- name ----------
 const nameDraft = ref(props.workspace.name)
@@ -95,20 +99,20 @@ async function commitUrl() {
   }
 }
 
-// ---------- invitations ----------
-onMounted(() => {
-  invitations.loadByWorkspace(props.workspace.id).catch((e) => {
-    console.error('[SettingsSection] loadByWorkspace failed', e)
+// ---------- invitations + members ----------
+function loadAll(wsId: string) {
+  invitations.loadByWorkspace(wsId).catch((e) => {
+    console.error('[SettingsSection] invitations.loadByWorkspace failed', e)
   })
-})
+  members.loadByWorkspace(wsId).catch((e) => {
+    console.error('[SettingsSection] members.loadByWorkspace failed', e)
+  })
+}
+onMounted(() => loadAll(props.workspace.id))
 watch(
   () => props.workspace.id,
   (next, prev) => {
-    if (next && next !== prev) {
-      invitations.loadByWorkspace(next).catch((e) => {
-        console.error('[SettingsSection] loadByWorkspace failed', e)
-      })
-    }
+    if (next && next !== prev) loadAll(next)
   },
 )
 
@@ -118,6 +122,80 @@ const invitationList = computed<Invitation[]>(
 
 const activeInvites = computed(() => invitationList.value.filter((i) => statusOf(i) === 'active'))
 const pastInvites = computed(() => invitationList.value.filter((i) => statusOf(i) !== 'active'))
+
+// ---------- members table ----------
+/** Members of the workspace, owner first then alphabetical. The
+ * RPC includes both accepted members (workspace_members rows) AND
+ * still-pending invitees (rows from invitations.role); the table
+ * filters down to accepted members only — pending ones already
+ * have their own row in the Invitations list above. */
+const memberRows = computed<WorkspaceMember[]>(() => {
+  const all = members.listFor(props.workspace.id)
+  // Filter out rows that came purely from invitations (no user_id
+  // means the invitee hasn't accepted yet).
+  return all
+    .filter((m) => m.user_id !== null)
+    .slice()
+    .sort((a, b) => {
+      if (a.is_owner && !b.is_owner) return -1
+      if (!a.is_owner && b.is_owner) return 1
+      const an = a.display_name?.trim() || a.email
+      const bn = b.display_name?.trim() || b.email
+      return an.localeCompare(bn)
+    })
+})
+
+type ChangeableRole = 'editor' | 'commenter' | 'viewer'
+const ROLE_OPTIONS: { value: ChangeableRole; label: string }[] = [
+  { value: 'editor', label: 'Editor' },
+  { value: 'commenter', label: 'Commenter' },
+  { value: 'viewer', label: 'Viewer' },
+]
+const memberMutating = ref<string | null>(null) // user_id currently being changed
+const memberError = ref<string | null>(null)
+
+async function onChangeRole(member: WorkspaceMember, e: Event) {
+  if (!props.isOwner) return
+  if (!member.user_id) return
+  const next = (e.target as HTMLSelectElement).value as ChangeableRole
+  memberMutating.value = member.user_id
+  memberError.value = null
+  try {
+    await members.changeRole(props.workspace.id, member.user_id, next)
+  } catch (err) {
+    memberError.value = err instanceof Error ? err.message : 'Failed to change role'
+  } finally {
+    memberMutating.value = null
+  }
+}
+
+async function onRemoveMember(member: WorkspaceMember) {
+  if (!props.isOwner) return
+  if (!member.user_id) return
+  if (member.is_owner) return // can't remove the owner
+  if (
+    !confirm(
+      `Remove ${member.display_name?.trim() || member.email} from this workspace? They will lose all access immediately.`,
+    )
+  )
+    return
+  memberMutating.value = member.user_id
+  memberError.value = null
+  try {
+    await members.remove(props.workspace.id, member.user_id)
+  } catch (err) {
+    memberError.value = err instanceof Error ? err.message : 'Failed to remove member'
+  } finally {
+    memberMutating.value = null
+  }
+}
+
+function memberLabel(m: WorkspaceMember): string {
+  return m.display_name?.trim() || m.email
+}
+function isSelf(m: WorkspaceMember): boolean {
+  return !!m.user_id && !!user.value && m.user_id === user.value.id
+}
 
 const copiedToken = ref<string | null>(null)
 let copyTimer: ReturnType<typeof setTimeout> | null = null
@@ -319,6 +397,82 @@ async function deleteWorkspace() {
             button at the bottom of the sidebar.
           </p>
         </template>
+      </section>
+
+      <!-- ===== Members ===== -->
+      <section class="mt-6 rounded-lg bg-white p-5 ring-1 ring-slate-200">
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-muted">Members</h2>
+        <p class="mt-1 text-sm text-muted">
+          People with access to this workspace. The owner can change roles or remove members;
+          everyone else can see the list but not change it.
+        </p>
+
+        <p
+          v-if="memberError"
+          class="mt-3 rounded-md bg-red-50 px-3 py-1.5 text-xs text-red-700"
+          role="alert"
+        >
+          {{ memberError }}
+        </p>
+
+        <div v-if="memberRows.length === 0" class="mt-4 text-sm italic text-muted">
+          Loading members…
+        </div>
+
+        <ul v-else class="mt-4 divide-y divide-slate-100">
+          <li
+            v-for="m in memberRows"
+            :key="m.user_id ?? m.email"
+            class="flex flex-wrap items-center gap-3 py-2"
+          >
+            <div class="min-w-0 flex-1">
+              <p class="truncate text-sm font-medium text-ink">
+                {{ memberLabel(m) }}
+                <span v-if="isSelf(m)" class="text-xs italic text-muted"> (you)</span>
+              </p>
+              <p
+                v-if="m.display_name && m.email !== m.display_name"
+                class="truncate text-xs text-muted"
+              >
+                {{ m.email }}
+              </p>
+            </div>
+
+            <!-- Owner row: just a label, never editable. The owner is the
+                 single creator-of-record; transferring ownership is a
+                 future feature. -->
+            <span
+              v-if="m.is_owner"
+              class="rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700"
+            >
+              Owner
+            </span>
+
+            <!-- Non-owner row: dropdown for role + Remove button. Both
+                 owner-only; non-owners see disabled controls. -->
+            <template v-else>
+              <select
+                :value="m.role"
+                :disabled="!isOwner || memberMutating === m.user_id"
+                class="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-60"
+                @change="onChangeRole(m, $event)"
+              >
+                <option v-for="opt in ROLE_OPTIONS" :key="opt.value" :value="opt.value">
+                  {{ opt.label }}
+                </option>
+              </select>
+              <button
+                v-if="isOwner"
+                type="button"
+                class="rounded-md border border-slate-200 px-2 py-1 text-xs text-muted transition hover:border-red-300 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+                :disabled="memberMutating === m.user_id"
+                @click="onRemoveMember(m)"
+              >
+                {{ memberMutating === m.user_id ? '…' : 'Remove' }}
+              </button>
+            </template>
+          </li>
+        </ul>
       </section>
 
       <!-- ===== Danger zone ===== -->

@@ -13,6 +13,8 @@ import type { Json } from '@/lib/types'
 import RichEditor from '@/components/ui/RichEditor.vue'
 import CommentThread from '@/components/comments/CommentThread.vue'
 import FileDropzone from '@/components/ui/FileDropzone.vue'
+import { VueDatePicker } from '@vuepic/vue-datepicker'
+import '@vuepic/vue-datepicker/dist/main.css'
 
 const props = withDefaults(
   defineProps<{
@@ -176,48 +178,32 @@ function onAssigneeChange(e: Event) {
   void setAssignee(v === '' ? null : v)
 }
 
-/** datetime-local input gives us a "YYYY-MM-DDTHH:MM" string in the
- * USER'S local timezone. We turn that into an ISO timestamp via
- * `new Date(...)` (which interprets the string as local) and store
- * the UTC ISO. Going the other way (ISO → input value) requires
- * lopping off the timezone since datetime-local is naive. */
-const dueLocal = computed<string>(() => {
-  if (!task.value?.due_at) return ''
-  const d = new Date(task.value.due_at)
-  if (isNaN(d.getTime())) return ''
-  // Pad each component so the input accepts it.
-  const pad = (n: number) => n.toString().padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+/** Due-date binding for VueDatePicker. The component prefers a Date
+ * object (or null) for v-model; we round-trip ISO ↔ Date here.
+ *
+ * We dropped the native <input type="datetime-local"> because:
+ *   1. Mid-typing an incomplete year set input.value to "" and the
+ *      change handler ate user keystrokes.
+ *   2. Chrome let users type 5-digit years.
+ *   3. Time-of-day was overkill for "due date".
+ *
+ * VueDatePicker is calendar-only here (`enable-time-picker="false"`)
+ * with `auto-apply` so a single click commits, no Save button. */
+const dueValue = computed<Date | null>({
+  get() {
+    const at = task.value?.due_at
+    if (!at) return null
+    const d = new Date(at)
+    return isNaN(d.getTime()) ? null : d
+  },
+  set(next) {
+    if (!task.value) return
+    const iso = next ? next.toISOString() : null
+    void tasks.updateField(task.value.id, { due_at: iso }).catch((err) => {
+      console.error('[task-detail] setDueAt failed:', err)
+    })
+  },
 })
-
-async function onDueChange(e: Event) {
-  if (!task.value) return
-  const raw = (e.target as HTMLInputElement).value
-  // datetime-local sets input.value to "" while the user is mid-typing
-  // an incomplete date — e.g. they've typed "20" of a 4-digit year.
-  // Treating that empty string as "user wants to clear" wipes the
-  // due_at and re-renders the input blank, eating the rest of their
-  // keystrokes. Ignore empty here; the explicit Clear button (below)
-  // is the only way to nullify the field.
-  if (!raw) return
-  const parsed = new Date(raw)
-  if (isNaN(parsed.getTime())) return
-  const iso = parsed.toISOString()
-  try {
-    await tasks.updateField(task.value.id, { due_at: iso })
-  } catch (err) {
-    console.error('[task-detail] setDueAt failed:', err)
-  }
-}
-
-async function clearDue() {
-  if (!task.value?.due_at) return
-  try {
-    await tasks.updateField(task.value.id, { due_at: null })
-  } catch (err) {
-    console.error('[task-detail] clearDue failed:', err)
-  }
-}
 
 /** Human-readable due indicator: "Overdue · 2 days ago" / "Due today"
  * / "Due in 3 days" / "Due Mar 12". Returns null when there's no
@@ -374,21 +360,22 @@ const PRIORITIES: { value: TaskPriority; label: string; class: string }[] = [
 
             <dt class="text-muted">Due date</dt>
             <dd class="flex flex-wrap items-center gap-2">
-              <input
-                type="datetime-local"
-                :value="dueLocal"
+              <!-- VueDatePicker — calendar-only (no time field), auto-
+                   apply on click, no manual typing. format="yyyy-MM-dd"
+                   matches our store shape; `placeholder` shows when
+                   nothing is set. The component renders its own
+                   clear button so the standalone Clear chip is gone. -->
+              <VueDatePicker
+                v-model="dueValue"
+                :enable-time-picker="false"
                 :disabled="props.readOnly"
-                class="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-60"
-                @change="onDueChange"
+                :clearable="!props.readOnly"
+                auto-apply
+                format="yyyy-MM-dd"
+                placeholder="Pick a date"
+                :max-date="new Date('2099-12-31')"
+                input-class-name="datepicker-input"
               />
-              <button
-                v-if="task.due_at && !props.readOnly"
-                type="button"
-                class="text-[11px] text-muted underline-offset-2 hover:text-ink hover:underline"
-                @click="clearDue"
-              >
-                Clear
-              </button>
               <span
                 v-if="dueLabel"
                 class="rounded-full px-2 py-0.5 text-[11px] font-medium"

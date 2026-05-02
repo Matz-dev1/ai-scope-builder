@@ -60,6 +60,13 @@ watch(
 )
 
 function onChildrenDragEnd() {
+  // Drop-outside guard — see PagesList.onRootsDragEnd for the full
+  // explanation. If the local list lost an item to a spill, restore
+  // from the canonical computed `children` and skip the reorder.
+  if (localChildren.value.length !== children.value.length) {
+    localChildren.value = [...children.value]
+    return
+  }
   props.actions.reorder(
     props.page.id,
     localChildren.value.map((p) => p.id),

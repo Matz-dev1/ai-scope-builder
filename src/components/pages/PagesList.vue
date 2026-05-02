@@ -72,6 +72,18 @@ watch(
 )
 
 async function onRootsDragEnd() {
+  // Drop-outside guard. vue-draggable-plus mutates `localRoots` as
+  // soon as a drag begins; if the user releases the cursor over an
+  // area outside the sortable container (the editor canvas, an
+  // empty gap, etc.), the dragged item is removed from `localRoots`
+  // but never makes it into the store — the page disappears from
+  // the UI until the section re-mounts and re-syncs from `roots`.
+  // Detect the spill by comparing counts and reset from the
+  // canonical store list. No reorder issued in that case.
+  if (localRoots.value.length !== roots.value.length) {
+    localRoots.value = [...roots.value]
+    return
+  }
   await reorder(
     null,
     localRoots.value.map((p) => p.id),

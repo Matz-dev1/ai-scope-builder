@@ -224,9 +224,13 @@ watch(
 </script>
 
 <template>
+  <!-- Wrapper background is intentionally darker than --color-surface
+       (the page canvas) so a code block reads as a stepped-deeper
+       zone, not a flat continuation of the page. slate-950 + a
+       subtle brand-tinted top edge gives the block visual weight. -->
   <NodeViewWrapper
     as="div"
-    class="my-3 overflow-hidden rounded-lg border border-slate-800 bg-slate-900 shadow-sm"
+    class="my-3 overflow-hidden rounded-lg border border-slate-800 bg-slate-950 shadow-md ring-1 ring-[color:var(--color-brand)]/10"
     :contenteditable="false"
   >
     <div ref="containerRef" />

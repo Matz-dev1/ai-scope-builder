@@ -11,7 +11,7 @@
  * can add new sections without router changes; unknown values fall back
  * to TasksSection.
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useWorkspacesStore, type Workspace } from '@/stores/workspaces'
 import { useMembersStore } from '@/stores/members'
@@ -92,12 +92,20 @@ function hasRank(min: number): boolean {
   return rank >= min
 }
 const canEdit = computed(() => hasRank(ROLE_RANK.editor))
+// canComment is the gate for the comment composer + reactions +
+// file uploads. Viewers (rank 1) fail this; everyone else passes.
+// We pass it down to TaskDetail / PreviewSection / FilesSection
+// so the UI hides the affordance instead of letting the user
+// attempt a post that RLS will reject server-side.
+const canComment = computed(() => hasRank(ROLE_RANK.commenter))
 // readOnly stays as an alias for !canEdit so existing prop names
-// keep working without a 18-file rename in this commit. Per-action
-// gates (canComment for the comment composer + reactions + file
-// uploads) are a follow-up commit; for now viewers are gated by
-// RLS only — they'll see a 403-style error on attempted post.
+// keep working without a 18-file rename in this commit.
 const readOnly = computed(() => !canEdit.value)
+
+// Provide canComment to descendants so the comment composer +
+// file uploads can hide for viewers without a 4-layer prop chain.
+// Inject via the same string key in CommentThread / FileDropzone.
+provide('asbCanComment', canComment)
 
 const id = computed(() => String(route.params.id))
 const section = computed(() => (route.params.section as string | undefined) ?? 'tasks')
@@ -306,10 +314,23 @@ watch(id, load)
           </h1>
           <div class="flex items-center gap-2">
             <span
-              v-if="!isOwner"
-              class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800"
+              v-if="!isOwner && myRole"
+              class="rounded-full px-2.5 py-0.5 text-xs font-medium"
+              :class="
+                myRole === 'editor'
+                  ? 'bg-violet-50 text-violet-800'
+                  : myRole === 'commenter'
+                    ? 'bg-emerald-50 text-emerald-800'
+                    : 'bg-slate-100 text-slate-700'
+              "
             >
-              Guest · read + comment
+              {{
+                myRole === 'editor'
+                  ? 'Editor'
+                  : myRole === 'commenter'
+                    ? 'Commenter'
+                    : 'Viewer · read-only'
+              }}
             </span>
           </div>
         </header>

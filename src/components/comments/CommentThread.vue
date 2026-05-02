@@ -1,10 +1,17 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, inject, onMounted, ref, watch, type ComputedRef } from 'vue'
 import { useCommentsStore, type CommentParentType } from '@/stores/comments'
 import { useReactionsStore } from '@/stores/reactions'
 import type { Json } from '@/lib/types'
 import CommentItem from './CommentItem.vue'
 import RichEditor from '@/components/ui/RichEditor.vue'
+
+// Provided by WorkspaceView. Hides the composer for viewers (rank 1)
+// so they don't fill out a post that RLS would reject. Default true
+// when there's no provider (e.g. CommentThread mounted in a future
+// non-workspace context) so we don't accidentally lock everyone out.
+const canComment = inject<ComputedRef<boolean> | undefined>('asbCanComment', undefined)
+const allowPost = computed(() => canComment?.value ?? true)
 
 const props = defineProps<{
   parentType: CommentParentType
@@ -161,10 +168,14 @@ async function onRemove(id: string) {
       />
     </div>
 
-    <p v-else class="text-xs italic text-muted">No comments yet. Start the thread below.</p>
+    <p v-else-if="allowPost" class="text-xs italic text-muted">
+      No comments yet. Start the thread below.
+    </p>
+    <p v-else-if="list.length === 0" class="text-xs italic text-muted">No comments yet.</p>
 
-    <!-- Composer -->
-    <div class="flex flex-col gap-2">
+    <!-- Composer — hidden for viewers (canComment === false). They
+         see the thread + reactions but no post UI. -->
+    <div v-if="allowPost" class="flex flex-col gap-2">
       <RichEditor
         ref="editorRef"
         v-model="draft"
@@ -183,5 +194,11 @@ async function onRemove(id: string) {
         </button>
       </div>
     </div>
+    <p
+      v-else
+      class="rounded-md bg-slate-50 px-3 py-2 text-xs italic text-muted ring-1 ring-slate-200"
+    >
+      You have read-only access to this workspace. Ask the owner for commenter access to post.
+    </p>
   </section>
 </template>

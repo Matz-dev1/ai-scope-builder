@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, inject, onMounted, ref, watch, type ComputedRef } from 'vue'
 import { useFilesStore, type FileParentType, type FileRecord } from '@/stores/files'
 
 const props = defineProps<{
@@ -9,6 +9,12 @@ const props = defineProps<{
 }>()
 
 const files = useFilesStore()
+
+// Provided by WorkspaceView. Hides the upload affordance for
+// viewers (rank 1 — they can't upload because RLS files-insert
+// policy requires can_comment). Default true if no provider.
+const canComment = inject<ComputedRef<boolean> | undefined>('asbCanComment', undefined)
+const allowUpload = computed(() => canComment?.value ?? true)
 
 // Inline computed so the binding tracks props.parentType /
 // .parentId reactively. files.listFor() captures its arguments at
@@ -211,7 +217,10 @@ const hasFiles = computed(() => list.value.length > 0)
     </ul>
 
     <!-- Dropzone -->
+    <!-- Upload UI — hidden for viewers (canComment === false). They
+         see attached files in the list above but no upload zone. -->
     <label
+      v-if="allowUpload"
       class="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed px-4 py-6 text-center transition"
       :class="
         dragOver
@@ -230,6 +239,8 @@ const hasFiles = computed(() => list.value.length > 0)
       <span class="text-xs">Images, video, audio, anything else.</span>
     </label>
 
-    <p v-if="uploadError" class="text-sm text-red-600" role="alert">{{ uploadError }}</p>
+    <p v-if="uploadError && allowUpload" class="text-sm text-red-600" role="alert">
+      {{ uploadError }}
+    </p>
   </section>
 </template>

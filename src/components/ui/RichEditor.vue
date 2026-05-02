@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, provide, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
 import { useEditor, EditorContent, VueNodeViewRenderer, type NodeViewProps } from '@tiptap/vue-3'
 import type { Component } from 'vue'
 import StarterKit from '@tiptap/starter-kit'
@@ -732,7 +732,27 @@ function deleteBlock() {
   closeBlockMenu()
 }
 
+// Hide the floating DragHandle + 3-dot menu on touch devices —
+// they're hover-anchored affordances that have no fingertip
+// equivalent, and the underlying drag-drop reordering doesn't
+// fire from touch events. matchMedia is used directly (instead
+// of via TouchHint) because the visibility decision lives in the
+// editor template; reactive so plugging in a mouse mid-session
+// or rotating into a tablet's keyboard mode brings it back.
+const isCoarsePointer = ref(false)
+let pointerMQ: MediaQueryList | null = null
+function onPointerMatch(e: MediaQueryListEvent | MediaQueryList) {
+  isCoarsePointer.value = e.matches
+}
+onMounted(() => {
+  if (typeof window === 'undefined' || !window.matchMedia) return
+  pointerMQ = window.matchMedia('(pointer: coarse)')
+  isCoarsePointer.value = pointerMQ.matches
+  pointerMQ.addEventListener('change', onPointerMatch)
+})
+
 onBeforeUnmount(() => {
+  if (pointerMQ) pointerMQ.removeEventListener('change', onPointerMatch)
   closeBlockMenu()
   editor.value?.destroy()
 })
@@ -872,9 +892,14 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
          buttons sit in the same gutter slot per block. The drag
          handle has the cursor-grab affordance; the menu button
          stops mousedown propagation so clicking it doesn't kick off
-         a drag. Only mounted when editable + bare. -->
+         a drag. Only mounted when editable + bare AND the device
+         has a fine pointer (mouse). On touch the handle is
+         unreachable (no hover to reveal, drag-drop reordering
+         doesn't fire from touch events) — the slash menu is the
+         touch-accessible alternative for everything the handle
+         provides. -->
     <DragHandle
-      v-if="bare && editor && editor.isEditable"
+      v-if="bare && editor && editor.isEditable && !isCoarsePointer"
       :editor="editor"
       :on-node-change="onDragNodeChange"
       class="z-30 flex items-center gap-0.5"

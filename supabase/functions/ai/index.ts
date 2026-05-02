@@ -297,14 +297,16 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: message }, status)
   }
 
-  // ----- 5. Build workspace context (chat only — summarize stays focused) -----
+  // ----- 5. Build workspace context -----
+  // Used by chat directly. Summarize ALSO pulls it now as a safety
+  // net — without it, summarizing a thin thread (only one or two
+  // messages) often returned no content because Gemini had nothing
+  // to anchor to. Worst case the extra context gets ignored.
   let context = ''
-  if (mode === 'chat') {
-    try {
-      context = await buildWorkspaceContext(service, ws, scope)
-    } catch (err: any) {
-      return failAssistant(`Failed to build context: ${err?.message ?? 'unknown'}`)
-    }
+  try {
+    context = await buildWorkspaceContext(service, ws, scope)
+  } catch (err: any) {
+    return failAssistant(`Failed to build context: ${err?.message ?? 'unknown'}`)
   }
 
   // ----- 6. Build conversation history (current scope, oldest first) -----
@@ -335,16 +337,18 @@ Deno.serve(async (req) => {
   // the model something to summarize even if it's just "nothing
   // yet" — otherwise the model returns no content at all.
   if (mode === 'summarize') {
-    if (historyTurns.length === 0) {
-      historyTurns.push({
-        role: 'user',
-        content: 'There are no prior messages in this thread yet.',
-      })
-    }
+    // Single synthetic user turn at the very end, regardless of
+    // whether the thread had prior messages. Two consecutive user
+    // turns can confuse Gemini into producing no content; collapsing
+    // to one + the system prompt's "always summarize" rule keeps
+    // the model engaged. Empty-thread case is handled by mentioning
+    // the message count inside the directive itself.
     historyTurns.push({
       role: 'user',
       content:
-        'Summarize the conversation above now. Reply with the summary directly — no preamble.',
+        historyTurns.length === 0
+          ? 'The thread has no prior messages yet. Briefly note that, then suggest 2–3 questions the user could open the conversation with based on the workspace context above.'
+          : 'Summarize the conversation above now. Reply with the summary directly — no preamble.',
     })
   }
 
@@ -357,7 +361,7 @@ Deno.serve(async (req) => {
   // load at ~5–10 updates per typical answer.
   const systemPrompt =
     mode === 'summarize'
-      ? buildSummarizePrompt(scope, ws.name)
+      ? buildSummarizePrompt(scope, ws.name, context)
       : buildSystemPrompt(scope, ws.name, context)
 
   const FLUSH_INTERVAL_MS = 150
@@ -399,10 +403,23 @@ Deno.serve(async (req) => {
   }
 
   try {
-    await callGeminiStream(systemPrompt, historyTurns, (delta) => {
-      accumulated += delta
-      maybeFlush()
-    })
+    if (mode === 'summarize') {
+      // Summarize bypasses streaming. Two reasons:
+      //   1. Some prompt+thread shapes returned an empty SSE stream
+      //      from Gemini (no events at all, no finishReason). The
+      //      synchronous endpoint doesn't have that failure mode.
+      //   2. Summaries are short and one-shot — token-by-token
+      //      reveal isn't a meaningful UX win the way it is for
+      //      a long chat answer.
+      // Status flow is identical to streaming from the UI's pov:
+      // pending → (filled in below) → complete via the final UPDATE.
+      accumulated = await callGemini(systemPrompt, historyTurns)
+    } else {
+      await callGeminiStream(systemPrompt, historyTurns, (delta) => {
+        accumulated += delta
+        maybeFlush()
+      })
+    }
   } catch (err: any) {
     return failAssistant(`Gemini call failed: ${err?.message ?? 'unknown'}`)
   }
@@ -480,7 +497,11 @@ function buildSystemPrompt(
  * the data — workspace context isn't included, since the user is
  * asking about what was discussed, not what's in the workspace.
  */
-function buildSummarizePrompt(scope: 'shared' | 'private', workspaceName: string): string {
+function buildSummarizePrompt(
+  scope: 'shared' | 'private',
+  workspaceName: string,
+  context: string,
+): string {
   const role =
     scope === 'private'
       ? `You are summarizing the freelancer's private AI thread for the workspace "${workspaceName}".`
@@ -489,7 +510,7 @@ function buildSummarizePrompt(scope: 'shared' | 'private', workspaceName: string
   return [
     role,
     '',
-    'Always produce a summary, never refuse. If the conversation is short or has nothing concrete to summarize, say "Nothing concrete to summarize yet — the thread has only [N] message(s)" and list whatever points were raised.',
+    'Always produce a summary, never refuse. If the conversation is short or has nothing concrete to summarize, say "Nothing concrete to summarize yet — the thread has only [N] message(s)" and list whatever points were raised. You can also reference the workspace context below for grounding.',
     '',
     'Output a compact summary of the conversation so far. Cover, in this order:',
     '1. Decisions or conclusions reached (bullet list).',
@@ -497,6 +518,10 @@ function buildSummarizePrompt(scope: 'shared' | 'private', workspaceName: string
     '3. Concrete next steps (bullet list, imperative voice).',
     '',
     'Keep the summary under 200 words. If a section has no content, omit it. Do not start with prose like "Here is a summary"; jump straight into the bullets.',
+    '',
+    '--- WORKSPACE CONTEXT (for grounding only) ---',
+    context,
+    '--- END WORKSPACE CONTEXT ---',
   ].join('\n')
 }
 
@@ -807,10 +832,18 @@ async function callGeminiStream(
   }
 
   if (!accumulated) {
+    // Surface as much detail as we can — the empty-content case is
+    // the worst to debug otherwise. Includes the last few raw SSE
+    // events from the buffer so safety blocks / promptFeedback
+    // entries are visible in function logs.
+    console.error('[ai] empty stream', {
+      lastFinishReason,
+      bufferTail: buffer.slice(-500),
+    })
     throw new Error(
       lastFinishReason
         ? `Gemini returned no content (finishReason=${lastFinishReason})`
-        : 'Gemini returned no content',
+        : 'Gemini returned no content (no events received)',
     )
   }
   return accumulated

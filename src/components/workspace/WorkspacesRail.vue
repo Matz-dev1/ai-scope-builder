@@ -3,14 +3,18 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useWorkspacesStore } from '@/stores/workspaces'
 import { useAuth } from '@/composables/useAuth'
-import { useNotificationsRealtime } from '@/composables/useNotificationsRealtime'
 import NewWorkspaceModal from '@/components/workspace/NewWorkspaceModal.vue'
 import NotificationsBell from '@/components/workspace/NotificationsBell.vue'
 
-// User-scoped notifications channel — opens once when the rail
-// mounts, tears down on unmount, resubscribes if the signed-in
-// user changes. The bell itself reads from the store, no props.
-useNotificationsRealtime()
+// `mobile`: rendered inside WorkspaceView's mobile drawer. Switches
+// from a vertical 56px rail to a full-width row of chips.
+//
+// Note: useNotificationsRealtime is mounted ONCE in WorkspaceView,
+// not here. WorkspacesRail can be rendered twice on mobile (once
+// hidden md:flex, once inside the open drawer); subscribing per
+// instance would create duplicate channels. The bell reads from
+// the same store either way.
+withDefaults(defineProps<{ mobile?: boolean }>(), { mobile: false })
 
 const router = useRouter()
 const route = useRoute()
@@ -82,9 +86,17 @@ async function onSignOut() {
 
 <template>
   <!-- Workspaces rail. Same dark surface as the SectionsSidebar so
-       the entire left strip reads as one cohesive dev-tool panel. -->
+       the entire left strip reads as one cohesive dev-tool panel.
+       In `mobile` mode the layout switches to a horizontal row
+       (drawer-friendly); the rail's footer (bell + user + sign out)
+       stacks below the chips so it's still reachable. -->
   <aside
-    class="flex h-full w-14 shrink-0 flex-col items-center bg-[color:var(--color-surface-dark)] py-2.5 text-white"
+    class="flex bg-[color:var(--color-surface-dark)] text-white"
+    :class="
+      mobile
+        ? 'w-full flex-col items-stretch gap-2 px-3 py-3'
+        : 'h-full w-14 shrink-0 flex-col items-center py-2.5'
+    "
   >
     <!-- Brand mark + Home link. The dot is a brand→accent gradient
          when the user is on the home view, just a flat brand chip
@@ -102,10 +114,15 @@ async function onSignOut() {
       />
     </RouterLink>
 
-    <hr class="mb-2.5 w-6 border-white/10" aria-hidden="true" />
+    <hr class="mb-2.5 w-6 border-white/10" :class="mobile && 'self-center'" aria-hidden="true" />
 
-    <!-- Workspace chips -->
-    <ul class="flex flex-1 flex-col items-center gap-1.5 overflow-y-auto">
+    <!-- Workspace chips. Vertical column on desktop; wrapping row on mobile. -->
+    <ul
+      class="flex gap-1.5"
+      :class="
+        mobile ? 'flex-row flex-wrap items-center' : 'flex-1 flex-col items-center overflow-y-auto'
+      "
+    >
       <li v-for="ws in workspaces.list" :key="ws.id">
         <button
           type="button"
@@ -136,7 +153,10 @@ async function onSignOut() {
     </ul>
 
     <!-- Footer: notifications bell + user + sign out -->
-    <div class="mt-2 flex flex-col items-center gap-1.5">
+    <div
+      class="mt-2 flex gap-1.5"
+      :class="mobile ? 'flex-row items-center justify-end' : 'flex-col items-center'"
+    >
       <NotificationsBell />
       <span
         class="flex size-7 items-center justify-center rounded-full bg-white/8 text-[10px] font-semibold"

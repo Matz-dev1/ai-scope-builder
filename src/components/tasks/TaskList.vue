@@ -165,11 +165,16 @@ const totalTasks = computed(() => tasks.list.length)
       {{ tasks.error }}
     </div>
 
-    <!-- Kanban — five static sections, no drag bindings. -->
-    <div v-else class="grid min-h-0 flex-1 grid-cols-5 gap-3 overflow-x-auto px-6 py-4">
+    <!-- Kanban — five static sections, no drag bindings.
+         At <md the columns stack vertically (single-column scroll);
+         at md+ the original five-column horizontal layout. -->
+    <div
+      v-else
+      class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 py-4 md:grid md:grid-cols-5 md:gap-3 md:overflow-x-auto md:overflow-y-hidden md:px-6"
+    >
       <!-- Idea -->
       <section
-        class="flex min-w-[14rem] flex-col rounded-lg bg-slate-100/70 ring-1 ring-slate-200"
+        class="flex flex-col rounded-lg bg-slate-100/70 ring-1 ring-slate-200 md:min-w-[14rem]"
         :class="['border-t-4', columnAccent.idea]"
       >
         <header class="flex shrink-0 items-center justify-between px-3 py-2">
@@ -230,7 +235,7 @@ const totalTasks = computed(() => tasks.list.length)
 
       <!-- Agreed -->
       <section
-        class="flex min-w-[14rem] flex-col rounded-lg bg-slate-100/70 ring-1 ring-slate-200"
+        class="flex flex-col rounded-lg bg-slate-100/70 ring-1 ring-slate-200 md:min-w-[14rem]"
         :class="['border-t-4', columnAccent.agreed]"
       >
         <header class="flex shrink-0 items-center justify-between px-3 py-2">
@@ -259,7 +264,7 @@ const totalTasks = computed(() => tasks.list.length)
 
       <!-- In progress -->
       <section
-        class="flex min-w-[14rem] flex-col rounded-lg bg-slate-100/70 ring-1 ring-slate-200"
+        class="flex flex-col rounded-lg bg-slate-100/70 ring-1 ring-slate-200 md:min-w-[14rem]"
         :class="['border-t-4', columnAccent.in_progress]"
       >
         <header class="flex shrink-0 items-center justify-between px-3 py-2">
@@ -288,7 +293,7 @@ const totalTasks = computed(() => tasks.list.length)
 
       <!-- Review -->
       <section
-        class="flex min-w-[14rem] flex-col rounded-lg bg-slate-100/70 ring-1 ring-slate-200"
+        class="flex flex-col rounded-lg bg-slate-100/70 ring-1 ring-slate-200 md:min-w-[14rem]"
         :class="['border-t-4', columnAccent.review]"
       >
         <header class="flex shrink-0 items-center justify-between px-3 py-2">
@@ -317,7 +322,7 @@ const totalTasks = computed(() => tasks.list.length)
 
       <!-- Done -->
       <section
-        class="flex min-w-[14rem] flex-col rounded-lg bg-slate-100/70 ring-1 ring-slate-200"
+        class="flex flex-col rounded-lg bg-slate-100/70 ring-1 ring-slate-200 md:min-w-[14rem]"
         :class="['border-t-4', columnAccent.done]"
       >
         <header class="flex shrink-0 items-center justify-between px-3 py-2">

@@ -152,13 +152,16 @@ const visible = computed(() => notifications.list)
       </span>
     </button>
 
-    <!-- Popover. Anchored to the rail's right edge, floating above
-         everything else. Uses absolute positioning relative to the
-         outer .relative wrapper. -->
+    <!-- Popover. Two layouts depending on screen size:
+         - Desktop (md+): floats next to the rail's right edge.
+         - Mobile: pinned to the bottom of the viewport, full-width
+           minus a small inset, since the rail lives inside an
+           overlay drawer and absolute-relative positioning to it
+           would clip. -->
     <div
       v-if="open"
       data-notifications-popover="true"
-      class="fixed bottom-12 left-14 z-50 w-80 max-w-[90vw] rounded-lg bg-white text-ink shadow-2xl ring-1 ring-slate-200"
+      class="fixed inset-x-2 bottom-2 z-50 max-w-[96vw] rounded-lg bg-white text-ink shadow-2xl ring-1 ring-slate-200 md:inset-x-auto md:bottom-12 md:left-14 md:w-80 md:max-w-[90vw]"
       role="menu"
     >
       <header class="flex items-center justify-between border-b border-slate-200 px-3 py-2">

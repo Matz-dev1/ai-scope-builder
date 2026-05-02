@@ -31,6 +31,7 @@ import { useSnapshotsStore, type Snapshot } from '@/stores/snapshots'
 import { useCommentsStore } from '@/stores/comments'
 import { formatRelTime } from '@/lib/time'
 import CommentThread from '@/components/comments/CommentThread.vue'
+import TouchHint from '@/components/ui/TouchHint.vue'
 
 const props = defineProps<{
   workspace: Workspace
@@ -518,6 +519,16 @@ async function deleteSnapshot(snap: Snapshot) {
         Show resolved
       </label>
     </header>
+
+    <!-- Touch-only callout when the user picks Region mode. The
+         drag handlers are mouse-event-based so region drawing
+         doesn't work on touch — point pins (single tap) still
+         work fine. -->
+    <div v-if="mode === 'region'" class="px-4 pt-2 md:hidden">
+      <TouchHint
+        message="Region drawing works best on desktop. On touch, use Pin mode (single tap)."
+      />
+    </div>
 
     <!-- Empty state: no snapshots yet -->
     <div

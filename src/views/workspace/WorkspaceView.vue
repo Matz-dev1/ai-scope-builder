@@ -17,6 +17,7 @@ import { useWorkspacesStore, type Workspace } from '@/stores/workspaces'
 import { useMembersStore } from '@/stores/members'
 import { useAuth } from '@/composables/useAuth'
 import { useWorkspaceRealtime } from '@/composables/useWorkspaceRealtime'
+import { useNotificationsRealtime } from '@/composables/useNotificationsRealtime'
 import WorkspacesRail from '@/components/workspace/WorkspacesRail.vue'
 import SectionsSidebar from '@/components/workspace/SectionsSidebar.vue'
 import InvitationsModal from '@/components/workspace/InvitationsModal.vue'
@@ -111,6 +112,11 @@ const workspace = computed<Workspace | null>(
 const realtimeWorkspaceId = computed(() => workspace.value?.id ?? null)
 useWorkspaceRealtime(realtimeWorkspaceId)
 
+// User-scoped notifications channel. Mounted here (not in
+// WorkspacesRail) so the drawer/desktop dual-render of the rail
+// doesn't create duplicate subscriptions.
+useNotificationsRealtime()
+
 async function load() {
   loading.value = true
   notFound.value = false
@@ -151,6 +157,25 @@ function onCloseTask() {
   })
 }
 
+// ----- mobile drawer -----
+// At <md the rail + sidebar are hidden by default; the hamburger
+// in the top header opens an overlay drawer containing both.
+// Auto-closes on section switch (watching `section`) so the user
+// doesn't have to manually dismiss it after picking a section.
+const drawerOpen = ref(false)
+function openDrawer() {
+  drawerOpen.value = true
+}
+function closeDrawer() {
+  drawerOpen.value = false
+}
+watch(section, () => {
+  drawerOpen.value = false
+})
+watch(id, () => {
+  drawerOpen.value = false
+})
+
 const signingOut = ref(false)
 async function onSignOut() {
   if (signingOut.value) return
@@ -170,8 +195,60 @@ watch(id, load)
 
 <template>
   <div class="flex h-screen bg-slate-50">
-    <!-- Workspaces rail (always visible, even during loading) -->
-    <WorkspacesRail />
+    <!-- Mobile-only top bar with hamburger. Hidden at md+. -->
+    <div
+      class="fixed inset-x-0 top-0 z-30 flex h-12 items-center justify-between border-b border-slate-200 bg-[color:var(--color-surface-dark)] px-3 text-white md:hidden"
+    >
+      <button
+        type="button"
+        class="flex size-8 items-center justify-center rounded-md hover:bg-white/10"
+        aria-label="Open navigation"
+        @click="openDrawer"
+      >
+        <span aria-hidden="true">☰</span>
+      </button>
+      <p class="truncate text-sm font-semibold">
+        {{ workspace?.name ?? 'AI Scope Builder' }}
+      </p>
+      <span class="size-8" aria-hidden="true" />
+    </div>
+
+    <!-- Mobile drawer overlay — rail + sidebar stacked. Renders the
+         same components, just inside a different shell. -->
+    <div
+      v-if="drawerOpen"
+      class="fixed inset-0 z-40 flex md:hidden"
+      role="dialog"
+      aria-modal="true"
+      @click.self="closeDrawer"
+    >
+      <div class="absolute inset-0 bg-slate-900/50" @click="closeDrawer" />
+      <div
+        class="relative z-10 flex h-full w-72 max-w-[85vw] flex-col bg-[color:var(--color-surface-dark)] text-white shadow-xl"
+        @click.stop
+      >
+        <button
+          type="button"
+          class="absolute right-2 top-2 z-10 flex size-7 items-center justify-center rounded-md text-white/70 hover:bg-white/10 hover:text-white"
+          aria-label="Close navigation"
+          @click="closeDrawer"
+        >
+          ×
+        </button>
+        <WorkspacesRail mobile />
+        <div v-if="workspace" class="flex-1 overflow-y-auto border-t border-white/10">
+          <SectionsSidebar
+            :workspace="workspace"
+            :is-owner="isOwner"
+            mobile
+            @open-invitations="invitationsOpen = true"
+          />
+        </div>
+      </div>
+    </div>
+
+    <!-- Workspaces rail (desktop only). -->
+    <WorkspacesRail class="hidden md:flex" />
 
     <!-- Loading the active workspace -->
     <div v-if="loading" class="flex flex-1 items-center justify-center text-sm text-muted">
@@ -207,13 +284,18 @@ watch(id, load)
 
     <!-- Shell -->
     <template v-else-if="workspace">
+      <!-- Sections sidebar — hidden on mobile (lives in the drawer instead). -->
       <SectionsSidebar
         :workspace="workspace"
         :is-owner="isOwner"
+        class="hidden md:flex"
         @open-invitations="invitationsOpen = true"
       />
 
-      <main class="flex min-w-0 flex-1 flex-col">
+      <!-- Main panel. pt-12 reserves space for the mobile top bar; on md+
+           the top bar is hidden so the padding is harmless (the rail and
+           sidebar take over the left side). -->
+      <main class="flex min-w-0 flex-1 flex-col pt-12 md:pt-0">
         <!-- Top bar shows section title + guest indicator. The big
              workspace name lives in the SectionsSidebar header. -->
         <header

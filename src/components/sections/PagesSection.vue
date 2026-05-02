@@ -41,6 +41,14 @@ function selectPage(id: string) {
   })
 }
 
+function clearPage() {
+  router.replace({
+    name: 'workspace-section',
+    params: { id: props.workspaceId, section: 'pages' },
+    query: {},
+  })
+}
+
 // Auto-select the first page once the store list is populated and
 // nothing is currently selected. Also re-runs if the active page gets
 // deleted out from under us (id no longer in the list).
@@ -56,23 +64,36 @@ watch(
 </script>
 
 <template>
+  <!-- At <md, render either the list OR the editor, not both. The
+       list selects a page; the editor shows a back button to return
+       to the list. At md+ the original two-pane layout. -->
   <div class="flex min-h-0 flex-1">
     <PagesList
       :workspace-id="workspaceId"
       :active-page-id="activePageId"
       :read-only="readOnly"
+      :class="activePageId ? 'hidden md:flex' : 'flex'"
       @select="selectPage"
       @created="selectPage"
     />
 
-    <PageEditor
+    <div
       v-if="activePageId"
-      :page-id="activePageId"
-      :workspace-id="workspaceId"
-      :read-only="readOnly"
-    />
+      class="flex min-w-0 flex-1 flex-col"
+      :class="!activePageId && 'hidden md:flex'"
+    >
+      <button
+        type="button"
+        class="flex shrink-0 items-center gap-1 border-b border-slate-200 bg-white px-3 py-2 text-xs font-medium text-muted hover:text-ink md:hidden"
+        @click="clearPage"
+      >
+        <span aria-hidden="true">←</span>
+        Back to pages
+      </button>
+      <PageEditor :page-id="activePageId" :workspace-id="workspaceId" :read-only="readOnly" />
+    </div>
 
-    <div v-else class="flex flex-1 items-center justify-center text-sm italic text-muted">
+    <div v-else class="hidden flex-1 items-center justify-center text-sm italic text-muted md:flex">
       <template v-if="pages.loading">Loading pages…</template>
       <template v-else-if="readOnly">No pages have been shared yet.</template>
       <template v-else>Create a page from the left to get started.</template>

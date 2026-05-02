@@ -3,10 +3,17 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { Workspace } from '@/stores/workspaces'
 
-const props = defineProps<{
-  workspace: Workspace
-  isOwner: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    workspace: Workspace
+    isOwner: boolean
+    /** Rendered inside WorkspaceView's mobile drawer. Drops the
+     * shrink-0 + h-full and lets the parent control sizing so the
+     * sidebar doesn't fight the drawer's flex-1 layout. */
+    mobile?: boolean
+  }>(),
+  { mobile: false },
+)
 const emit = defineEmits<{
   'open-invitations': []
 }>()
@@ -47,7 +54,8 @@ function selectSection(key: string) {
        whole left strip a dev-tool feel (Linear / Cursor / VS Code).
        Content stays light for readability. -->
   <aside
-    class="flex h-full w-56 shrink-0 flex-col bg-[color:var(--color-surface-dark)] text-[color:var(--color-ink-on-dark)]"
+    class="flex flex-col bg-[color:var(--color-surface-dark)] text-[color:var(--color-ink-on-dark)]"
+    :class="mobile ? 'w-full' : 'h-full w-56 shrink-0'"
   >
     <!-- Workspace header -->
     <header class="flex shrink-0 flex-col gap-0.5 border-b rule-on-dark px-3 py-3">

@@ -203,16 +203,49 @@ Deno.serve(async (req) => {
         content: m.content,
       }))
 
+    // Also pull workspace context as a safety net so the model has
+    // something to ground tasks in even when the discussion is thin.
+    let context = ''
+    try {
+      context = await buildWorkspaceContext(service, ws, scope)
+    } catch {
+      // Best-effort — if context build fails, the discussion alone
+      // still has to carry the prompt.
+    }
+
     const sysPrompt = [
-      `You are an assistant that proposes a concrete task list based on a chat discussion in the workspace "${ws.name}".`,
-      'Propose 3 to 7 actionable, well-scoped tasks. Each task has a short imperative title (e.g. "Add password reset flow") and a 1–2 sentence description.',
-      'Output ONLY valid JSON in this exact shape, with no surrounding prose, no code fences, and no comments:',
-      '{ "tasks": [{ "title": "...", "description": "..." }] }',
+      `You generate task lists for the workspace "${ws.name}".`,
+      'Output rules (strict):',
+      '  - Reply with ONLY a JSON object, no prose before or after, no code fences, no comments.',
+      '  - Always reply, even if the discussion is thin — extrapolate or use the workspace context.',
+      '  - Never refuse. If you have nothing specific, output a single placeholder task with title "Add more detail to the discussion" and a description explaining what context would help.',
+      '',
+      'JSON shape:',
+      '{ "tasks": [{ "title": "Imperative short title", "description": "1-2 sentence detail" }] }',
+      '',
+      'Aim for 3–7 well-scoped, actionable tasks based on the conversation below.',
+      '',
+      '--- WORKSPACE CONTEXT ---',
+      context || '(no workspace context available)',
+      '--- END WORKSPACE CONTEXT ---',
     ].join('\n')
+
+    // Append a final user turn so the model sees a clear directive
+    // at the most recent position. Without this, Gemini often
+    // continues the conversation as if it were the assistant's
+    // turn — refusing or rambling instead of generating JSON.
+    const turnsForGemini: ChatTurn[] = [
+      ...(slice as ChatTurn[]),
+      {
+        role: 'user',
+        content:
+          'Based on the discussion above, output the task list as JSON now. Reply with the JSON object only.',
+      },
+    ]
 
     let raw: string
     try {
-      raw = await callGemini(sysPrompt, slice as ChatTurn[])
+      raw = await callGemini(sysPrompt, turnsForGemini)
     } catch (err: any) {
       return jsonResponse({ error: `Gemini call failed: ${err?.message ?? 'unknown'}` }, 500)
     }
@@ -292,15 +325,26 @@ Deno.serve(async (req) => {
       content: m.content,
     }))
 
-  // For summarize mode, we need to nudge the model with a final user
-  // turn that asks for the summary — Gemini won't answer cleanly to
-  // an empty trailing slot. Append a synthetic "Summarize this thread"
-  // user turn at the end of history.
+  // For summarize mode, append a synthetic user turn so Gemini sees
+  // a clear directive at the most recent slot. Without it the
+  // contents end with an assistant message and the model often
+  // treats the next slot as "continue the chat" instead of
+  // "produce the summary I was given as a system instruction".
+  // Also handle the empty-thread edge case (only the just-inserted
+  // pending placeholder exists, so historyTurns is []) by giving
+  // the model something to summarize even if it's just "nothing
+  // yet" — otherwise the model returns no content at all.
   if (mode === 'summarize') {
+    if (historyTurns.length === 0) {
+      historyTurns.push({
+        role: 'user',
+        content: 'There are no prior messages in this thread yet.',
+      })
+    }
     historyTurns.push({
       role: 'user',
       content:
-        'Summarize this conversation so far. Focus on decisions made, open questions, and next steps. Use bullets when listing more than 3 items.',
+        'Summarize the conversation above now. Reply with the summary directly — no preamble.',
     })
   }
 
@@ -444,6 +488,8 @@ function buildSummarizePrompt(scope: 'shared' | 'private', workspaceName: string
 
   return [
     role,
+    '',
+    'Always produce a summary, never refuse. If the conversation is short or has nothing concrete to summarize, say "Nothing concrete to summarize yet — the thread has only [N] message(s)" and list whatever points were raised.',
     '',
     'Output a compact summary of the conversation so far. Cover, in this order:',
     '1. Decisions or conclusions reached (bullet list).',

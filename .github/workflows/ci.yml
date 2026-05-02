@@ -1,0 +1,93 @@
+# Continuous integration for ai-scope-builder.
+#
+# Runs on every push to main and on every PR. Three independent
+# jobs (lint / build / test) so a flake in one doesn't block
+# information from the others.
+#
+# Tests hit the live Supabase project (`nsjdowphtkloaqbrkaav`) via
+# the same harness as `npm run test:run` locally — see
+# tests/helpers/fixtures.ts. Required GitHub repository secrets:
+#
+#   SUPABASE_SERVICE_ROLE_KEY   — service-role key from the
+#                                  Supabase dashboard. Bypasses
+#                                  ALL RLS — treat like a root
+#                                  password.
+#   TEST_USER_PASSWORD          — any strong string. Used to
+#                                  create + sign in throwaway
+#                                  test users.
+#   VITE_SUPABASE_URL           — public project URL (also fine
+#                                  to commit but kept as a secret
+#                                  for environment parity).
+#   VITE_SUPABASE_ANON_KEY      — public anon key.
+#
+# Add these in Settings → Secrets and variables → Actions.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Cancel in-progress runs on the same branch when a new commit
+# lands. Saves CI minutes on rapid-fire pushes.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint + format check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run lint
+      - run: npx prettier --check .
+
+  build:
+    name: Typecheck + build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+        env:
+          # Build needs the public env vars baked in. Anon key only —
+          # never the service-role key. These can land in the bundle
+          # without harm; they're already public per Supabase's design.
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+
+  test:
+    name: RLS boundary tests
+    runs-on: ubuntu-latest
+    # Don't gate the merge on the test job if the secrets are missing
+    # (e.g. for a fork PR where secrets aren't injected). The lint +
+    # build jobs are required gates; this one is informational unless
+    # secrets are configured.
+    continue-on-error: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - name: Run RLS tests against hosted Supabase
+        run: npm run test:run
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}

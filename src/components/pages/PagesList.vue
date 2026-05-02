@@ -72,22 +72,33 @@ watch(
 )
 
 async function onRootsDragEnd() {
-  // Drop-outside guard. vue-draggable-plus mutates `localRoots` as
-  // soon as a drag begins; if the user releases the cursor over an
-  // area outside the sortable container (the editor canvas, an
-  // empty gap, etc.), the dragged item is removed from `localRoots`
-  // but never makes it into the store — the page disappears from
-  // the UI until the section re-mounts and re-syncs from `roots`.
-  // Detect the spill by comparing counts and reset from the
-  // canonical store list. No reorder issued in that case.
-  if (localRoots.value.length !== roots.value.length) {
-    localRoots.value = [...roots.value]
-    return
-  }
-  await reorder(
-    null,
-    localRoots.value.map((p) => p.id),
-  )
+  // Capture what the user dragged the order TO, then immediately
+  // reset localRoots from the canonical store list. Two reasons:
+  //
+  //   1. Spill case (dropped outside the sortable container): the
+  //      lib has removed the dragged item from `localRoots` but
+  //      never committed it to the store. Reset restores the item.
+  //
+  //   2. SortableJS DOM residue: even on a reorder that doesn't
+  //      change the array length, the lib can leave CSS classes
+  //      (.sortable-fallback, .sortable-ghost, display:none on
+  //      the dragged element) on individual <li>s. A length-only
+  //      length-only guard didn't catch this — the element stayed
+  //      visually hidden until the next workspace remount.
+  //
+  // Forcing localRoots to a fresh array reference makes Vue rebuild
+  // the v-for, which destroys + re-creates the <li> elements with
+  // no stale classes. Then we compare the captured order to the
+  // canonical one — if it differs (real reorder), commit; if it
+  // matches (no-op or spill), do nothing.
+  const orderedIds = localRoots.value.map((p) => p.id)
+  localRoots.value = [...roots.value]
+
+  const canonicalIds = roots.value.map((p) => p.id)
+  if (orderedIds.length !== canonicalIds.length) return
+  if (orderedIds.every((id, i) => id === canonicalIds[i])) return
+
+  await reorder(null, orderedIds)
 }
 
 // ---------- shared actions ----------

@@ -60,17 +60,19 @@ watch(
 )
 
 function onChildrenDragEnd() {
-  // Drop-outside guard — see PagesList.onRootsDragEnd for the full
-  // explanation. If the local list lost an item to a spill, restore
-  // from the canonical computed `children` and skip the reorder.
-  if (localChildren.value.length !== children.value.length) {
-    localChildren.value = [...children.value]
-    return
-  }
-  props.actions.reorder(
-    props.page.id,
-    localChildren.value.map((p) => p.id),
-  )
+  // Same approach as PagesList.onRootsDragEnd — capture the user's
+  // intended order, force localChildren back to canonical so the
+  // v-for rebuilds (clearing any stale SortableJS CSS classes that
+  // would otherwise hide the dragged element), then commit the
+  // reorder only if the order actually changed.
+  const orderedIds = localChildren.value.map((p) => p.id)
+  localChildren.value = [...children.value]
+
+  const canonicalIds = children.value.map((p) => p.id)
+  if (orderedIds.length !== canonicalIds.length) return
+  if (orderedIds.every((id, i) => id === canonicalIds[i])) return
+
+  props.actions.reorder(props.page.id, orderedIds)
 }
 
 // ---------- rename ----------

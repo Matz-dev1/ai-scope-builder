@@ -193,11 +193,16 @@ const dueLocal = computed<string>(() => {
 async function onDueChange(e: Event) {
   if (!task.value) return
   const raw = (e.target as HTMLInputElement).value
-  if (!raw) {
-    await tasks.updateField(task.value.id, { due_at: null })
-    return
-  }
-  const iso = new Date(raw).toISOString()
+  // datetime-local sets input.value to "" while the user is mid-typing
+  // an incomplete date — e.g. they've typed "20" of a 4-digit year.
+  // Treating that empty string as "user wants to clear" wipes the
+  // due_at and re-renders the input blank, eating the rest of their
+  // keystrokes. Ignore empty here; the explicit Clear button (below)
+  // is the only way to nullify the field.
+  if (!raw) return
+  const parsed = new Date(raw)
+  if (isNaN(parsed.getTime())) return
+  const iso = parsed.toISOString()
   try {
     await tasks.updateField(task.value.id, { due_at: iso })
   } catch (err) {

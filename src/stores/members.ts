@@ -4,13 +4,21 @@ import { supabase } from '@/lib/supabase'
 
 /**
  * Workspace member row, returned by the workspace_members(ws) RPC.
- * Used to populate the @mention picker in the comment composer.
+ * Used to populate the @mention picker in the comment composer
+ * AND to drive the perm computeds (canEdit / canComment) in
+ * WorkspaceView once the multi-tier role model is in.
+ *
+ * `role` is one of 'owner' | 'editor' | 'commenter' | 'viewer'.
+ * For legacy invitees that pre-date the role model, the RPC
+ * returns 'commenter' (matching the old default behavior).
+ * is_owner is kept as a derived boolean for clarity.
  */
 export interface WorkspaceMember {
   user_id: string | null
   email: string
   display_name: string | null
   is_owner: boolean
+  role: 'owner' | 'editor' | 'commenter' | 'viewer'
 }
 
 export const useMembersStore = defineStore('members', () => {

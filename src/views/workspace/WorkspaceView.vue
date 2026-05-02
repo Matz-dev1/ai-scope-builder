@@ -14,6 +14,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useWorkspacesStore, type Workspace } from '@/stores/workspaces'
+import { useMembersStore } from '@/stores/members'
 import { useAuth } from '@/composables/useAuth'
 import { useWorkspaceRealtime } from '@/composables/useWorkspaceRealtime'
 import WorkspacesRail from '@/components/workspace/WorkspacesRail.vue'
@@ -55,10 +56,47 @@ const activeTaskId = computed<string | null>(() => {
 /** Whether the "Invite client" modal is open. */
 const invitationsOpen = ref(false)
 
+// ----- permissions -----
+// Multi-tier role model: owner > editor > commenter > viewer.
+// `isOwner` is the admin flag — owner-only actions like Settings,
+// invites, and workspace delete continue to gate on it. New
+// per-action gates are derived from the user's role in
+// workspace_members (with a fallback to the active invitation's
+// role for legacy invitees).
 const isOwner = computed(
   () => !!workspace.value && !!user.value && workspace.value.owner_id === user.value.id,
 )
-const readOnly = computed(() => !isOwner.value)
+
+const members = useMembersStore()
+const ROLE_RANK: Record<string, number> = {
+  owner: 4,
+  editor: 3,
+  commenter: 2,
+  viewer: 1,
+}
+const myRole = computed<string | null>(() => {
+  const ws = workspace.value
+  const u = user.value
+  if (!ws || !u) return null
+  if (ws.owner_id === u.id) return 'owner'
+  const row = members.listFor(ws.id).find((m) => m.user_id === u.id)
+  return row?.role ?? null
+})
+function hasRank(min: number): boolean {
+  const r = myRole.value
+  // Conservative default if we don't know the role yet: assume
+  // commenter (matches the legacy invited-client default). The
+  // server has the real say via RLS — this only gates UI affordances.
+  const rank = r ? (ROLE_RANK[r] ?? 2) : 2
+  return rank >= min
+}
+const canEdit = computed(() => hasRank(ROLE_RANK.editor))
+// readOnly stays as an alias for !canEdit so existing prop names
+// keep working without a 18-file rename in this commit. Per-action
+// gates (canComment for the comment composer + reactions + file
+// uploads) are a follow-up commit; for now viewers are gated by
+// RLS only — they'll see a 403-style error on attempted post.
+const readOnly = computed(() => !canEdit.value)
 
 const id = computed(() => String(route.params.id))
 const section = computed(() => (route.params.section as string | undefined) ?? 'tasks')
@@ -80,6 +118,13 @@ async function load() {
   // picks it up reactively.
   const found = await workspaces.getById(id.value)
   if (!found) notFound.value = true
+  // Pre-load members so the perm computeds (myRole / canEdit) are
+  // accurate before any child component renders. SectionsSidebar
+  // and TaskDetail also load members on their own mount; the cache
+  // dedupes so the extra call is essentially free.
+  members.loadByWorkspace(id.value).catch((e) => {
+    console.error('[WorkspaceView] members load failed', e)
+  })
   loading.value = false
 }
 

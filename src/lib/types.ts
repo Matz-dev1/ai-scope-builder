@@ -181,6 +181,7 @@ export type Database = {
           expires_at: string
           id: string
           revoked_at: string | null
+          role: string
           token: string
           workspace_id: string
         }
@@ -191,6 +192,7 @@ export type Database = {
           expires_at?: string
           id?: string
           revoked_at?: string | null
+          role?: string
           token: string
           workspace_id: string
         }
@@ -201,6 +203,7 @@ export type Database = {
           expires_at?: string
           id?: string
           revoked_at?: string | null
+          role?: string
           token?: string
           workspace_id?: string
         }
@@ -469,6 +472,27 @@ export type Database = {
             referencedColumns: ['id']
           },
         ]
+      }
+      workspace_members: {
+        Row: {
+          created_at: string
+          role: string
+          user_id: string
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          role: string
+          user_id: string
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          role?: string
+          user_id?: string
+          workspace_id?: string
+        }
+        Relationships: []
       }
       workspace_snapshots: {
         Row: {

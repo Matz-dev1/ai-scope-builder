@@ -6,6 +6,7 @@ import {
   statusOf,
   useInvitationsStore,
   type Invitation,
+  type InvitationRole,
   type InvitationStatus,
 } from '@/stores/invitations'
 
@@ -16,8 +17,15 @@ const invitations = useInvitationsStore()
 
 const dialogEl = ref<HTMLDialogElement | null>(null)
 const email = ref('')
+const role = ref<InvitationRole>('commenter')
 const submitting = ref(false)
 const formError = ref('')
+
+const ROLE_OPTIONS: { value: InvitationRole; label: string; description: string }[] = [
+  { value: 'editor', label: 'Editor', description: 'Edit pages, tasks, and snapshots' },
+  { value: 'commenter', label: 'Commenter', description: 'Comment, react, upload (default)' },
+  { value: 'viewer', label: 'Viewer', description: 'Read-only — cannot comment or edit' },
+]
 
 /** Last invite the user just created — shown with a Copy button at top
  * of the modal until they generate another or close the modal. */
@@ -64,9 +72,12 @@ async function onSubmit() {
     const created = await invitations.create({
       workspaceId: props.workspaceId,
       email: email.value.trim(),
+      role: role.value,
     })
     justCreated.value = created
     email.value = ''
+    // Keep role selection across multiple invites — common case is
+    // batch-inviting several users at the same role tier.
   } catch (err) {
     formError.value = err instanceof Error ? err.message : 'Failed to create invite'
   } finally {
@@ -166,6 +177,21 @@ const STATUS_BADGE: Record<
           />
           <span class="mt-1 block text-xs text-muted">
             They must sign in with this exact email to accept.
+          </span>
+        </label>
+
+        <label class="block">
+          <span class="text-sm font-medium text-ink">Role</span>
+          <select
+            v-model="role"
+            class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+          >
+            <option v-for="opt in ROLE_OPTIONS" :key="opt.value" :value="opt.value">
+              {{ opt.label }} — {{ opt.description }}
+            </option>
+          </select>
+          <span class="mt-1 block text-xs text-muted">
+            Only the owner can manage workspace settings + members regardless of role.
           </span>
         </label>
 

@@ -8,11 +8,17 @@ import { supabase } from '@/lib/supabase'
  * Same flat-interface pattern as the tasks store — avoids TS2589 from
  * the deeply-recursive Database type.
  */
+/** Role granted to the invitee on acceptance. Default 'commenter'
+ * matches the legacy 2-tier behavior where any invited user could
+ * comment but couldn't edit pages/tasks. */
+export type InvitationRole = 'editor' | 'commenter' | 'viewer'
+
 export interface Invitation {
   id: string
   workspace_id: string
   email: string
   token: string
+  role: InvitationRole
   expires_at: string
   revoked_at: string | null
   created_by: string | null
@@ -73,7 +79,11 @@ export const useInvitationsStore = defineStore('invitations', () => {
     loading.value = false
   }
 
-  async function create(input: { workspaceId: string; email: string }): Promise<Invitation> {
+  async function create(input: {
+    workspaceId: string
+    email: string
+    role?: InvitationRole
+  }): Promise<Invitation> {
     const trimmedEmail = input.email.trim().toLowerCase()
     if (!trimmedEmail) throw new Error('Email is required')
 
@@ -88,6 +98,7 @@ export const useInvitationsStore = defineStore('invitations', () => {
       workspace_id: input.workspaceId,
       email: trimmedEmail,
       token,
+      role: input.role ?? 'commenter',
       created_by: createdBy,
       // expires_at defaults to now() + 30d in the DB.
     }

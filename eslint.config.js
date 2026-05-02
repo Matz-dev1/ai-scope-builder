@@ -25,4 +25,14 @@ export default [
       '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
     },
   },
+  {
+    // shadcn-vue generates these via `npx shadcn-vue add`; their
+    // `class?: HTMLAttributes['class']` prop pattern intentionally
+    // omits a default. We treat the ui/ folder as vendored — no
+    // hand-edits, no warnings — so the generator output stays clean.
+    files: ['src/components/ui/**/*.vue'],
+    rules: {
+      'vue/require-default-prop': 'off',
+    },
+  },
 ]

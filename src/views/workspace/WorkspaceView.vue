@@ -12,7 +12,7 @@
  * to TasksSection.
  */
 import { computed, onMounted, provide, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useWorkspacesStore, type Workspace } from '@/stores/workspaces'
 import { useMembersStore } from '@/stores/members'
 import { useAuth } from '@/composables/useAuth'
@@ -23,6 +23,19 @@ import SectionsSidebar from '@/components/workspace/SectionsSidebar.vue'
 import InvitationsModal from '@/components/workspace/InvitationsModal.vue'
 import TaskDetail from '@/components/tasks/TaskDetail.vue'
 import CommandPalette from '@/components/workspace/CommandPalette.vue'
+import { useTasksStore } from '@/stores/tasks'
+import { usePagesStore } from '@/stores/pages'
+// shadcn-vue Breadcrumb — first component pulled in from the
+// shadcn-vue setup. Drops into the top header so the user always
+// has spatial orientation: Workspace > Section > (Task/Page if open).
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@/components/ui/breadcrumb'
 import TasksSection from '@/components/sections/TasksSection.vue'
 import PagesSection from '@/components/sections/PagesSection.vue'
 import PreviewSection from '@/components/sections/PreviewSection.vue'
@@ -109,6 +122,44 @@ provide('asbCanComment', canComment)
 
 const id = computed(() => String(route.params.id))
 const section = computed(() => (route.params.section as string | undefined) ?? 'tasks')
+
+// Read ?p=<page_id> at the shell level so the breadcrumb can show
+// the open page's title. PagesSection still owns the actual editor
+// state; this is just an observer for naming.
+const activePageId = computed<string | null>(() => {
+  const p = route.query.p
+  return typeof p === 'string' && p ? p : null
+})
+
+// Section labels for the breadcrumb. Mirrors SectionsSidebar's
+// SECTIONS array — kept inline because the sidebar's `Section`
+// type isn't exported and crumb only needs the label here. Keep
+// this in sync if SectionsSidebar grows a new section.
+const SECTION_LABELS: Record<string, string> = {
+  tasks: 'Tasks',
+  pages: 'Pages',
+  files: 'Files',
+  preview: 'Live preview',
+  ai: 'AI BOT',
+  settings: 'Settings',
+}
+const sectionLabel = computed(() => SECTION_LABELS[section.value] ?? 'Tasks')
+
+// Look up titles for the deep-link crumb. Stores expose reactive
+// lists; if the row hasn't loaded yet (e.g. cold deep-link before
+// loadByWorkspace finishes) we just don't show the third level.
+const tasks = useTasksStore()
+const pages = usePagesStore()
+const activeTaskTitle = computed<string | null>(() => {
+  if (!activeTaskId.value) return null
+  return tasks.list.find((t) => t.id === activeTaskId.value)?.title ?? null
+})
+const activePageTitle = computed<string | null>(() => {
+  if (section.value !== 'pages' || !activePageId.value) return null
+  // pages store holds one workspace at a time (same pattern as tasks)
+  // — `list` is already scoped to the active workspace.
+  return pages.list.find((p) => p.id === activePageId.value)?.title ?? null
+})
 
 const workspace = computed<Workspace | null>(
   () => workspaces.list.find((w) => w.id === id.value) ?? null,
@@ -307,11 +358,58 @@ watch(id, load)
         <!-- Top bar shows section title + guest indicator. The big
              workspace name lives in the SectionsSidebar header. -->
         <header
-          class="flex h-10 shrink-0 items-center justify-between border-b border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-4"
+          class="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-4"
         >
-          <h1 class="text-md font-semibold capitalize text-ink">
-            {{ section.replace('-', ' ') }}
-          </h1>
+          <!-- Breadcrumb: Workspace > Section > (Task or Page name).
+               Workspace + section levels are clickable. The deep
+               level (task/page) is BreadcrumbPage = current location,
+               not a link. Hidden gracefully when titles haven't loaded
+               yet so cold deep-links don't show "Untitled" placeholders. -->
+          <Breadcrumb class="min-w-0 flex-1">
+            <BreadcrumbList class="text-md">
+              <BreadcrumbItem>
+                <BreadcrumbLink as-child class="truncate text-muted hover:text-ink">
+                  <RouterLink
+                    :to="{
+                      name: 'workspace-section',
+                      params: { id: workspace.id, section: 'tasks' },
+                    }"
+                  >
+                    {{ workspace.name }}
+                  </RouterLink>
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>
+                <BreadcrumbPage v-if="!activeTaskTitle && !activePageTitle" class="text-ink">
+                  {{ sectionLabel }}
+                </BreadcrumbPage>
+                <BreadcrumbLink v-else as-child class="text-muted hover:text-ink">
+                  <RouterLink
+                    :to="{ name: 'workspace-section', params: { id: workspace.id, section } }"
+                  >
+                    {{ sectionLabel }}
+                  </RouterLink>
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              <template v-if="activeTaskTitle">
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                  <BreadcrumbPage class="truncate text-ink">
+                    {{ activeTaskTitle }}
+                  </BreadcrumbPage>
+                </BreadcrumbItem>
+              </template>
+              <template v-else-if="activePageTitle">
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                  <BreadcrumbPage class="truncate text-ink">
+                    {{ activePageTitle }}
+                  </BreadcrumbPage>
+                </BreadcrumbItem>
+              </template>
+            </BreadcrumbList>
+          </Breadcrumb>
           <div class="flex items-center gap-2">
             <span
               v-if="!isOwner && myRole"

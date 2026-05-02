@@ -1,5 +1,17 @@
 @import 'tailwindcss';
 
+/* shadcn-vue support layers. tw-animate-css ships the data-state-*
+   keyframes the headless primitives (reka-ui) drive. The shadcn-vue
+   tailwind preset registers shadcn's color/radius utilities so
+   <Breadcrumb>, <Dialog>, <Tooltip> etc. resolve their classes. */
+@import 'tw-animate-css';
+@import 'shadcn-vue/tailwind.css';
+
+/* We're always-dark, so define a no-op "dark" variant — shadcn
+   components reference `.dark` selectors but we just point every
+   shadcn token at our own --color-* values under :root below. */
+@custom-variant dark (&:is(.dark *));
+
 /* Design tokens — accessible as Tailwind v4 utilities (e.g.
    text-brand, bg-accent, border-rule).
 
@@ -255,6 +267,44 @@ select:disabled {
   --dp-range-between-dates-text-color: var(--color-ink);
   --dp-range-between-border-color: var(--color-brand);
   --dp-loader: 5px solid var(--color-brand);
+  /* ----- shadcn-vue token bridge -----
+     Map every shadcn semantic token to OUR existing --color-* palette
+     so dropped-in shadcn components (Breadcrumb, Dialog, Tooltip,
+     etc.) read as part of the app, not a third-party widget. We're
+     always-dark so we set values once in :root rather than splitting
+     :root (light) + .dark — no toggle to maintain. */
+  --background: var(--color-bg);
+  --foreground: var(--color-ink);
+  --card: var(--color-surface);
+  --card-foreground: var(--color-ink);
+  --popover: var(--color-surface);
+  --popover-foreground: var(--color-ink);
+  --primary: var(--color-brand);
+  --primary-foreground: #ffffff;
+  --secondary: var(--color-surface-2);
+  --secondary-foreground: var(--color-ink);
+  --muted: var(--color-surface-2);
+  --muted-foreground: var(--color-muted);
+  --accent: var(--color-surface-3);
+  --accent-foreground: var(--color-ink);
+  --destructive: #f87171;
+  --border: var(--color-rule);
+  --input: var(--color-rule);
+  --ring: var(--color-brand);
+  --chart-1: var(--color-brand);
+  --chart-2: var(--color-accent);
+  --chart-3: #60a5fa;
+  --chart-4: #34d399;
+  --chart-5: #f59e0b;
+  --radius: 0.5rem;
+  --sidebar: var(--color-surface-dark);
+  --sidebar-foreground: var(--color-ink-on-dark);
+  --sidebar-primary: var(--color-brand);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: rgba(255, 255, 255, 0.05);
+  --sidebar-accent-foreground: var(--color-ink-on-dark);
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-ring: var(--color-brand);
 }
 
 /* Hover halo on the picker's input field to match other inputs in
@@ -297,3 +347,183 @@ select:disabled {
   background-clip: padding-box;
   border: 2px solid transparent;
 }
+
+/* AI assistant markdown — rendered by markstream-vue. The library
+   ships with its own dark styles when is-dark is true; we layer
+   our brand palette on top so headings/links/code blocks read as
+   part of the app rather than as a third-party widget bolted on.
+
+   Selectors target .ai-markdown which we put on the MarkdownRender
+   wrapper in AISection.vue. We don't touch the library's class
+   names directly — those can change between versions. */
+.ai-markdown :where(h1, h2, h3, h4, h5, h6) {
+  color: var(--color-ink);
+  font-weight: 600;
+  line-height: 1.3;
+  margin-top: 0.75em;
+  margin-bottom: 0.4em;
+}
+.ai-markdown h1 {
+  font-size: 1.25em;
+}
+.ai-markdown h2 {
+  font-size: 1.15em;
+}
+.ai-markdown h3 {
+  font-size: 1.05em;
+}
+.ai-markdown :where(p, li) {
+  color: var(--color-ink);
+  line-height: 1.6;
+  margin: 0.4em 0;
+}
+.ai-markdown :where(ul, ol) {
+  padding-left: 1.4em;
+  margin: 0.4em 0;
+}
+.ai-markdown ul {
+  list-style: disc;
+}
+.ai-markdown ol {
+  list-style: decimal;
+}
+.ai-markdown a {
+  color: var(--color-brand);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.ai-markdown a:hover {
+  color: var(--color-accent);
+}
+.ai-markdown strong {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.ai-markdown em {
+  font-style: italic;
+}
+.ai-markdown :where(code) {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  background: rgba(167, 139, 250, 0.12);
+  color: #e9d5ff;
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+}
+/* Fenced code blocks: stepped-deeper surface to match our CodeBlockView,
+   brand-tinted top-edge ring so they read as a related family. */
+.ai-markdown pre {
+  background: #020617;
+  color: #e2e8f0;
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  margin: 0.6em 0;
+  overflow-x: auto;
+  border: 1px solid rgba(167, 139, 250, 0.15);
+  font-size: 0.875em;
+  line-height: 1.55;
+}
+.ai-markdown pre code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  border-radius: 0;
+  font-size: 1em;
+}
+.ai-markdown blockquote {
+  border-left: 3px solid var(--color-brand);
+  background: rgba(167, 139, 250, 0.06);
+  color: var(--color-muted);
+  padding: 0.5em 0.85em;
+  margin: 0.5em 0;
+  border-radius: 0 6px 6px 0;
+}
+.ai-markdown hr {
+  border: 0;
+  border-top: 1px solid var(--color-rule);
+  margin: 1em 0;
+}
+.ai-markdown :where(table) {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.5em 0;
+  font-size: 0.92em;
+}
+.ai-markdown :where(th, td) {
+  border: 1px solid var(--color-rule);
+  padding: 0.4em 0.6em;
+  text-align: left;
+}
+.ai-markdown th {
+  background: var(--color-surface-2);
+  color: var(--color-ink);
+  font-weight: 600;
+}
+/* Kill the first/last child top/bottom margins so the bubble
+   doesn't gain extra slack from the markdown's own block spacing. */
+.ai-markdown > *:first-child {
+  margin-top: 0;
+}
+.ai-markdown > *:last-child {
+  margin-bottom: 0;
+}
+
+@theme inline {
+  /* font-sans intentionally NOT redefined here — keep Inter from
+     the main @theme block. shadcn-vue components inherit body font.
+
+     IMPORTANT: shadcn's CLI tries to register --color-muted,
+     --color-accent, --color-primary here. We DELIBERATELY drop those
+     three because our app uses `text-muted` / `text-accent` /
+     `text-primary` as TEXT-color utilities (warm grey, fuchsia,
+     brand violet) — exposing shadcn's surface tokens under those
+     names paints text in a dark surface color, making it invisible
+     against the surface background. The *-foreground companions
+     stay intact so shadcn components (which use
+     `text-muted-foreground` for text) still resolve correctly. We
+     don't use shadcn's `bg-muted` / `bg-accent` / `bg-primary`
+     anywhere outside the auto-generated ui/ components, so dropping
+     the bare-name surfaces costs us nothing today. If a future
+     shadcn component renders one of those, we add a per-component
+     class override at that point. */
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-heading: var(--font-sans);
+}
+
+/* No `.dark` block: app is always-dark, every token is set under
+   :root above. `@layer base` body reset is intentionally NOT
+   re-applied either — our own body styles (mesh-gradient backdrop,
+   Inter font, letter-spacing) live further up and would be clobbered
+   by `bg-background text-foreground`. shadcn-vue's CLI re-injects
+   these on every `add`; strip them after each command. */

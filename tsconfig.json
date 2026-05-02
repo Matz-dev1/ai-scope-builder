@@ -1,4 +1,11 @@
 {
   "files": [],
-  "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }]
+  "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }],
+  "compilerOptions": {
+    // `paths` here is read by shadcn-vue's CLI to validate the import
+    // alias — it doesn't affect compilation (the actual TS run uses
+    // tsconfig.app.json). TS 6 deprecates `baseUrl`; paths resolves
+    // relative to this file just fine without it.
+    "paths": { "@/*": ["./src/*"] }
+  }
 }

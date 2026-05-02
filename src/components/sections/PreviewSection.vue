@@ -24,7 +24,7 @@
  * _blank) for anyone who wants to interact with the actual site.
  * No iframe, no cross-origin issues, no navigation tracking.
  */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useWorkspacesStore, type Workspace } from '@/stores/workspaces'
 import { isRegionPin, usePinsStore, type PreviewPin } from '@/stores/pins'
 import { useSnapshotsStore, type Snapshot } from '@/stores/snapshots'
@@ -217,6 +217,78 @@ const canvasRef = ref<HTMLElement | null>(null)
 const activePinId = ref<string | null>(null)
 const creating = ref(false)
 
+// ---------- name-pin modal ----------
+// Hold the pending pin geometry while the user names it. Submitting
+// the modal creates the pin with that label; cancelling drops it.
+type PendingPin =
+  | { kind: 'point'; xPct: number; yPct: number }
+  | { kind: 'region'; xPct: number; yPct: number; widthPct: number; heightPct: number }
+
+const pendingPin = ref<PendingPin | null>(null)
+const pendingLabel = ref('')
+const namePinError = ref<string | null>(null)
+const namePinInputRef = ref<HTMLInputElement | null>(null)
+
+function openNamePinModal(p: PendingPin) {
+  pendingPin.value = p
+  pendingLabel.value = ''
+  namePinError.value = null
+  // Focus once the modal renders.
+  void nextTick(() => namePinInputRef.value?.focus())
+}
+
+function cancelNamePin() {
+  pendingPin.value = null
+  pendingLabel.value = ''
+  namePinError.value = null
+  mode.value = 'view'
+}
+
+async function submitNamePin() {
+  if (!pendingPin.value) return
+  const snap = activeSnapshot.value
+  if (!snap) {
+    cancelNamePin()
+    return
+  }
+  const label = pendingLabel.value.trim()
+  if (!label) {
+    namePinError.value = 'Give it a short name so the pins panel reads.'
+    return
+  }
+  if (label.length > 80) {
+    namePinError.value = 'Keep it under 80 characters.'
+    return
+  }
+  creating.value = true
+  namePinError.value = null
+  try {
+    const args = {
+      workspaceId: props.workspace.id,
+      url: snap.url,
+      snapshotId: snap.id,
+      label,
+      xPct: pendingPin.value.xPct,
+      yPct: pendingPin.value.yPct,
+      ...(pendingPin.value.kind === 'region'
+        ? {
+            widthPct: pendingPin.value.widthPct,
+            heightPct: pendingPin.value.heightPct,
+          }
+        : {}),
+    }
+    const created = await pins.create(args)
+    activePinId.value = created.id
+    pendingPin.value = null
+    pendingLabel.value = ''
+    mode.value = 'view'
+  } catch (err) {
+    namePinError.value = err instanceof Error ? err.message : 'Failed to create pin'
+  } finally {
+    creating.value = false
+  }
+}
+
 function pctFromEvent(e: MouseEvent): { x: number; y: number } | null {
   if (!canvasRef.value) return null
   const rect = canvasRef.value.getBoundingClientRect()
@@ -229,30 +301,18 @@ function clamp(v: number, lo: number, hi: number) {
   return Math.min(hi, Math.max(lo, v))
 }
 
-async function onCanvasClick(e: MouseEvent) {
+function onCanvasClick(e: MouseEvent) {
   if (mode.value !== 'pin') return
   if (creating.value) return
+  if (pendingPin.value) return
   const snap = activeSnapshot.value
   if (!snap) return
   const p = pctFromEvent(e)
   if (!p) return
 
-  creating.value = true
-  try {
-    const created = await pins.create({
-      workspaceId: props.workspace.id,
-      url: snap.url,
-      snapshotId: snap.id,
-      xPct: p.x,
-      yPct: p.y,
-    })
-    activePinId.value = created.id
-    mode.value = 'view'
-  } catch (err) {
-    console.error('[preview] create pin failed:', err)
-  } finally {
-    creating.value = false
-  }
+  // Hold the geometry; the modal will create the pin on submit so
+  // the user can name it before it lands in the pins list.
+  openNamePinModal({ kind: 'point', xPct: p.x, yPct: p.y })
 }
 
 // ---------- region drag ----------
@@ -311,24 +371,14 @@ async function onDocMouseUp() {
   const snap = activeSnapshot.value
   if (!snap) return
 
-  creating.value = true
-  try {
-    const created = await pins.create({
-      workspaceId: props.workspace.id,
-      url: snap.url,
-      snapshotId: snap.id,
-      xPct: r.x,
-      yPct: r.y,
-      widthPct: r.width,
-      heightPct: r.height,
-    })
-    activePinId.value = created.id
-    mode.value = 'view'
-  } catch (err) {
-    console.error('[preview] create region pin failed:', err)
-  } finally {
-    creating.value = false
-  }
+  // Same as point pins: hold geometry, prompt for a name, then create.
+  openNamePinModal({
+    kind: 'region',
+    xPct: r.x,
+    yPct: r.y,
+    widthPct: r.width,
+    heightPct: r.height,
+  })
 }
 
 onBeforeUnmount(() => {
@@ -377,6 +427,18 @@ function pinIndex(pin: PreviewPin): number {
 
 function pinCommentCount(pin: PreviewPin): number {
   return comments.listFor('pin', pin.id).value.length
+}
+
+/**
+ * Truncate the pin label to ~28 chars so the workspace pins panel
+ * row stays one-line. Older pins without a label fall back to a
+ * "(unnamed)" placeholder so the row reads consistently.
+ */
+function pinLabelDisplay(pin: PreviewPin): string {
+  if (!pin.label) return '(unnamed)'
+  const max = 28
+  if (pin.label.length <= max) return pin.label
+  return pin.label.slice(0, max - 1).trimEnd() + '…'
 }
 
 // ---------- capture modal ----------
@@ -674,6 +736,13 @@ async function deleteSnapshot(snap: Snapshot) {
             </span>
           </div>
           <p
+            class="mt-0.5 truncate text-sm font-medium text-ink"
+            :class="{ 'italic text-muted': !row.pin.label }"
+            :title="row.pin.label ?? '(unnamed pin)'"
+          >
+            {{ pinLabelDisplay(row.pin) }}
+          </p>
+          <p
             class="mt-0.5 truncate text-[10px] text-muted"
             :title="row.snapshot.title || row.snapshot.url"
           >
@@ -849,18 +918,27 @@ async function deleteSnapshot(snap: Snapshot) {
         class="absolute bottom-0 right-0 top-0 z-20 flex w-96 flex-col overflow-y-auto border-l border-[color:var(--color-rule)] bg-[color:var(--color-surface)] shadow-lg"
       >
         <header
-          class="flex items-center justify-between border-b border-[color:var(--color-rule)] px-4 py-2"
+          class="flex items-center justify-between gap-2 border-b border-[color:var(--color-rule)] px-4 py-2"
         >
-          <div class="flex items-center gap-2">
+          <div class="flex min-w-0 flex-1 items-center gap-2">
             <span
-              class="flex size-6 items-center justify-center rounded-full text-sm font-bold text-white"
+              class="flex size-6 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
               :class="activePin.resolved ? 'bg-emerald-500' : 'bg-brand'"
             >
               {{ pinIndex(activePin) }}
             </span>
-            <span class="text-md font-medium text-ink">
-              {{ activePin.resolved ? 'Resolved pin' : 'Pin' }}
-            </span>
+            <div class="min-w-0 flex-1">
+              <p
+                class="truncate text-md font-medium text-ink"
+                :class="{ 'italic text-muted': !activePin.label }"
+                :title="activePin.label ?? ''"
+              >
+                {{ activePin.label || (activePin.resolved ? 'Resolved pin' : 'Pin') }}
+              </p>
+              <p v-if="activePin.label && activePin.resolved" class="text-[10px] text-emerald-600">
+                Resolved
+              </p>
+            </div>
           </div>
           <button
             type="button"
@@ -896,6 +974,70 @@ async function deleteSnapshot(snap: Snapshot) {
         </div>
       </aside>
     </div>
+
+    <!-- Name-this-pin modal — opens after a click (Pin mode) or the
+         release of a region drag, before the row is inserted. The
+         label becomes how the pin reads in the workspace pins
+         panel; we hold the geometry locally until submit. -->
+    <Teleport to="body">
+      <div
+        v-if="pendingPin"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40"
+        @click.self="!creating && cancelNamePin()"
+      >
+        <div class="w-full max-w-md rounded-lg bg-[color:var(--color-surface)] p-5 shadow-xl">
+          <h2 class="text-lg font-semibold text-ink">
+            Name this {{ pendingPin.kind === 'region' ? 'region' : 'pin' }}
+          </h2>
+          <p class="mt-1 text-sm text-muted">
+            A short, scannable label (max 80 chars). Shows up in the pins panel and the thread
+            header so you can find it later.
+          </p>
+          <form class="mt-4 flex flex-col gap-3" @submit.prevent="submitNamePin">
+            <label class="flex flex-col gap-1 text-sm text-muted">
+              <span>Name</span>
+              <input
+                ref="namePinInputRef"
+                v-model="pendingLabel"
+                type="text"
+                required
+                maxlength="80"
+                placeholder="e.g. Hero CTA misalignment"
+                class="rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-2 py-1.5 text-md outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+                :disabled="creating"
+                @keydown.escape.prevent="cancelNamePin"
+              />
+            </label>
+
+            <p
+              v-if="namePinError"
+              class="rounded-md bg-red-50 px-2 py-1 text-sm text-red-700"
+              role="alert"
+            >
+              {{ namePinError }}
+            </p>
+
+            <div class="mt-2 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                class="rounded-md px-3 py-1.5 text-md text-muted transition hover:bg-[color:var(--color-surface-2)]"
+                :disabled="creating"
+                @click="cancelNamePin"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                class="btn-primary px-3 py-1.5 text-md"
+                :disabled="creating || !pendingLabel.trim()"
+              >
+                {{ creating ? 'Creating…' : 'Create' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </Teleport>
 
     <!-- Capture modal -->
     <Teleport to="body">

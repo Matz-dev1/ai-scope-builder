@@ -305,6 +305,7 @@ export type Database = {
           created_by: string | null
           height_pct: number | null
           id: string
+          label: string | null
           resolved: boolean
           snapshot_id: string | null
           url: string
@@ -318,6 +319,7 @@ export type Database = {
           created_by?: string | null
           height_pct?: number | null
           id?: string
+          label?: string | null
           resolved?: boolean
           snapshot_id?: string | null
           url: string
@@ -331,6 +333,7 @@ export type Database = {
           created_by?: string | null
           height_pct?: number | null
           id?: string
+          label?: string | null
           resolved?: boolean
           snapshot_id?: string | null
           url?: string

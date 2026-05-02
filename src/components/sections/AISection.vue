@@ -23,6 +23,18 @@ import { computed, nextTick, onMounted, ref, watch, type ComputedRef } from 'vue
 import { useAiMessagesStore, type AiMessage, type AiScope } from '@/stores/aiMessages'
 import { formatRelTime } from '@/lib/time'
 import CreateTasksModal from '@/components/sections/CreateTasksModal.vue'
+// Markdown renderer for assistant replies. Bot output is markdown
+// (Gemini routinely returns headings + lists + fenced code blocks);
+// rendering it as a <pre> meant code never highlighted and lists
+// looked like raw text. markstream-vue is streaming-aware so the
+// progressive content during `streaming` status doesn't jitter.
+// Code blocks render as <pre><code> by default — our main.css
+// `.ai-markdown pre` rules style them on a slate-950 surface to
+// match CodeBlockView in the editor. Heavier highlighting (Monaco
+// or Shiki via setLanguageIconResolver) is opt-in if we ever need
+// it; not worth the bundle for chat replies.
+import MarkdownRender from 'markstream-vue'
+import 'markstream-vue/index.css'
 
 const props = defineProps<{
   workspaceId: string
@@ -85,6 +97,32 @@ const sending = ref(false)
 const sendError = ref<string | null>(null)
 const composerRef = ref<HTMLTextAreaElement | null>(null)
 
+/**
+ * Auto-grow the composer the way ChatGPT's does: the box hugs the
+ * content as the user types more lines, until it would push past
+ * `MAX_COMPOSER_HEIGHT_PX`. At that point we cap the height and let
+ * the textarea scroll internally so the rest of the app doesn't get
+ * shoved around. Reset to `auto` first each measure so shrinking
+ * on backspace works too.
+ */
+const MAX_COMPOSER_HEIGHT_PX = 240
+function autoResizeComposer() {
+  const ta = composerRef.value
+  if (!ta) return
+  ta.style.height = 'auto'
+  const next = Math.min(ta.scrollHeight, MAX_COMPOSER_HEIGHT_PX)
+  ta.style.height = `${next}px`
+  ta.style.overflowY = ta.scrollHeight > MAX_COMPOSER_HEIGHT_PX ? 'auto' : 'hidden'
+}
+
+// Measure on every text change (typing, paste, programmatic edit
+// via Reply quoting). flush:'post' so DOM has the new value.
+watch(draft, () => nextTick(autoResizeComposer), { flush: 'post' })
+
+onMounted(() => {
+  void nextTick(autoResizeComposer)
+})
+
 async function send() {
   const trimmed = draft.value.trim()
   if (!trimmed) return
@@ -117,7 +155,7 @@ function onComposerKeydown(e: KeyboardEvent) {
 
 // ---------- pretty bits ----------
 function authorLabel(msg: AiMessage): string {
-  if (msg.role === 'assistant') return 'AI'
+  if (msg.role === 'assistant') return 'AI BOT'
   return 'You'
 }
 
@@ -129,8 +167,8 @@ const placeholder = computed(() => {
   if (props.readOnly) return 'Read-only view…'
   if (sending.value) return 'Sending…'
   return scope.value === 'private'
-    ? 'Ask the AI privately… (Cmd/Ctrl+Enter to send)'
-    : 'Ask the AI… (Cmd/Ctrl+Enter to send)'
+    ? 'Ask AI BOT privately… (Cmd/Ctrl+Enter to send)'
+    : 'Ask AI BOT… (Cmd/Ctrl+Enter to send)'
 })
 
 // ---------- summarize action ----------
@@ -166,6 +204,50 @@ function onOpenCreateTasks(msg: AiMessage) {
 function onCloseCreateTasks() {
   createTasksOpen.value = false
   createTasksSourceId.value = null
+}
+
+// ---------- per-message: copy + reply ----------
+// Tracks the last id we copied so we can flip the icon to a check
+// briefly. Single id (not a set) — only one action per click.
+const copiedId = ref<string | null>(null)
+
+async function onCopyMessage(msg: AiMessage) {
+  if (!msg.content) return
+  try {
+    await navigator.clipboard.writeText(msg.content)
+    copiedId.value = msg.id
+    window.setTimeout(() => {
+      if (copiedId.value === msg.id) copiedId.value = null
+    }, 1200)
+  } catch (err) {
+    console.error('[AISection] clipboard write failed', err)
+  }
+}
+
+/**
+ * Quote the assistant message into the composer as a `>` blockquote
+ * and focus it. Lightweight reply — we don't have a thread model
+ * (every send goes to the same workspace+scope thread), but this
+ * makes the user's next message clearly anchored to the bot reply
+ * they're responding to.
+ */
+function onReplyToMessage(msg: AiMessage) {
+  if (!msg.content) return
+  const quoted = msg.content
+    .split(/\r?\n/)
+    .map((line) => `> ${line}`)
+    .join('\n')
+  const prefix = `${quoted}\n\n`
+  // Don't wipe what the user is already typing — prepend instead.
+  draft.value = draft.value ? `${prefix}${draft.value}` : prefix
+  void nextTick(() => {
+    const ta = composerRef.value
+    if (!ta) return
+    ta.focus()
+    // Drop the caret at the end so the user starts typing after the quote.
+    const end = ta.value.length
+    ta.setSelectionRange(end, end)
+  })
 }
 </script>
 
@@ -230,25 +312,53 @@ function onCloseCreateTasks() {
         class="mesh-gradient m-auto max-w-md rounded-xl ring-1 ring-[color:var(--color-rule)] p-6 text-center shadow-lg"
       >
         <p class="text-md font-medium text-ink">
-          {{ scope === 'private' ? 'Private AI thread' : 'Shared AI thread' }}
+          {{ scope === 'private' ? 'Private AI BOT thread' : 'Shared AI BOT thread' }}
         </p>
         <p class="mt-1 text-sm text-muted">
-          The AI has access to this workspace's tasks, pages, and recent comments. Ask it to
+          AI BOT has access to this workspace's tasks, pages, and recent comments. Ask it to
           summarize the scope, point out missing details, or suggest next steps.
         </p>
       </div>
 
-      <div v-for="msg in list" :key="msg.id" class="flex gap-2">
+      <div v-for="msg in list" :key="msg.id" class="group/msg flex gap-2">
+        <!-- Avatar. Inline SVG so the bot avatar reads as a proper
+             chat-bubble-with-eyes glyph, not the noisy 🤖 emoji
+             that doesn't match our dark/violet palette. The user
+             chip stays a bold "Y" so the asymmetry telegraphs which
+             side of the conversation you're on. -->
         <span
-          class="flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
-          :class="msg.role === 'assistant' ? 'bg-slate-700' : 'bg-brand'"
+          class="flex size-7 shrink-0 items-center justify-center rounded-full text-white shadow-sm"
+          :class="msg.role === 'assistant' ? 'gradient-brand' : 'bg-brand'"
           aria-hidden="true"
         >
-          {{ msg.role === 'assistant' ? '🤖' : 'Y' }}
+          <svg
+            v-if="msg.role === 'assistant'"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="size-4"
+          >
+            <path d="M21 12a8 8 0 1 1-3.07-6.32L21 4v6h-6" />
+            <circle cx="9" cy="13" r="1" />
+            <circle cx="15" cy="13" r="1" />
+          </svg>
+          <span v-else class="text-sm font-bold">Y</span>
         </span>
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-2">
-            <span class="text-sm font-semibold text-ink">{{ authorLabel(msg) }}</span>
+            <!-- Author label in brand violet so it pops against the
+                 vanilla body text — gives the eye an obvious anchor
+                 when scrolling a long thread. -->
+            <span
+              class="text-sm font-semibold"
+              :class="msg.role === 'assistant' ? 'text-brand' : 'text-fuchsia-400'"
+            >
+              {{ authorLabel(msg) }}
+            </span>
             <span class="text-[10px] text-muted">{{ formatRelTime(msg.created_at) }}</span>
             <span
               v-if="isPendingAssistant(msg)"
@@ -269,13 +379,103 @@ function onCloseCreateTasks() {
             >
               Failed
             </span>
+
+            <!-- Per-assistant-message actions, inline on the author row
+                 so they sit on the same horizontal axis as the name +
+                 timestamp. Hidden until hover so the chat reads cleanly,
+                 revealed via group-hover. Create-tasks stays gated by
+                 isOwner since clients can't write tasks anyway. -->
+            <div
+              v-if="msg.role === 'assistant' && msg.status === 'complete' && msg.content"
+              class="ml-auto flex items-center gap-0.5 opacity-0 transition group-hover/msg:opacity-100 focus-within:opacity-100"
+            >
+              <button
+                type="button"
+                class="flex size-6 items-center justify-center rounded text-muted transition hover:bg-[color:var(--color-surface-2)] hover:text-ink"
+                :title="copiedId === msg.id ? 'Copied' : 'Copy message'"
+                :aria-label="copiedId === msg.id ? 'Copied' : 'Copy message'"
+                @click="onCopyMessage(msg)"
+              >
+                <svg
+                  v-if="copiedId === msg.id"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="size-3.5 text-emerald-500"
+                >
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+                <svg
+                  v-else
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="size-3.5"
+                >
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                </svg>
+              </button>
+
+              <button
+                v-if="!readOnly"
+                type="button"
+                class="flex size-6 items-center justify-center rounded text-muted transition hover:bg-[color:var(--color-surface-2)] hover:text-ink"
+                title="Reply to this message"
+                aria-label="Reply to this message"
+                @click="onReplyToMessage(msg)"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="size-3.5"
+                >
+                  <polyline points="9 17 4 12 9 7" />
+                  <path d="M20 18v-2a4 4 0 0 0-4-4H4" />
+                </svg>
+              </button>
+
+              <button
+                v-if="!readOnly && isOwner"
+                type="button"
+                class="flex size-6 items-center justify-center rounded text-muted transition hover:bg-[color:var(--color-surface-2)] hover:text-ink"
+                title="Create tasks from this reply"
+                aria-label="Create tasks from this reply"
+                @click="onOpenCreateTasks(msg)"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="size-3.5"
+                >
+                  <path d="M9 11l3 3L22 4" />
+                  <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                </svg>
+              </button>
+            </div>
           </div>
 
-          <!-- Pending placeholder = animated dots -->
-          <p
-            v-if="isPendingAssistant(msg)"
-            class="mt-1 inline-flex gap-1 rounded-md bg-[color:var(--color-surface)] px-3 py-2 text-md text-muted shadow-sm ring-1 ring-[color:var(--color-rule)]"
-          >
+          <!-- Naked message bodies — no card chrome, just text on the
+               page. Lets the conversation read like a transcript. -->
+          <p v-if="isPendingAssistant(msg)" class="mt-1 inline-flex gap-1 px-1 py-1 text-md">
             <span class="size-1.5 animate-bounce rounded-full bg-slate-400" />
             <span
               class="size-1.5 animate-bounce rounded-full bg-slate-400"
@@ -286,38 +486,28 @@ function onCloseCreateTasks() {
               style="animation-delay: 0.2s"
             />
           </p>
-          <p
-            v-else-if="isFailedAssistant(msg)"
-            class="mt-1 rounded-md bg-red-50 px-3 py-2 text-md text-red-700 shadow-sm ring-1 ring-red-200"
-          >
+          <p v-else-if="isFailedAssistant(msg)" class="mt-1 px-1 text-md text-red-400">
             {{ msg.error || 'AI request failed.' }}
           </p>
+          <!-- Assistant: render as markdown (headings, lists, code blocks
+               with Shiki highlighting). The `final` prop tells the
+               renderer the content has stopped streaming — when true it
+               skips the incremental-batching optimizations that would
+               otherwise hold off on parsing the final tokens.
+               User-authored messages stay as a <pre>: they're prose,
+               often multi-line, but never markdown structure. -->
+          <MarkdownRender
+            v-else-if="msg.role === 'assistant'"
+            class="ai-markdown mt-1 px-1 text-md text-ink"
+            :content="msg.content"
+            :is-dark="true"
+            :final="msg.status === 'complete'"
+          />
           <pre
             v-else
-            class="mt-1 whitespace-pre-wrap break-words rounded-md bg-[color:var(--color-surface)] px-3 py-2 font-sans text-md text-ink shadow-sm ring-1 ring-[color:var(--color-rule)]"
+            class="mt-1 whitespace-pre-wrap break-words px-1 font-sans text-md text-ink"
             >{{ msg.content }}</pre
           >
-
-          <!-- Per-assistant-message actions: only on a completed assistant
-               row, owner-only (clients shouldn't be creating tasks). -->
-          <div
-            v-if="
-              !readOnly &&
-              isOwner &&
-              msg.role === 'assistant' &&
-              msg.status === 'complete' &&
-              msg.content
-            "
-            class="mt-1.5 flex gap-1.5"
-          >
-            <button
-              type="button"
-              class="rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-2 py-0.5 text-[11px] font-medium text-muted transition hover:border-brand hover:text-ink"
-              @click="onOpenCreateTasks(msg)"
-            >
-              + Create tasks
-            </button>
-          </div>
         </div>
       </div>
     </div>
@@ -335,10 +525,11 @@ function onCloseCreateTasks() {
           ref="composerRef"
           v-model="draft"
           :placeholder="placeholder"
-          rows="2"
-          class="min-h-[3rem] flex-1 resize-y rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-3 py-2 text-md outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-default disabled:opacity-60"
+          rows="1"
+          class="composer-textarea flex-1 resize-none rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-3 py-2 text-md leading-6 outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-default disabled:opacity-60"
           :disabled="sending"
           @keydown="onComposerKeydown"
+          @input="autoResizeComposer"
         />
         <button
           type="button"

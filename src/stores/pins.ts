@@ -28,6 +28,10 @@ export interface PreviewPin {
    * height_pct via DB CHECK — either both set or both null. */
   width_pct: number | null
   height_pct: number | null
+  /** Optional user-supplied name shown in the workspace pins panel
+   * and pin thread header. Capped at 80 chars by a DB CHECK; the
+   * UI further trims for display. */
+  label: string | null
   resolved: boolean
   created_at: string
 }
@@ -41,6 +45,7 @@ interface PinInsert {
   y_pct: number
   width_pct?: number | null
   height_pct?: number | null
+  label?: string | null
   resolved?: boolean
 }
 
@@ -102,6 +107,7 @@ export const usePinsStore = defineStore('pins', () => {
     yPct: number
     widthPct?: number | null
     heightPct?: number | null
+    label?: string | null
   }): Promise<PreviewPin> {
     const { data: userResp } = await supabase.auth.getUser()
     const createdBy = userResp.user?.id ?? null
@@ -114,6 +120,7 @@ export const usePinsStore = defineStore('pins', () => {
       y_pct: args.yPct,
       width_pct: args.widthPct ?? null,
       height_pct: args.heightPct ?? null,
+      label: args.label?.trim() ? args.label.trim() : null,
     }
     const { data, error: err } = await supabase
       .from('preview_pins')

@@ -166,9 +166,9 @@ const allNavCommands = computed<NavCommand[]>(() => {
     },
     {
       kind: 'nav',
-      label: 'AI',
-      description: 'Co-pilot chat',
-      icon: '🤖',
+      label: 'AI BOT',
+      description: 'Workspace chat assistant',
+      icon: '💬',
       to: { name: 'workspace-section', params: { id: props.workspaceId, section: 'ai' } },
     },
   ]

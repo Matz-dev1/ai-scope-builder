@@ -171,15 +171,24 @@ const totalTasks = computed(() => tasks.list.length)
     </div>
 
     <!-- Kanban — five static sections, no drag bindings.
-         At <md the columns stack vertically (single-column scroll);
-         at md+ the original five-column horizontal layout. -->
+         < lg (under 1024px): vertical stack (single-column scroll).
+               Tablets and small laptops fall in this band — the
+               alternative (5-column horizontal scroll) was annoying
+               because the user had to swipe sideways to reach
+               anything past the second column.
+         lg+:  horizontal flex with horizontal scroll. Columns are
+               flex-shrink-0 w-72 (288px) so they keep a fixed width
+               and the user scrolls sideways instead of letting
+               columns visually overlap when the viewport isn't wide
+               enough for all five at full width. -->
+
     <div
       v-else
-      class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 py-4 md:grid md:grid-cols-5 md:gap-3 md:overflow-x-auto md:overflow-y-hidden md:px-6"
+      class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 py-4 lg:flex-row lg:overflow-x-auto lg:overflow-y-hidden lg:px-6 lg:pb-6"
     >
       <!-- Idea -->
       <section
-        class="flex flex-col rounded-lg bg-[color:var(--color-surface-2)]/70 ring-1 ring-[color:var(--color-rule)] md:min-w-[14rem]"
+        class="flex flex-col rounded-lg bg-[color:var(--color-surface-2)]/70 ring-1 ring-[color:var(--color-rule)] lg:w-72 lg:shrink-0"
         :class="['border-t-4', columnAccent.idea]"
       >
         <header class="flex shrink-0 items-center justify-between px-3 py-2">
@@ -240,7 +249,7 @@ const totalTasks = computed(() => tasks.list.length)
 
       <!-- Agreed -->
       <section
-        class="flex flex-col rounded-lg bg-[color:var(--color-surface-2)]/70 ring-1 ring-[color:var(--color-rule)] md:min-w-[14rem]"
+        class="flex flex-col rounded-lg bg-[color:var(--color-surface-2)]/70 ring-1 ring-[color:var(--color-rule)] lg:w-72 lg:shrink-0"
         :class="['border-t-4', columnAccent.agreed]"
       >
         <header class="flex shrink-0 items-center justify-between px-3 py-2">
@@ -269,7 +278,7 @@ const totalTasks = computed(() => tasks.list.length)
 
       <!-- In progress -->
       <section
-        class="flex flex-col rounded-lg bg-[color:var(--color-surface-2)]/70 ring-1 ring-[color:var(--color-rule)] md:min-w-[14rem]"
+        class="flex flex-col rounded-lg bg-[color:var(--color-surface-2)]/70 ring-1 ring-[color:var(--color-rule)] lg:w-72 lg:shrink-0"
         :class="['border-t-4', columnAccent.in_progress]"
       >
         <header class="flex shrink-0 items-center justify-between px-3 py-2">
@@ -298,7 +307,7 @@ const totalTasks = computed(() => tasks.list.length)
 
       <!-- Review -->
       <section
-        class="flex flex-col rounded-lg bg-[color:var(--color-surface-2)]/70 ring-1 ring-[color:var(--color-rule)] md:min-w-[14rem]"
+        class="flex flex-col rounded-lg bg-[color:var(--color-surface-2)]/70 ring-1 ring-[color:var(--color-rule)] lg:w-72 lg:shrink-0"
         :class="['border-t-4', columnAccent.review]"
       >
         <header class="flex shrink-0 items-center justify-between px-3 py-2">
@@ -327,7 +336,7 @@ const totalTasks = computed(() => tasks.list.length)
 
       <!-- Done -->
       <section
-        class="flex flex-col rounded-lg bg-[color:var(--color-surface-2)]/70 ring-1 ring-[color:var(--color-rule)] md:min-w-[14rem]"
+        class="flex flex-col rounded-lg bg-[color:var(--color-surface-2)]/70 ring-1 ring-[color:var(--color-rule)] lg:w-72 lg:shrink-0"
         :class="['border-t-4', columnAccent.done]"
       >
         <header class="flex shrink-0 items-center justify-between px-3 py-2">

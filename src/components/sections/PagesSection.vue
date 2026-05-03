@@ -69,15 +69,17 @@ watch(
 </script>
 
 <template>
-  <!-- At <md, render either the list OR the editor, not both. The
+  <!-- At <lg, render either the list OR the editor, not both. The
        list selects a page; the editor shows a back button to return
-       to the list. At md+ the original two-pane layout. -->
+       to the list. At lg+ the original two-pane layout. (Lifted
+       from md to lg so tablets/small laptops avoid the cramped
+       sidebar-plus-editor split that wastes ~280px on the list.) -->
   <div class="flex min-h-0 flex-1">
     <PagesList
       :workspace-id="workspaceId"
       :active-page-id="activePageId"
       :read-only="readOnly"
-      :class="activePageId ? 'hidden md:flex' : 'flex'"
+      :class="activePageId ? 'hidden lg:flex' : 'flex'"
       @select="selectPage"
       @created="selectPage"
     />
@@ -85,11 +87,11 @@ watch(
     <div
       v-if="activePageId"
       class="flex min-w-0 flex-1 flex-col"
-      :class="!activePageId && 'hidden md:flex'"
+      :class="!activePageId && 'hidden lg:flex'"
     >
       <button
         type="button"
-        class="flex shrink-0 items-center gap-1 border-b border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-3 py-2 text-sm font-medium text-muted hover:text-ink md:hidden"
+        class="flex shrink-0 items-center gap-1 border-b border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-3 py-2 text-sm font-medium text-muted hover:text-ink lg:hidden"
         @click="clearPage"
       >
         <span aria-hidden="true">←</span>
@@ -102,11 +104,11 @@ watch(
          /w/<id>/pages without ?p= (cold load OR clicked the "Pages"
          breadcrumb crumb from a deep page). Mirrors the friendly-but-
          pointing-to-the-list affordance Notion uses for "no doc
-         selected". Hidden at <md because the mobile layout shows the
+         selected". Hidden at <lg because the mobile layout shows the
          list-only view in that state instead. -->
     <div
       v-else
-      class="hidden flex-1 items-center justify-center bg-[color:var(--color-surface-2)] px-6 md:flex"
+      class="hidden flex-1 items-center justify-center bg-[color:var(--color-surface-2)] px-6 lg:flex"
     >
       <div
         class="mesh-gradient max-w-md rounded-xl p-8 text-center shadow-lg ring-1 ring-[color:var(--color-rule)]"

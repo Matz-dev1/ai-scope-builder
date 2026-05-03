@@ -54,3 +54,5 @@ __pycache__
 # plugin is active in vite.config.ts; we don't track them either way).
 auto-imports.d.ts
 components.d.ts
+
+.vercel

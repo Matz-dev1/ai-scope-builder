@@ -232,7 +232,7 @@ function onCloseTask() {
 }
 
 // ----- mobile drawer -----
-// At <md the rail + sidebar are hidden by default; the hamburger
+// At <lg the rail + sidebar are hidden by default; the hamburger
 // in the top header opens an overlay drawer containing both.
 // Auto-closes on section switch (watching `section`) so the user
 // doesn't have to manually dismiss it after picking a section.
@@ -275,9 +275,13 @@ watch(id, load)
 
 <template>
   <div class="flex h-screen bg-[color:var(--color-surface-2)]">
-    <!-- Mobile-only top bar with hamburger. Hidden at md+. -->
+    <!-- Mobile-only top bar with hamburger. Hidden at lg+ (desktop).
+         The breakpoint was bumped from md (768px) to lg (1024px) so
+         tablets and small laptops get the cleaner mobile drawer
+         pattern instead of cramming the desktop sidebar + a too-
+         narrow main pane into ~768-1023px viewports. -->
     <div
-      class="fixed inset-x-0 top-0 z-30 flex h-12 items-center justify-between border-b border-[color:var(--color-rule)] bg-[color:var(--color-surface-dark)] px-3 text-white md:hidden"
+      class="fixed inset-x-0 top-0 z-30 flex h-12 items-center justify-between border-b border-[color:var(--color-rule)] bg-[color:var(--color-surface-dark)] px-3 text-white lg:hidden"
     >
       <button
         type="button"
@@ -297,7 +301,7 @@ watch(id, load)
          same components, just inside a different shell. -->
     <div
       v-if="drawerOpen"
-      class="fixed inset-0 z-40 flex md:hidden"
+      class="fixed inset-0 z-40 flex lg:hidden"
       role="dialog"
       aria-modal="true"
       @click.self="closeDrawer"
@@ -331,7 +335,7 @@ watch(id, load)
       v-if="workspace"
       :workspace="workspace"
       :is-owner="isOwner"
-      class="hidden md:flex"
+      class="hidden lg:flex"
       @open-invitations="invitationsOpen = true"
     />
 
@@ -372,10 +376,10 @@ watch(id, load)
       <!-- (Sidebar is rendered above outside the loading branch so
            it's visible during workspace transitions too.) -->
 
-      <!-- Main panel. pt-12 reserves space for the mobile top bar; on md+
+      <!-- Main panel. pt-12 reserves space for the mobile top bar; on lg+
            the top bar is hidden so the padding is harmless (the rail and
            sidebar take over the left side). -->
-      <main class="flex min-w-0 flex-1 flex-col pt-12 md:pt-0">
+      <main class="flex min-w-0 flex-1 flex-col pt-12 lg:pt-0">
         <!-- Top bar shows section title + guest indicator. The big
              workspace name lives in the SectionsSidebar header. -->
         <header

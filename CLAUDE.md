@@ -24,7 +24,11 @@ contracts, no approval gates.
 ## Stack
 
 - **Frontend:** Vue 3 + TypeScript + Vite + Tailwind v4 + Pinia +
-  Vue Router + Tiptap 3 + CodeMirror 6 + @vuepic/vue-datepicker
+  Vue Router + Tiptap 3 + CodeMirror 6 + @vuepic/vue-datepicker +
+  shadcn-vue (Breadcrumb only so far) + markstream-vue (AI chat
+  markdown rendering) + @nuxt/ui (installed, currently unused —
+  the UEditor experiment was reverted; package stays in node_modules
+  in case we want UTooltip / UDropdown later)
 - **Backend:** Supabase (Postgres + Auth/magic link + Realtime +
   Storage + Edge Functions on Deno Deploy)
 - **AI:** Google Gemini `gemini-2.5-flash` via the `ai` Edge Function.
@@ -66,13 +70,25 @@ src/
                            TaskList (5-column kanban → vertical at <md),
                            TaskDetail (drawer w/ bare RichEditor + VueDatePicker)
     ui/                    FileDropzone (canComment-aware), RichEditor (Tiptap shell w/
-                           DragHandle hidden on touch), SlashMenu, SlashCommand,
+                           DragHandle hidden on touch — gutter handle only, no 3-dot
+                           menu; actions reachable via slash: /move-up, /move-down,
+                           /dup, /del),
+                           SlashMenu (max-h-[60vh] overflow scroll, compact items),
+                           SlashCommand (static SLASH_ITEMS),
                            PageLink + PageLinkChip, TaskEmbed + TaskEmbedView,
-                           ImageNode + ImageView, ImageLightbox,
-                           CodeBlockView (CodeMirror 6 NodeView, slate-950 surface),
-                           TouchHint
-    workspace/             InvitationsModal (role picker), NewWorkspaceModal,
-                           SectionsSidebar (mobile-aware), WorkspacesRail (mobile-aware),
+                           ImageNode + ImageView, ImageLightbox (always-center zoom),
+                           CodeBlockView (CodeMirror 6 NodeView, slate-950 surface,
+                             hasFocus guard for realtime-clobber),
+                           TodoItem + TodoItemView (custom checkbox node — Vue-controlled
+                             button, NOT native input; data-checked on wrapper),
+                           TouchHint,
+                           breadcrumb/* (shadcn-vue Breadcrumb primitives; vendored)
+    workspace/             InvitationsModal (role picker, dark-themed dialog),
+                           NewWorkspaceModal (dark-themed dialog),
+                           Sidebar (mobile-aware, single combined sidebar that
+                             replaced the old WorkspacesRail + SectionsSidebar
+                             pair — workspace switcher dropdown at top, sections
+                             nav, footer with bell + user + sign out),
                            NotificationsBell (popover, mobile-repositioned),
                            CommandPalette (Cmd+K)
   composables/             useAuth, useWorkspaceRealtime, useNotificationsRealtime
@@ -91,8 +107,9 @@ src/
   views/
     auth/                  LoginView (mesh-gradient hero), AuthCallbackView
     client/                ClientLandingView (/c/:token)
-    workspace/             WorkspaceView (rail + sidebar shell, mobile drawer at <md,
-                           provides asbCanComment via inject)
+    workspace/             WorkspaceView (single-sidebar shell, mobile drawer at <md,
+                           provides asbCanComment via inject, breadcrumb header
+                           with subpage chain walk)
     HomeView.vue           landing — redirects to first workspace or empty state
                            (mesh-gradient backdrop)
   components/ErrorBoundary.vue   top-level onErrorCaptured fallback UI
@@ -101,7 +118,10 @@ src/
                            .glow-brand + Inter font + cursor rules + dark scrollbars
                            + VueDatePicker dark theme overrides
 supabase/
-  migrations/              19 files, in chronological order
+  migrations/              22 files, in chronological order. Latest:
+                           20260502210000_preview_pins_label,
+                           20260502220000_fix_start_ai_turn_invitation_check,
+                           20260503120000_create_workspace_rpc
   functions/notify/        emails on @mention via Resend (Postgres webhook)
   functions/capture/       screenshots URL → workspace-files bucket → snapshot row
   functions/ai/            Gemini call w/ chat (streaming) / summarize / create-tasks modes
@@ -117,29 +137,38 @@ scripts/gen-db-types.mjs   wraps the local supabase CLI for type generation
 
 ## Phase scoreboard
 
-| Phase                       | What                                                                                                                                                    | Status |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| **1**                       | Auth (magic link) + workspaces + dashboard scaffold                                                                                                     | ✅     |
-| **2**                       | Tasks (kanban) + Tiptap descriptions + comments + file uploads                                                                                          | ✅     |
-| **3 §5.1–5.6**              | Client invitations + RLS + realtime + reactions + @mentions + email                                                                                     | ✅     |
-| **3.5**                     | Pages section (tree, Notion editor, subpages, slash command, code blocks, drag handles)                                                                 | ✅     |
-| **3.5 §7**                  | Live preview pivoted to snapshots + region pins                                                                                                         | ✅     |
-| **4**                       | AI co-pilot — Gemini chat + streaming + Summarize + Create-tasks modal                                                                                  | ✅     |
-| **Settings**                | Rename + staging URL + invitations + Members table (role-change + remove) + Danger zone                                                                 | ✅     |
-| **Files**                   | Workspace-wide flat browse view                                                                                                                         | ✅     |
-| **Notifications**           | Per-user inbox + bell + Postgres triggers (comment-on-assigned-task, task-assigned)                                                                     | ✅     |
-| **Cmd+K palette**           | Section nav + ILIKE search across tasks + pages                                                                                                         | ✅     |
-| **RLS test harness**        | Vitest + 12 boundary tests against hosted Supabase                                                                                                      | ✅     |
-| **Multi-tier permissions**  | owner / editor / commenter / viewer roles via `workspace_members` + helper-function rewrite + UI affordance gating via provide/inject (`asbCanComment`) | ✅     |
-| **Tablet/phone responsive** | Drawer-pattern shell, vertical kanban, list-or-editor swap on Pages, touch-aware drag handle hide                                                       | ✅     |
-| **CI**                      | GitHub Actions (lint + build + tests) on push/PR                                                                                                        | ✅     |
-| **Theme**                   | Always-dark + atmospheric gradient + vanilla body text + per-column task borders + vue-datepicker dark theme                                            | ✅     |
-| **Error boundary**          | Top-level `onErrorCaptured` w/ recovery UI                                                                                                              | ✅     |
-| Vercel deploy               | Not yet deployed; CI is ready, just needs `vercel.json` + project link                                                                                  | ⏳     |
-| Self-hosted Chromium        | Plug-in point exists (`SELFHOSTED_SCREENSHOT_URL`); deployment is TODO                                                                                  | ⏳     |
-| Workspace bundle code-split | ~393 kB gzip; CodeMirror lazy-load reverted because ProseMirror NodeView lifecycle dislikes async components. Future try at extension-level instead.    | ⏳     |
-| Image perf                  | FilesSection signs N URLs sequentially + no cache; spec'd batch + TTL cache fix but reverted pre-commit. Pending.                                       | ⏳     |
-| Resend domain verification  | Stays on `onboarding@resend.dev` until prod deploy.                                                                                                     | ⏳     |
+| Phase                       | What                                                                                                                                                                                                | Status |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| **1**                       | Auth (magic link) + workspaces + dashboard scaffold                                                                                                                                                 | ✅     |
+| **2**                       | Tasks (kanban) + Tiptap descriptions + comments + file uploads                                                                                                                                      | ✅     |
+| **3 §5.1–5.6**              | Client invitations + RLS + realtime + reactions + @mentions + email                                                                                                                                 | ✅     |
+| **3.5**                     | Pages section (tree, Notion editor, subpages, slash command, code blocks, drag handles)                                                                                                             | ✅     |
+| **3.5 §7**                  | Live preview pivoted to snapshots + region pins                                                                                                                                                     | ✅     |
+| **4**                       | AI co-pilot — Gemini chat + streaming + Summarize + Create-tasks modal                                                                                                                              | ✅     |
+| **Settings**                | Rename + staging URL + invitations + Members table (role-change + remove) + Danger zone                                                                                                             | ✅     |
+| **Files**                   | Workspace-wide flat browse view                                                                                                                                                                     | ✅     |
+| **Notifications**           | Per-user inbox + bell + Postgres triggers (comment-on-assigned-task, task-assigned)                                                                                                                 | ✅     |
+| **Cmd+K palette**           | Section nav + ILIKE search across tasks + pages                                                                                                                                                     | ✅     |
+| **RLS test harness**        | Vitest + 12 boundary tests against hosted Supabase                                                                                                                                                  | ✅     |
+| **Multi-tier permissions**  | owner / editor / commenter / viewer roles via `workspace_members` + helper-function rewrite + UI affordance gating via provide/inject (`asbCanComment`)                                             | ✅     |
+| **Tablet/phone responsive** | Drawer-pattern shell, vertical kanban, list-or-editor swap on Pages, touch-aware drag handle hide                                                                                                   | ✅     |
+| **CI**                      | GitHub Actions (lint + build + tests) on push/PR                                                                                                                                                    | ✅     |
+| **Theme**                   | Always-dark + atmospheric gradient + vanilla body text + per-column task borders + vue-datepicker dark theme                                                                                        | ✅     |
+| **Error boundary**          | Top-level `onErrorCaptured` w/ recovery UI                                                                                                                                                          | ✅     |
+| **Combined sidebar**        | Single 192px sidebar replaces 56+220px rail+sidebar pair. Workspace switcher dropdown at top, sections below, footer with bell+user+sign-out                                                        | ✅     |
+| **Subpage breadcrumb**      | Walks parent_page_id from active page up; every ancestor a clickable RouterLink                                                                                                                     | ✅     |
+| **shadcn-vue scaffold**     | components.json + lib/utils.ts + Breadcrumb primitives. Token-bridge in main.css maps shadcn semantic tokens to our --color-\* (skipping --color-muted/accent/primary collisions documented inline) | ✅     |
+| **Pin labels**              | Nameable preview pins (DB column + name-pin modal + truncated display in panel). Migration 20260502210000                                                                                           | ✅     |
+| **markstream-vue**          | AI bot replies render as markdown (headings, lists, code blocks). Custom .ai-markdown CSS in main.css                                                                                               | ✅     |
+| **Custom TodoItem**         | Single-block checkbox node (no list+item nesting). Vue-controlled button instead of native input. Slash menu insert via setNode; Enter splits into new unchecked todo                               | ✅     |
+| **create_workspace RPC**    | SECURITY DEFINER bypasses 42501 RLS races on owner_id. Migration 20260503120000                                                                                                                     | ✅     |
+| **AI chat fallback**        | Streaming-first with sync fallback for Gemini's intermittent empty-SSE bug                                                                                                                          | ✅     |
+| Vue 3 → 3.5+ keep current   | Sustaining Tiptap 3 + reka-ui peer compat                                                                                                                                                           | 🟢     |
+| Vercel deploy               | Not yet deployed; CI is ready, just needs `vercel.json` + project link                                                                                                                              | ⏳     |
+| Self-hosted Chromium        | Plug-in point exists (`SELFHOSTED_SCREENSHOT_URL`); deployment is TODO                                                                                                                              | ⏳     |
+| Workspace bundle code-split | ~393 kB gzip; CodeMirror lazy-load reverted because ProseMirror NodeView lifecycle dislikes async components. Future try at extension-level instead.                                                | ⏳     |
+| Image perf                  | FilesSection signs N URLs sequentially + no cache; spec'd batch + TTL cache fix but reverted pre-commit. Pending.                                                                                   | ⏳     |
+| Resend domain verification  | Stays on `onboarding@resend.dev` until prod deploy.                                                                                                                                                 | ⏳     |
 
 ## Architecture quick reference
 
@@ -260,7 +289,13 @@ sourceMessageId? }`. Mode discriminator:
   via `start_ai_turn(p_workspace_id, p_scope, p_user_content,
   p_author_id)` RPC. Streams Gemini response via `:streamGenerateContent
 ?alt=sse`, throttled DB UPDATEs (150 ms / 80 chars) flip the
-  assistant row through `pending → streaming → complete`.
+  assistant row through `pending → streaming → complete`. **Streaming-
+  first w/ sync fallback**: tries the stream, catches the specific
+  `'no content'` / `'no events received'` errors AND the "stream 200
+  but 0 tokens" case, falls back to synchronous `callGemini`. Real
+  errors (network, auth) still propagate. Migration
+  20260502220000 fixed `start_ai_turn` referencing a non-existent
+  `i.is_active` column (was a leftover from another RPC).
 - **`summarize`**: inserts a single pending assistant row (no user
   message). Uses synchronous `:generateContent` (NOT streaming —
   some prompt+thread shapes returned an empty SSE stream from
@@ -348,13 +383,16 @@ initial navigation. Caused refresh→login bounce.
 
 - **No `@apply` in scoped `<style>` blocks** without a `@reference`
   directive. Use Tailwind utilities directly.
-- **Type scale renamed + bumped** in `@theme`:
-  - `--text-sm: 14px` (was named `text-xs` in default scale)
-  - `--text-md: 16px` (NEW utility name; replaces what `text-sm` meant)
-  - `--text-base: 18px` (unchanged)
+- **Type scale renamed + walked back** in `@theme`. Originally
+  bumped a step up from Tailwind defaults but the chrome read too
+  heavy after shadcn-vue components landed. Pulled back to roughly
+  Tailwind defaults but kept the rename so callsites still resolve:
+  - `--text-sm: 12px` (smallest — meta/captions/badges)
+  - `--text-md: 14px` (chrome default — sidebar, breadcrumb, buttons)
+  - `--text-base: 16px` (long-form body — page editor, AI replies)
   - When adding new components: `text-sm` for fine print
-    (timestamps, hints), `text-md` for dense body copy in
-    cards/popovers/sidebars, `text-base` for prominent body text.
+    (timestamps, hints), `text-md` for chrome body, `text-base`
+    for prose / large text.
 - **Theme is always-dark.** No light mode, no toggle.
 - Design tokens in `src/assets/main.css` under `@theme`:
   - Brand: `--color-brand: #a78bfa` (violet-400, boosted for dark),
@@ -396,17 +434,38 @@ initial navigation. Caused refresh→login bounce.
 
 - **`bare` mode on `RichEditor`** — page-canvas mode. Drops bordered
   card chrome, hides inline toolbar, applies `page-prose` styles,
-  mounts: DragHandle (hidden on `pointer: coarse`), 3-dot block menu,
+  mounts: DragHandle (hidden on `pointer: coarse`, vertically
+  centered via `:compute-position-config="{ placement: 'left' }"`),
   SlashCommand, CodeBlock with CodeMirror 6 NodeView.
-- Bare contentClass uses `text-sm` (14px after rename) for body —
+- **3-dot block menu DROPPED.** Drag handle is grip-only now.
+  Block actions (Move up, Move down, Duplicate, Delete) live in the
+  slash menu as `/move-up`, `/move-down`, `/dup`, `/del`. Each uses
+  a `swapSibling()` helper that does parent-content reorder via raw
+  ProseMirror transactions. Format marks reachable via Ctrl/Cmd
+  shortcuts. Turn-into is implicit — slash items like `/h1`, `/quote`,
+  `/code` use `setNode`/`toggleX` which transforms the current block.
+- Bare contentClass uses `text-sm` (12px after rename) for body —
   comfortable docs-app reading at the wide page-canvas measure.
-- `font-size` on `.page-prose` was REMOVED so it inherits the bare
-  wrapper's `text-sm` instead of clamping to 16px.
 - **`SLASH_ITEMS` static block list** in `SlashCommand.ts`. Dynamic
-  items (`Subpage`, `Tasks`, `Image`, `Link to page`) appended at use
-  time inside `RichEditor`.
-- Custom Tiptap nodes: `PageLink`, `TaskEmbed`, `ImageNode`. Mention
-  extension registered ALWAYS so saved docs round-trip.
+  items (`Subpage`, `Tasks`, `Image`, `Link to page`, plus action
+  items) appended at use time inside `RichEditor`.
+- **Slash menu sized down** — `w-60` + tighter padding + smaller
+  icon chip + `max-h-[60vh] overflow-y-auto` so a long item list
+  never runs off-screen on small viewports.
+- Custom Tiptap nodes: `PageLink`, `TaskEmbed`, `ImageNode`,
+  `TodoItem` (single-block checkbox). Mention extension registered
+  ALWAYS so saved docs round-trip.
+- **TodoItem custom node** instead of `@tiptap/extension-task-list` +
+  `task-item`. Single-block (no list/item nesting). `defining: false`
+  (the `defining: true` in TaskItem caused "new todo replaces
+  previous" via ProseMirror's split/insert algorithm). Vue-controlled
+  `<button role="checkbox">` (NOT native `<input>`) so toggle is
+  single-source-of-truth via `node.attrs.checked`. `keepOnSplit: false`
+  on the checked attr; explicit Enter handler splits + setNode so
+  every new line is another empty unchecked todo (Notion list
+  behaviour). Empty + Enter exits to a paragraph. CSS targets
+  `.ProseMirror .todo-item` in main.css (NOT scoped `:deep(.page-prose ...)`
+  which only applied in bare mode and left inline editors unstyled).
 - **StarterKit configure must disable bundled link + underline** —
   Tiptap 3 ships them in StarterKit; we re-register w/ custom config.
   Otherwise: "Duplicate extension names found".
@@ -420,6 +479,102 @@ initial navigation. Caused refresh→login bounce.
   block reads as a stepped-deeper zone. Brand-tinted ring-1 on top.
 - `.asb-mention` chip is brand-violet-tinted on dark
   (rgba(167,139,250,0.15) bg + `#c4b5fd` text).
+
+### Realtime-clobber bug class (lastSeenPageId pattern)
+
+Editor-with-debounced-save + Supabase realtime hits a recurring
+class of bug where the user's typing gets clobbered by their own
+debounced commit echoing back through realtime.
+
+Flow:
+
+1. User types — local draft updates
+2. Debounced save fires → server commits the row
+3. Realtime echoes the UPDATE back → store's `page` ref reference
+   changes (same ID, new body)
+4. If a watcher re-seeds `bodyDraft` from the new page row, the
+   typing buffer (which moved on past the saved snapshot) gets
+   stomped → letters disappear mid-word
+
+**The pattern**: track `lastSeenPageId`, a ref that records which
+page id the editor last seeded its draft from. Re-seed only when
+`page.id !== lastSeenPageId.value` (= actual page switch / first
+load). Same-id reactions (realtime echo of our own save, store
+list re-sort, etc.) skip the seed.
+
+```ts
+const lastSeenPageId = ref<string | null>(null)
+watch(
+  page,
+  (next) => {
+    if (!next) {
+      lastSeenPageId.value = null
+      bodyDraft.value = null
+      return
+    }
+    if (next.id !== lastSeenPageId.value) {
+      bodyDraft.value = next.body ?? null
+      lastSeenPageId.value = next.id
+    }
+  },
+  { immediate: true },
+)
+```
+
+`PageEditor.vue` uses this for both title and body. **Earlier "fix"
+of `watch(() => props.pageId)` was wrong** — pageId is set
+immediately on route change but `page` row arrives later via
+`pages.loadByWorkspace`; the pageId watcher never re-fires when
+the row arrives. Symptom: blank editor on reload.
+
+`CodeBlockView.vue` has the same problem differently. Its
+`node.textContent` watcher used to clobber CM's content with stale
+echoes during typing. Fix: skip the external sync when CM has
+focus (`if (cmView.hasFocus) return`).
+
+### SECURITY DEFINER RPC for INSERT-with-RLS races
+
+The workspaces INSERT policy is `with check (auth.uid() = owner_id)`.
+The client INSERT path was hitting RLS error 42501 in two cases:
+
+- session JWT stale at request time (refresh token race)
+- `auth.getUser()` returns the locally-cached user but the JWT
+  being sent server-side resolves auth.uid() to NULL
+
+Fix: route the INSERT through a SECURITY DEFINER function that
+reads `auth.uid()` server-side and uses it for owner_id directly.
+Bypasses the policy because SECURITY DEFINER runs as the function
+owner (postgres) which is exempt from RLS.
+
+```sql
+create function public.create_workspace(p_name text, p_staging_url text default null)
+returns workspaces
+language plpgsql security definer set search_path = public as $$
+declare v_user uuid := auth.uid();
+declare v_row workspaces;
+begin
+  if v_user is null then raise exception 'Not authenticated' using errcode = '42501'; end if;
+  insert into workspaces (name, staging_url, owner_id)
+  values (p_name, p_staging_url, v_user) returning * into v_row;
+  return v_row;
+end; $$;
+```
+
+Apply the same pattern any time a client-supplied owner_id has to
+match `auth.uid()` and the client + server tokens can drift.
+
+**Calling from supabase-js**: use `supabase.rpc(...)` as a method
+on the client. Do NOT extract it to a free variable — supabase-js
+internals read `this.rest` and throw "Cannot read properties of
+undefined (reading 'rest')". For RPCs not yet in the generated
+Database types, cast the entire client through a `LooseClient`
+shape rather than the rpc method itself:
+
+```ts
+type LooseClient = { rpc: (fn: string, args: Record<string, unknown>) => { single: <T>() => Promise<...> } }
+const { data, error } = await (supabase as unknown as LooseClient)
+  .rpc('create_workspace', { p_name, p_staging_url }).single<Workspace>()
+```
 
 ### Pages drag-drop (vue-draggable-plus)
 
@@ -579,6 +734,9 @@ cmd //c "node_modules\\supabase\\bin\\supabase.exe secrets set GOOGLE_API_KEY=AI
 
 ## Recent commits (most recent first)
 
+- `89c9c49` feat(editor+sidebar+rpc): consolidate sidebar, polish editor, fix realtime + RLS bugs
+- `4407c5e` feat(ai+ui): AI BOT polish, nameable pins, markstream-vue, shadcn-vue scaffold
+- `a5a9560` docs(claude.md): refresh project memory after dark-theme + perms session
 - `7161d3f` style(theme): rename type scale (sm 14 / md 16 / base 18) + Pages body to sm
 - `ecf34da` style(theme): bump type scale + drop hard-coded 1rem in page-prose
 - `26055ee` fix(pages): force list rebuild on drag-end to clear SortableJS DOM residue
@@ -615,14 +773,37 @@ cmd //c "node_modules\\supabase\\bin\\supabase.exe secrets set GOOGLE_API_KEY=AI
 
 Project is at a deep-feature plateau — phases 1-4 plus Settings,
 Files, Notifications, Multi-tier perms, Cmd+K, RLS tests, Theme
-overhaul (always-dark + gradient), responsive, error boundary, CI
-all shipped. Migrations + Edge Functions deployed live.
+overhaul (always-dark + gradient), responsive, error boundary, CI,
+combined sidebar, breadcrumb hierarchy, AI markdown rendering,
+custom TodoItem, create_workspace RPC, AI streaming fallback —
+all shipped. Migrations through 20260503120000 deployed live.
+
+Lessons learned this session that should NOT be repeated:
+
+- **UEditor swap was a mistake.** We adopted @nuxt/ui's UEditor for
+  the page editor, fought 8 hours of integration bugs, then reverted
+  back to RichEditor. The package is still installed (in case we
+  want UTooltip etc later) but the editor wrappers are gone. If
+  someone proposes adopting another "polished editor library" — read
+  this paragraph first.
+- **Custom Tiptap nodes win over @tiptap/extension-\* when behavior
+  matters.** TaskList + TaskItem from the official package had
+  schema quirks (`defining: true` causing "new todo replaces
+  previous") + native checkbox / Vue :checked race conditions that
+  we couldn't solve through the public API. The TodoItem custom node
+  - Vue button NodeView is what worked.
+- **Don't extract supabase methods.** `supabase.rpc(...)` must be
+  called as a method ON the client; extracting it to a free
+  variable breaks `this.rest`.
 
 Reasonable next moves:
 
 - **Deploy to Vercel** + wire production env. App runs locally and
   CI is green; just needs `vercel.json` + project link. The single
   biggest unlock since nothing else compounds without users.
+- **`npm run db:types`** — regenerate src/lib/types.ts so the
+  newly-added create_workspace RPC + preview_pins.label etc. don't
+  need `as unknown as` casts.
 - **Image perf** — pick up the spec'd `signedUrls(paths)` batch +
   TTL cache fix. Reverted pre-commit; logic is documented in
   earlier session notes.

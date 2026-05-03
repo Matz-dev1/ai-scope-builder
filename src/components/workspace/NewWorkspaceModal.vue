@@ -61,7 +61,7 @@ async function onSubmit() {
 <template>
   <dialog
     ref="dialogEl"
-    class="rounded-xl p-0 backdrop:bg-slate-900/40 backdrop:backdrop-blur-sm"
+    class="rounded-xl border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] p-0 text-ink shadow-2xl backdrop:bg-slate-900/60 backdrop:backdrop-blur-sm"
     @close="onClose"
     @cancel.prevent="onClose"
   >
@@ -78,7 +78,7 @@ async function onSubmit() {
             required
             maxlength="80"
             placeholder="Acme Corp marketing site"
-            class="mt-1 w-full rounded-lg border border-[color:var(--color-rule)] px-3 py-2 text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+            class="mt-1 w-full rounded-lg border border-[color:var(--color-rule)] bg-[color:var(--color-surface-2)] px-3 py-2 text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
           />
         </label>
 
@@ -90,7 +90,7 @@ async function onSubmit() {
             v-model="stagingUrl"
             type="url"
             placeholder="https://acme-staging.vercel.app"
-            class="mt-1 w-full rounded-lg border border-[color:var(--color-rule)] px-3 py-2 text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+            class="mt-1 w-full rounded-lg border border-[color:var(--color-rule)] bg-[color:var(--color-surface-2)] px-3 py-2 text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
           />
           <span class="mt-1 block text-sm text-muted">
             Used by the Live Preview pane. You can add it later.

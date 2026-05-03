@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
 import { useEditor, EditorContent, VueNodeViewRenderer, type NodeViewProps } from '@tiptap/vue-3'
+import { Fragment as PMFragment, type Node as ProseNode } from '@tiptap/pm/model'
+import { Extension } from '@tiptap/core'
+import { NodeSelection, Plugin, PluginKey, TextSelection } from '@tiptap/pm/state'
 import type { Component } from 'vue'
 import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
 import Mention from '@tiptap/extension-mention'
 import CodeBlock from '@tiptap/extension-code-block'
-import TaskList from '@tiptap/extension-task-list'
-import TaskItem from '@tiptap/extension-task-item'
+import { TodoItem } from '@/components/ui/TodoItem'
 import Underline from '@tiptap/extension-underline'
 import Highlight from '@tiptap/extension-highlight'
 import Link from '@tiptap/extension-link'
@@ -241,11 +243,37 @@ const slashPos = ref<{ top: number; left: number }>({ top: 0, left: 0 })
 const slashListRef = ref<InstanceType<typeof SlashMenu> | null>(null)
 const slashCommand = shallowRef<((item: SlashItem) => void) | null>(null)
 
+/**
+ * Anchor the floating popup (slash menu, mention list) to a caret
+ * rect, flipping above the caret when there isn't enough room below
+ * to fit the menu without clipping the viewport. We don't measure
+ * the actual menu (it isn't rendered yet on first call) — instead
+ * we use a conservative ~280px estimate that matches our menus
+ * (slash: 8 items × ~30px + padding; mention: same shape). 16px
+ * margin from the viewport edge keeps the menu off the very bottom.
+ *
+ * Returns the resolved {top, left} so callers can assign to either
+ * slashPos or mentionPos.
+ */
+const POPUP_ESTIMATE_PX = 280
+const POPUP_VIEWPORT_MARGIN_PX = 16
+function popupAnchorFromCaret(rect: () => DOMRect | null): { top: number; left: number } | null {
+  const r = rect()
+  if (!r) return null
+  const room = window.innerHeight - r.bottom - POPUP_VIEWPORT_MARGIN_PX
+  if (room >= POPUP_ESTIMATE_PX) {
+    return { top: r.bottom + 4, left: r.left }
+  }
+  // Not enough room below — flip above the caret. Subtract the menu
+  // height + a small gap so the menu's bottom edge ends just above
+  // the caret's top.
+  return { top: r.top - POPUP_ESTIMATE_PX - 4, left: r.left }
+}
+
 function updateSlashPos(rect: (() => DOMRect | null) | null | undefined) {
   if (!rect) return
-  const r = rect()
-  if (!r) return
-  slashPos.value = { top: r.bottom + 4, left: r.left }
+  const next = popupAnchorFromCaret(rect)
+  if (next) slashPos.value = next
 }
 
 // Custom CodeBlock: takes Tiptap's default codeBlock and overrides
@@ -256,6 +284,108 @@ function updateSlashPos(rect: (() => DOMRect | null) | null | undefined) {
 const CodeBlockWithEditor = CodeBlock.extend({
   addNodeView() {
     return VueNodeViewRenderer(CodeBlockView as unknown as Component<NodeViewProps>)
+  },
+})
+
+/**
+ * Always keep an empty paragraph at the end of the document.
+ *
+ * Without this, a doc that ends in a code block / image / task embed
+ * (all atomic-ish from the user's perspective) traps the caret —
+ * there's no editable target below the last block, so pressing
+ * ArrowDown or clicking below does nothing. With the trailing
+ * paragraph in place, ArrowDown / click-below / gap-cursor all land
+ * in a writable line and the user can keep typing.
+ *
+ * Implementation: appendTransaction watches every doc change and
+ * inserts a paragraph at the end if the last child isn't one. Cheap
+ * (one .lastChild peek per transaction) and idempotent (won't keep
+ * adding paragraphs since a paragraph IS a paragraph).
+ *
+ * Bare mode only — task descriptions and comment composers don't
+ * have block-atomic nodes that warrant the trailing slack.
+ */
+/**
+ * Enter on a selected block-atom (image, code block, task embed,
+ * subpage chip) inserts a fresh paragraph right after the node and
+ * moves the caret into it. Without this, clicking an image to
+ * select it and pressing Enter does nothing — users were forced to
+ * either find the hover-strip or click "after the doc" (which often
+ * landed in the trailing paragraph at the very bottom of a long
+ * doc, far from where they actually wanted to type).
+ *
+ * Mirror behaviour for ArrowDown (after) / ArrowUp (before) to give
+ * keyboard navigation past atom blocks consistent with how text
+ * editors normally exit from selected nodes.
+ *
+ * Bare mode only — task descriptions and comment composers don't
+ * have block atoms.
+ */
+const AtomBlockEnter = Extension.create({
+  name: 'atomBlockEnter',
+  addKeyboardShortcuts() {
+    return {
+      Enter: () => {
+        const { state, view } = this.editor
+        const sel = state.selection
+        if (!(sel instanceof NodeSelection)) return false
+        const node = sel.node
+        if (!node.isBlock || !node.isAtom) return false
+        const after = sel.from + node.nodeSize
+        const paragraphType = state.schema.nodes.paragraph
+        if (!paragraphType) return false
+        const tr = state.tr.insert(after, paragraphType.create())
+        tr.setSelection(TextSelection.create(tr.doc, after + 1))
+        view.dispatch(tr.scrollIntoView())
+        return true
+      },
+      ArrowDown: () => {
+        const { state, view } = this.editor
+        const sel = state.selection
+        if (!(sel instanceof NodeSelection)) return false
+        const node = sel.node
+        if (!node.isBlock || !node.isAtom) return false
+        const after = sel.from + node.nodeSize
+        // If the next node is a writable text-block, drop into it.
+        // Otherwise our TrailingNode extension guarantees there's a
+        // paragraph at the doc end, so we still land somewhere.
+        const tr = state.tr.setSelection(
+          TextSelection.create(state.doc, Math.min(after + 1, state.doc.content.size - 1)),
+        )
+        view.dispatch(tr.scrollIntoView())
+        return true
+      },
+      ArrowUp: () => {
+        const { state, view } = this.editor
+        const sel = state.selection
+        if (!(sel instanceof NodeSelection)) return false
+        const node = sel.node
+        if (!node.isBlock || !node.isAtom) return false
+        const before = Math.max(sel.from - 1, 1)
+        const tr = state.tr.setSelection(TextSelection.create(state.doc, before))
+        view.dispatch(tr.scrollIntoView())
+        return true
+      },
+    }
+  },
+})
+
+const trailingNodePluginKey = new PluginKey('asbTrailingNode')
+const TrailingNode = Extension.create({
+  name: 'trailingNode',
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: trailingNodePluginKey,
+        appendTransaction: (_transactions, _oldState, newState) => {
+          const last = newState.doc.lastChild
+          const paragraphType = newState.schema.nodes.paragraph
+          if (!paragraphType) return null
+          if (last && last.type === paragraphType) return null
+          return newState.tr.insert(newState.doc.content.size, paragraphType.create())
+        },
+      }),
+    ]
   },
 })
 
@@ -285,8 +415,7 @@ const extensions: any[] = [
   // Task lists (checkbox bullets — Notion's "to-do" block).
   // Always registered so saved docs round-trip the schema; the
   // slash + Turn-into entries that produce them are bare-only.
-  TaskList,
-  TaskItem.configure({ nested: true }),
+  TodoItem,
   // Marks the inline toolbar / 3-dot menu surface: underline,
   // yellow highlighter, and inline links. All three are inline
   // marks — register them always so saved docs render correctly
@@ -306,6 +435,8 @@ const extensions: any[] = [
 
 if (props.bare) {
   extensions.push(CodeBlockWithEditor)
+  extensions.push(TrailingNode)
+  extensions.push(AtomBlockEnter)
 }
 
 // Dynamic items list — the static block items plus a Subpage entry
@@ -406,7 +537,136 @@ function buildSlashItems(): SlashItem[] {
       },
     })
   }
+  // Block-action items — Move up / Move down / Duplicate / Delete.
+  // Replaces the now-removed 3-dot block menu. Each command first
+  // deletes the slash range (clears the typed `/move` etc.) then
+  // operates on the current parent block via raw ProseMirror txns.
+  if (props.bare) {
+    items.push({
+      id: 'move-up',
+      title: 'Move up',
+      description: 'Swap with the block above',
+      icon: '↑',
+      keywords: ['move', 'up', 'reorder', 'shift'],
+      command: ({ editor, range }) => {
+        editor
+          .chain()
+          .focus()
+          .deleteRange(range)
+          .command(({ tr, state, dispatch }) => swapSibling(tr, state, dispatch, 'up'))
+          .run()
+      },
+    })
+    items.push({
+      id: 'move-down',
+      title: 'Move down',
+      description: 'Swap with the block below',
+      icon: '↓',
+      keywords: ['move', 'down', 'reorder', 'shift'],
+      command: ({ editor, range }) => {
+        editor
+          .chain()
+          .focus()
+          .deleteRange(range)
+          .command(({ tr, state, dispatch }) => swapSibling(tr, state, dispatch, 'down'))
+          .run()
+      },
+    })
+    items.push({
+      id: 'duplicate-block',
+      title: 'Duplicate block',
+      description: 'Insert a copy below',
+      icon: '⧉',
+      keywords: ['duplicate', 'copy', 'clone'],
+      command: ({ editor, range }) => {
+        editor
+          .chain()
+          .focus()
+          .deleteRange(range)
+          .command(({ tr, state, dispatch }) => {
+            const $from = state.selection.$from
+            const node = $from.node()
+            const after = $from.after()
+            if (dispatch) {
+              tr.insert(after, node)
+              dispatch(tr)
+            }
+            return true
+          })
+          .run()
+      },
+    })
+    items.push({
+      id: 'delete-block',
+      title: 'Delete block',
+      description: 'Remove this block entirely',
+      icon: '×',
+      keywords: ['delete', 'remove', 'block'],
+      command: ({ editor, range }) => {
+        editor
+          .chain()
+          .focus()
+          .deleteRange(range)
+          .command(({ tr, state, dispatch }) => {
+            const $from = state.selection.$from
+            const before = $from.before()
+            const after = $from.after()
+            if (dispatch) {
+              tr.delete(before, after)
+              dispatch(tr)
+            }
+            return true
+          })
+          .run()
+      },
+    })
+  }
   return items
+}
+
+/**
+ * Swap the top-level block at the current selection with its
+ * previous (up) or next (down) sibling. Returns true on success,
+ * false at boundaries (top/bottom of doc) or when something else
+ * blocks the swap.
+ *
+ * Strategy: compute the range covering both the current block and
+ * the swap partner, then replaceWith a Fragment of the two nodes in
+ * the new order. Cleaner than a full parent.copy() since we don't
+ * touch any siblings outside the swap pair.
+ */
+function swapSibling(
+  tr: import('@tiptap/pm/state').Transaction,
+  state: import('@tiptap/pm/state').EditorState,
+  dispatch: ((tr: import('@tiptap/pm/state').Transaction) => void) | undefined,
+  direction: 'up' | 'down',
+): boolean {
+  const $from = state.selection.$from
+  // Top-level blocks live at depth 1 (depth 0 is the doc itself).
+  // For nested-list contexts this would need a deeper walk, but
+  // top-level covers the common page-canvas case the user hit.
+  const blockDepth = 1
+  if ($from.depth < blockDepth) return false
+  const parent = $from.node(blockDepth - 1)
+  const indexInParent = $from.index(blockDepth - 1)
+  if (direction === 'up' && indexInParent === 0) return false
+  if (direction === 'down' && indexInParent >= parent.childCount - 1) return false
+  const node = $from.node(blockDepth)
+  const nodeStart = $from.before(blockDepth)
+  const nodeEnd = $from.after(blockDepth)
+  const sibling =
+    direction === 'up' ? parent.child(indexInParent - 1) : parent.child(indexInParent + 1)
+  const siblingSize = sibling.nodeSize
+  const range =
+    direction === 'up'
+      ? { from: nodeStart - siblingSize, to: nodeEnd }
+      : { from: nodeStart, to: nodeEnd + siblingSize }
+  const ordered: ProseNode[] = direction === 'up' ? [node, sibling] : [sibling, node]
+  if (dispatch) {
+    tr.replaceWith(range.from, range.to, PMFragment.from(ordered))
+    dispatch(tr)
+  }
+  return true
 }
 
 if (props.bare) {
@@ -474,13 +734,8 @@ if (props.bare) {
 
 function updateMentionPos(rect: (() => DOMRect | null) | null | undefined) {
   if (!rect) return
-  const r = rect()
-  if (!r) return
-  // Position the popup just below the @ caret.
-  mentionPos.value = {
-    top: r.bottom + 4,
-    left: r.left,
-  }
+  const next = popupAnchorFromCaret(rect)
+  if (next) mentionPos.value = next
 }
 
 const editor = useEditor({
@@ -519,223 +774,6 @@ watch(
   (next) => editor.value?.setEditable(next),
 )
 
-// ---------- block menu (page-canvas only) ----------
-// Tracks the block currently under the drag handle so the "..."
-// menu next to it can apply formatting / delete to the right node.
-// onNodeChange fires whenever the drag handle anchors a different
-// block; we cache pos for use when a menu item fires.
-const dragNodePos = ref<number | null>(null)
-function onDragNodeChange(data: { pos: number }) {
-  dragNodePos.value = data.pos
-}
-
-const blockMenuBtnRef = ref<HTMLElement | null>(null)
-const blockMenuOpen = ref(false)
-const blockMenuPos = ref<{ top: number; left: number }>({ top: 0, left: 0 })
-
-function positionBlockMenu() {
-  const r = blockMenuBtnRef.value?.getBoundingClientRect()
-  if (!r) return
-  // Anchor below the button, slightly indented so the menu visually
-  // hangs off the gutter rather than the column.
-  blockMenuPos.value = { top: r.bottom + 4, left: r.left }
-}
-
-function onBlockMenuOutside(e: MouseEvent) {
-  const path = e.composedPath()
-  for (const el of path) {
-    if (el instanceof HTMLElement && el.dataset.blockMenu === 'true') return
-  }
-  if (blockMenuBtnRef.value && path.includes(blockMenuBtnRef.value)) return
-  closeBlockMenu()
-}
-
-function openBlockMenu() {
-  positionBlockMenu()
-  blockMenuOpen.value = true
-  window.addEventListener('scroll', positionBlockMenu, true)
-  window.addEventListener('resize', positionBlockMenu)
-  document.addEventListener('mousedown', onBlockMenuOutside)
-}
-
-function closeBlockMenu() {
-  blockMenuOpen.value = false
-  window.removeEventListener('scroll', positionBlockMenu, true)
-  window.removeEventListener('resize', positionBlockMenu)
-  document.removeEventListener('mousedown', onBlockMenuOutside)
-}
-
-/** Run a chained editor command against the block currently under
- * the drag handle, with the block's inline range pre-selected so
- * mark commands hit the whole block. Returns true when applied. */
-function withBlockSelection(run: (from: number, to: number) => void): boolean {
-  const ed = editor.value
-  const pos = dragNodePos.value
-  if (!ed || pos === null) return false
-  const node = ed.state.doc.nodeAt(pos)
-  if (!node) return false
-  // Block content range — covers the inline text so toggleBold etc.
-  // applies to the entire block. For atomic nodes (image,
-  // taskEmbed) the range is empty, so the mark command is a no-op
-  // but Delete still works because it doesn't depend on this range.
-  const from = pos + 1
-  const to = pos + node.nodeSize - 1
-  run(from, to)
-  return true
-}
-
-function applyMark(mark: 'bold' | 'italic' | 'underline' | 'strike' | 'highlight' | 'code') {
-  withBlockSelection((from, to) => {
-    const chain = editor.value!.chain().focus().setTextSelection({ from, to })
-    switch (mark) {
-      case 'bold':
-        chain.toggleBold().run()
-        break
-      case 'italic':
-        chain.toggleItalic().run()
-        break
-      case 'underline':
-        chain.toggleUnderline().run()
-        break
-      case 'strike':
-        chain.toggleStrike().run()
-        break
-      case 'highlight':
-        chain.toggleHighlight().run()
-        break
-      case 'code':
-        chain.toggleCode().run()
-        break
-    }
-  })
-  closeBlockMenu()
-}
-
-/** Prompt for a URL and apply (or remove) a link on the block. If
- * the block already has a link, offer to clear it instead — saves
- * a round-trip through "remove" when the user just wants to fix a
- * typo'd URL. */
-function applyLink() {
-  const ed = editor.value
-  if (!ed) {
-    closeBlockMenu()
-    return
-  }
-  const existing = ed.getAttributes('link').href as string | undefined
-  const next = window.prompt('Link URL (leave blank to remove)', existing ?? 'https://')
-  closeBlockMenu()
-  if (next === null) return // user cancelled
-
-  const trimmed = next.trim()
-  if (!trimmed || trimmed === 'https://') {
-    // Remove link mark across the block range.
-    withBlockSelection((from, to) => {
-      ed.chain().focus().setTextSelection({ from, to }).unsetLink().run()
-    })
-    return
-  }
-  withBlockSelection((from, to) => {
-    ed.chain().focus().setTextSelection({ from, to }).setLink({ href: trimmed }).run()
-  })
-}
-
-/** Convert the block under the drag handle to another type. Heading
- * is parameterized by level; the rest are fixed. We use setNode for
- * paragraph/heading (clean replace) and toggleX for list/quote/code-
- * block since those wrap rather than replace. */
-type TurnIntoTarget =
-  | 'paragraph'
-  | 'h1'
-  | 'h2'
-  | 'h3'
-  | 'bulletList'
-  | 'orderedList'
-  | 'taskList'
-  | 'blockquote'
-  | 'codeBlock'
-
-function turnInto(target: TurnIntoTarget) {
-  const ed = editor.value
-  const pos = dragNodePos.value
-  if (!ed || pos === null) {
-    closeBlockMenu()
-    return
-  }
-  // Place cursor inside the block first; commands operate on the
-  // current selection's parent node.
-  //
-  // Headings use toggleHeading so clicking the same level again
-  // reverts to a paragraph — matches the user's expectation that
-  // "Turn into Heading 1" → "Turn into Heading 1" should undo,
-  // not silently no-op. setNode would refuse the second click.
-  // Lists / quote / codeBlock are toggleX for the same reason.
-  const chain = ed
-    .chain()
-    .focus()
-    .setTextSelection(pos + 1)
-  switch (target) {
-    case 'paragraph':
-      chain.setParagraph().run()
-      break
-    case 'h1':
-      chain.toggleHeading({ level: 1 }).run()
-      break
-    case 'h2':
-      chain.toggleHeading({ level: 2 }).run()
-      break
-    case 'h3':
-      chain.toggleHeading({ level: 3 }).run()
-      break
-    case 'bulletList':
-      chain.toggleBulletList().run()
-      break
-    case 'orderedList':
-      chain.toggleOrderedList().run()
-      break
-    case 'taskList':
-      chain.toggleTaskList().run()
-      break
-    case 'blockquote':
-      chain.toggleBlockquote().run()
-      break
-    case 'codeBlock':
-      chain.toggleCodeBlock().run()
-      break
-  }
-  closeBlockMenu()
-}
-
-/** Insert a serialized copy of the block immediately after the
- * original. Works for atomic blocks (image, taskEmbed, pageLink)
- * and content blocks alike — Tiptap handles the schema round-trip. */
-function duplicateBlock() {
-  const ed = editor.value
-  const pos = dragNodePos.value
-  if (!ed || pos === null) {
-    closeBlockMenu()
-    return
-  }
-  const node = ed.state.doc.nodeAt(pos)
-  if (!node) {
-    closeBlockMenu()
-    return
-  }
-  const insertAt = pos + node.nodeSize
-  ed.chain().focus().insertContentAt(insertAt, node.toJSON()).run()
-  closeBlockMenu()
-}
-
-function deleteBlock() {
-  const ed = editor.value
-  const pos = dragNodePos.value
-  if (!ed || pos === null) {
-    closeBlockMenu()
-    return
-  }
-  ed.chain().focus().setNodeSelection(pos).deleteSelection().run()
-  closeBlockMenu()
-}
-
 // Hide the floating DragHandle + 3-dot menu on touch devices —
 // they're hover-anchored affordances that have no fingertip
 // equivalent, and the underlying drag-drop reordering doesn't
@@ -757,7 +795,6 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   if (pointerMQ) pointerMQ.removeEventListener('change', onPointerMatch)
-  closeBlockMenu()
   editor.value?.destroy()
 })
 
@@ -771,8 +808,31 @@ defineExpose({
   isEmpty: () => editor.value?.isEmpty ?? true,
   /** Clear and reset to an empty paragraph. */
   clear: () => editor.value?.commands.clearContent(true),
-  /** Move focus into the editor. */
-  focus: () => editor.value?.commands.focus(),
+  /** Move focus into the editor. Optional position lets callers
+   * place the caret at the start (Title→Enter→body) or end
+   * (canvas-click→focus-at-doc-end), matching Notion's "click in
+   * empty space below text drops cursor at the end" behavior. */
+  focus: (position?: 'start' | 'end' | number) => editor.value?.commands.focus(position),
+  /**
+   * "Drop the caret in the first writable paragraph at the top."
+   * Used by the page-canvas Title→Enter handler. If the doc starts
+   * with a paragraph, focus at start. If it starts with an atomic
+   * block (code, image, task embed, etc.), insert an empty paragraph
+   * BEFORE that block and focus it — otherwise focus('start') lands
+   * the caret INSIDE the atomic block and the user's keystrokes go
+   * into the code/embed instead of above it.
+   */
+  focusEditableStart: () => {
+    const ed = editor.value
+    if (!ed) return
+    const first = ed.state.doc.firstChild
+    const paragraphType = ed.state.schema.nodes.paragraph
+    if (!first || first.type !== paragraphType) {
+      ed.chain().insertContentAt(0, { type: 'paragraph' }).focus(1).run()
+      return
+    }
+    ed.commands.focus('start')
+  },
 })
 
 // Toolbar handlers — `editor.value` may be null for one tick during mount.
@@ -891,236 +951,29 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
       Loading editor…
     </div>
 
-    <!-- Block-level gutter — drag handle (⋮⋮) + block menu (⋯).
-         The whole DragHandle root is the floating element, so both
-         buttons sit in the same gutter slot per block. The drag
-         handle has the cursor-grab affordance; the menu button
-         stops mousedown propagation so clicking it doesn't kick off
-         a drag. Only mounted when editable + bare AND the device
-         has a fine pointer (mouse). On touch the handle is
-         unreachable (no hover to reveal, drag-drop reordering
-         doesn't fire from touch events) — the slash menu is the
-         touch-accessible alternative for everything the handle
-         provides. -->
+    <!-- Block-level gutter — drag handle (⋮⋮) only. The 3-dot block
+         menu was removed; everything it offered is reachable through
+         the slash menu now: Move up / Move down / Duplicate /
+         Delete via `/move`, `/dup`, `/del`; Turn-into via the
+         existing slash inserts (h1, h2, etc. use setNode which
+         transforms the current block); Format marks via keyboard
+         shortcuts (Ctrl+B etc.). One affordance per gesture.
+         Only mounted when editable + bare AND the device has a
+         fine pointer — touch users don't have hover, slash is the
+         universal fallback. -->
     <DragHandle
       v-if="bare && editor && editor.isEditable && !isCoarsePointer"
       :editor="editor"
-      :on-node-change="onDragNodeChange"
-      class="z-30 flex items-center gap-0.5"
+      :compute-position-config="{ placement: 'left' }"
+      class="z-30 flex items-center"
     >
       <span
-        class="flex size-7 cursor-grab items-center justify-center rounded-md text-muted transition hover:bg-slate-200 hover:text-ink active:cursor-grabbing"
+        class="flex size-7 items-center justify-center text-muted transition hover:cursor-grab hover:text-[color:var(--color-brand)] active:cursor-grabbing"
         title="Drag to reorder"
       >
-        <span aria-hidden="true" class="text-base leading-none">⋮⋮</span>
+        <span aria-hidden="true" class="text-base font-bold leading-none">⋮⋮</span>
       </span>
-      <button
-        ref="blockMenuBtnRef"
-        type="button"
-        class="flex size-7 cursor-pointer items-center justify-center rounded-md text-muted transition hover:bg-slate-200 hover:text-ink"
-        title="Block options"
-        @mousedown.stop
-        @click.stop="openBlockMenu"
-      >
-        <span aria-hidden="true" class="text-base leading-none">⋯</span>
-      </button>
     </DragHandle>
-
-    <!-- Block-options popover. The single canonical formatting
-         surface for the page editor — the bubble-on-selection
-         menu was removed in favor of this. Sections:
-           Format        — apply marks to the whole block
-           Turn into     — convert the block to a different type
-           Actions       — duplicate, delete
-         Keyboard shortcuts (Ctrl/Cmd+B, etc.) still work for
-         in-text mark toggling on a partial selection — Tiptap
-         binds those by default. -->
-    <Teleport to="body">
-      <div
-        v-if="blockMenuOpen"
-        data-block-menu="true"
-        class="fixed z-50 flex max-h-[24rem] w-56 flex-col overflow-y-auto rounded-lg border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] py-1 shadow-lg"
-        :style="{ top: `${blockMenuPos.top}px`, left: `${blockMenuPos.left}px` }"
-      >
-        <p class="px-3 pt-1 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted">
-          Format
-        </p>
-        <button
-          type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
-          @mousedown.prevent
-          @click="applyMark('bold')"
-        >
-          <span aria-hidden="true" class="w-5 font-bold">B</span>
-          <span>Bold</span>
-        </button>
-        <button
-          type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
-          @mousedown.prevent
-          @click="applyMark('italic')"
-        >
-          <span aria-hidden="true" class="w-5 italic">I</span>
-          <span>Italic</span>
-        </button>
-        <button
-          type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
-          @mousedown.prevent
-          @click="applyMark('underline')"
-        >
-          <span aria-hidden="true" class="w-5 underline">U</span>
-          <span>Underline</span>
-        </button>
-        <button
-          type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
-          @mousedown.prevent
-          @click="applyMark('strike')"
-        >
-          <span aria-hidden="true" class="w-5 line-through">S</span>
-          <span>Strikethrough</span>
-        </button>
-        <button
-          type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
-          @mousedown.prevent
-          @click="applyMark('highlight')"
-        >
-          <span aria-hidden="true" class="flex w-5 justify-center">
-            <span class="rounded bg-yellow-200 px-1 leading-none text-ink">H</span>
-          </span>
-          <span>Highlight</span>
-        </button>
-        <button
-          type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
-          @mousedown.prevent
-          @click="applyMark('code')"
-        >
-          <span aria-hidden="true" class="w-5 font-mono text-[11px]">{ }</span>
-          <span>Inline code</span>
-        </button>
-        <button
-          type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
-          @mousedown.prevent
-          @click="applyLink"
-        >
-          <span aria-hidden="true" class="w-5">🔗</span>
-          <span>Link</span>
-        </button>
-
-        <div class="my-1 border-t border-[color:var(--color-rule)]" />
-        <p class="px-3 pt-1 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted">
-          Turn into
-        </p>
-        <button
-          type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
-          @mousedown.prevent
-          @click="turnInto('paragraph')"
-        >
-          <span aria-hidden="true" class="w-5 text-sm">¶</span>
-          <span>Text</span>
-        </button>
-        <button
-          type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
-          @mousedown.prevent
-          @click="turnInto('h1')"
-        >
-          <span aria-hidden="true" class="w-5 text-sm font-bold">H1</span>
-          <span>Heading 1</span>
-        </button>
-        <button
-          type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
-          @mousedown.prevent
-          @click="turnInto('h2')"
-        >
-          <span aria-hidden="true" class="w-5 text-sm font-bold">H2</span>
-          <span>Heading 2</span>
-        </button>
-        <button
-          type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
-          @mousedown.prevent
-          @click="turnInto('h3')"
-        >
-          <span aria-hidden="true" class="w-5 text-sm font-bold">H3</span>
-          <span>Heading 3</span>
-        </button>
-        <button
-          type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
-          @mousedown.prevent
-          @click="turnInto('bulletList')"
-        >
-          <span aria-hidden="true" class="w-5">•</span>
-          <span>Bulleted list</span>
-        </button>
-        <button
-          type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
-          @mousedown.prevent
-          @click="turnInto('orderedList')"
-        >
-          <span aria-hidden="true" class="w-5 text-sm">1.</span>
-          <span>Numbered list</span>
-        </button>
-        <button
-          type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
-          @mousedown.prevent
-          @click="turnInto('taskList')"
-        >
-          <span aria-hidden="true" class="w-5 text-sm">☑</span>
-          <span>To-do list</span>
-        </button>
-        <button
-          type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
-          @mousedown.prevent
-          @click="turnInto('blockquote')"
-        >
-          <span aria-hidden="true" class="w-5">❝</span>
-          <span>Quote</span>
-        </button>
-        <button
-          type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
-          @mousedown.prevent
-          @click="turnInto('codeBlock')"
-        >
-          <span aria-hidden="true" class="w-5 font-mono text-[11px]">{ }</span>
-          <span>Code block</span>
-        </button>
-
-        <div class="my-1 border-t border-[color:var(--color-rule)]" />
-        <p class="px-3 pt-1 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted">
-          Actions
-        </p>
-        <button
-          type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-ink transition hover:bg-[color:var(--color-surface-2)]"
-          @mousedown.prevent
-          @click="duplicateBlock"
-        >
-          <span aria-hidden="true" class="w-5">⧉</span>
-          <span>Duplicate</span>
-        </button>
-        <button
-          type="button"
-          class="flex items-center gap-2 px-3 py-1.5 text-left text-md text-red-600 transition hover:bg-red-50"
-          @mousedown.prevent
-          @click="deleteBlock"
-        >
-          <span aria-hidden="true" class="w-5">×</span>
-          <span>Delete block</span>
-        </button>
-      </div>
-    </Teleport>
   </div>
 
   <!-- Slash command popup — appears when the user types `/` in bare
@@ -1272,12 +1125,19 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
   cursor: pointer;
 }
 /* Highlight mark — Tiptap renders <mark> with no extra class by
-   default. Tint it with our yellow to match the menu icon. */
+   default. The previous solid yellow (#fef08a) was washed out under
+   our vanilla --color-ink (#f5ecd6) text — both warm-light, so the
+   contrast disappeared and "highlighted" text became unreadable.
+   Switched to amber-400 at low alpha: keeps the highlighter feel
+   (warm + slightly luminous), but the surface shows through enough
+   that the vanilla text reads cleanly on top. Slightly heavier
+   padding so the highlight wraps the glyphs more obviously. */
 :deep(.page-prose mark) {
-  background: #fef08a;
-  color: inherit;
-  padding: 0 1px;
-  border-radius: 2px;
+  background: rgba(251, 191, 36, 0.32);
+  color: var(--color-ink);
+  padding: 1px 3px;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.18);
 }
 /* Bigger placeholder in page mode so an empty doc doesn't look cramped. */
 :deep(.page-prose p.is-editor-empty:first-child::before) {
@@ -1285,34 +1145,10 @@ const BTN_ACTIVE = 'bg-brand/10 text-brand hover:bg-brand/15'
   color: #94a3b8;
 }
 
-/* Task lists. Tiptap renders each <ul data-type="taskList">'s items
-   as <li data-type="taskItem"> with a <label> wrapping a checkbox
-   and a content <div>. Default browser styles look ugly; this is
-   the minimum to make them look like Notion's todos. */
-:deep(.page-prose ul[data-type='taskList']) {
-  list-style: none;
-  padding-left: 0;
-}
-:deep(.page-prose ul[data-type='taskList'] li[data-type='taskItem']) {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-  margin: 0.15rem 0;
-}
-:deep(.page-prose ul[data-type='taskList'] li[data-type='taskItem'] > label) {
-  flex-shrink: 0;
-  margin-top: 0.4rem;
-}
-:deep(.page-prose ul[data-type='taskList'] li[data-type='taskItem'] > div) {
-  flex: 1;
-  min-width: 0;
-}
-:deep(.page-prose ul[data-type='taskList'] li[data-type='taskItem'] input[type='checkbox']) {
-  cursor: pointer;
-  accent-color: #7c3aed;
-}
-:deep(.page-prose ul[data-type='taskList'] li[data-type='taskItem'][data-checked='true'] > div) {
-  color: #94a3b8;
-  text-decoration: line-through;
-}
+/* Task list styling lives in global main.css — see the
+   .ProseMirror ul[data-type='taskList'] rules there. Targeting
+   .ProseMirror (always present on every editor surface)
+   instead of .page-prose (bare mode only) means inline
+   editors (comments, task descriptions) get the same styling.
+   Scoped :deep() was leaving them unstyled. */
 </style>

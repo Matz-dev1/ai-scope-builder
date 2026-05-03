@@ -461,10 +461,7 @@ const maxDueDate = new Date('2099-12-31')
               No description yet.
             </p>
 
-            <!-- View — rendered preview, same bare styling as edit.
-                 editable=false hides the drag handle and block menu
-                 automatically (they only mount when editor.isEditable).
-                 px-10 matches edit mode for consistent gutter. -->
+            <!-- View — rendered preview, read-only bare editor. -->
             <div v-else class="px-10">
               <RichEditor
                 :model-value="descriptionDraft"

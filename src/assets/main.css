@@ -7,6 +7,11 @@
 @import 'tw-animate-css';
 @import 'shadcn-vue/tailwind.css';
 
+/* @nuxt/ui editor wiring removed (we reverted from UEditor to our
+   own RichEditor). The package is still installed for potential
+   future component use, but its CSS preset and token bridge are
+   gone — nothing in the app reads --ui-* tokens any more. */
+
 /* We're always-dark, so define a no-op "dark" variant — shadcn
    components reference `.dark` selectors but we just point every
    shadcn token at our own --color-* values under :root below. */
@@ -59,18 +64,20 @@
   --color-muted-on-dark: var(--color-muted);
   --color-rule-on-dark: var(--color-rule);
 
-  /* Type-scale rename + bump. Tailwind v4 defaults were too tight
-     on dark; we shift up AND rename so every callsite that used
-     a name now resolves to the size it always read at, plus a new
-     `text-md` slot opens up between sm and base.
-       text-sm:   14px  (was named text-xs at 14)
-       text-md:   16px  (was named text-sm at 16; new utility name)
-       text-base: 18px  (unchanged in size; the natural body class)
+  /* Type-scale rename. Originally bumped a step up from Tailwind
+     defaults for "tighter on dark" reasons, but the chrome (sidebar,
+     breadcrumb, buttons) ended up reading too heavy at 16/18 once
+     shadcn-vue components landed and started showing through. Walked
+     it back to roughly Tailwind defaults but kept the rename so every
+     callsite still resolves.
+       text-sm:   12px  (smallest — meta/captions/badges)
+       text-md:   14px  (chrome default — sidebar, breadcrumb, buttons)
+       text-base: 16px  (long-form body — page editor, AI replies)
      Tailwind v4 reads --text-* tokens directly to generate the
      matching utility classes (so --text-md becomes `text-md`). */
-  --text-sm: 14px;
-  --text-md: 16px;
-  --text-base: 18px;
+  --text-sm: 12px;
+  --text-md: 14px;
+  --text-base: 16px;
 
   /* Default sans-serif: Inter (variable). Loaded from Google
      Fonts in index.html. Tailwind's `font-sans` utility uses this. */
@@ -527,3 +534,79 @@ select:disabled {
    Inter font, letter-spacing) live further up and would be clobbered
    by `bg-background text-foreground`. shadcn-vue's CLI re-injects
    these on every `add`; strip them after each command. */
+
+/* Custom TodoItem block — single-block checkbox with editable
+   inline content, rendered by src/components/ui/TodoItemView.vue.
+   The previous Tiptap TaskList + TaskItem stack kept producing
+   broken renders (defining-node replacement bug, native checkbox
+   race conditions); this is a simpler dedicated node.
+   Targets .todo-item directly + the data-checked attr the NodeView
+   sets on the wrapper. Works on every editor surface (page, task
+   description, comments). */
+.ProseMirror .todo-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0.2rem 0;
+  line-height: 1.55;
+}
+.todo-item__check {
+  flex-shrink: 0;
+  /* Nudge down so the checkbox aligns with the text x-height
+     rather than its cap-height — reads centered next to the line. */
+  margin-top: 0.2em;
+  width: 1rem;
+  height: 1rem;
+  border: 1.5px solid var(--color-rule);
+  border-radius: 4px;
+  background: var(--color-surface-2);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  user-select: none;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+.todo-item__check:hover {
+  border-color: var(--color-brand);
+}
+.todo-item__check:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+.todo-item__check:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+/* Filled state — brand violet bg + visible tick (rendered as a
+   separate <span> in the NodeView, only when node.attrs.checked). */
+.todo-item[data-checked='true'] .todo-item__check {
+  background: var(--color-brand);
+  border-color: var(--color-brand);
+}
+.todo-item__tick {
+  display: block;
+  width: 0.55rem;
+  height: 0.55rem;
+  background: #fff;
+  /* Check shape via clip-path — no font icons needed. */
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0, 43% 62%);
+}
+.todo-item__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: inline-block;
+}
+/* Done-state: text fades to muted grey + strike-through. Targets
+   the text wrapper AND its descendants so inline marks (bold,
+   links, mentions) inside the line follow the same fade. !important
+   beats brand-color marks with their higher class specificity. */
+.todo-item[data-checked='true'] .todo-item__text,
+.todo-item[data-checked='true'] .todo-item__text * {
+  color: var(--color-muted) !important;
+  text-decoration: line-through;
+  text-decoration-color: var(--color-muted);
+}

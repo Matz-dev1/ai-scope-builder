@@ -1,0 +1,286 @@
+<script setup lang="ts">
+/**
+ * Combined left sidebar — replaces the previous WorkspacesRail +
+ * SectionsSidebar pair. Single 12rem column with three stacked
+ * regions:
+ *
+ *   1. Workspace switcher  (dropdown — current workspace shows
+ *                           with a chevron, click expands an
+ *                           inline list of all workspaces + a
+ *                           "+ New workspace" row)
+ *   2. Sections nav        (Tasks / Pages / Files / Live preview /
+ *                           AI BOT / Settings)
+ *   3. Footer              (Home link, notifications bell, user
+ *                           identity, sign out)
+ *
+ * Why one sidebar instead of two: the rail + sidebar layout was
+ * eating ~280px of horizontal space on every page even after we
+ * narrowed each. Stacking workspaces into a collapsible dropdown
+ * inside the sections sidebar gives back ~80px without losing any
+ * functionality. No more sidebar-toggle buttons either — one
+ * column, single source of nav truth.
+ *
+ * `mobile`: rendered inside WorkspaceView's drawer at <md. Same
+ * layout, slightly tighter chrome.
+ */
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useWorkspacesStore, type Workspace } from '@/stores/workspaces'
+import { useAuth } from '@/composables/useAuth'
+import NewWorkspaceModal from '@/components/workspace/NewWorkspaceModal.vue'
+import NotificationsBell from '@/components/workspace/NotificationsBell.vue'
+
+const props = withDefaults(
+  defineProps<{
+    workspace: Workspace | null
+    isOwner: boolean
+    mobile?: boolean
+  }>(),
+  { mobile: false },
+)
+
+const emit = defineEmits<{
+  'open-invitations': []
+}>()
+
+const router = useRouter()
+const route = useRoute()
+const workspaces = useWorkspacesStore()
+const { user, signOut } = useAuth()
+
+// ---------- workspace switcher ----------
+const newOpen = ref(false)
+const switcherOpen = ref(false)
+
+const PALETTE = [
+  'bg-violet-500/20 text-violet-300',
+  'bg-emerald-500/20 text-emerald-300',
+  'bg-amber-500/20 text-amber-300',
+  'bg-rose-500/20 text-rose-300',
+  'bg-sky-500/20 text-sky-300',
+  'bg-indigo-500/20 text-indigo-300',
+  'bg-teal-500/20 text-teal-300',
+  'bg-fuchsia-500/20 text-fuchsia-300',
+]
+
+function chipFor(id: string): string {
+  let h = 0
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0
+  return PALETTE[Math.abs(h) % PALETTE.length] as string
+}
+
+function initialsOf(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((s) => s[0]?.toUpperCase() ?? '')
+    .join('')
+}
+
+function pickWorkspace(id: string) {
+  switcherOpen.value = false
+  router.push({ name: 'workspace-section', params: { id, section: 'tasks' } })
+}
+
+function onCreated(id: string) {
+  newOpen.value = false
+  switcherOpen.value = false
+  router.push({ name: 'workspace-section', params: { id, section: 'tasks' } })
+}
+
+onMounted(() => {
+  if (workspaces.list.length === 0) {
+    workspaces.loadList().catch((e) => {
+      console.error('[Sidebar] loadList failed', e)
+    })
+  }
+})
+
+// ---------- sections nav ----------
+interface Section {
+  key: string
+  label: string
+  icon: string
+  ownerOnly?: boolean
+}
+const SECTIONS: Section[] = [
+  { key: 'tasks', label: 'Tasks', icon: '✓' },
+  { key: 'pages', label: 'Pages', icon: '📄' },
+  { key: 'files', label: 'Files', icon: '📁' },
+  { key: 'preview', label: 'Live preview', icon: '🖥️' },
+  { key: 'ai', label: 'AI BOT', icon: '💬' },
+  { key: 'settings', label: 'Settings', icon: '⚙️', ownerOnly: true },
+]
+const visibleSections = computed(() => SECTIONS.filter((s) => !s.ownerOnly || props.isOwner))
+const activeSection = computed(() => (route.params.section as string | undefined) ?? 'tasks')
+function selectSection(key: string) {
+  if (!props.workspace) return
+  router.push({
+    name: 'workspace-section',
+    params: { id: props.workspace.id, section: key },
+  })
+}
+
+// ---------- footer ----------
+const signingOut = ref(false)
+async function onSignOut() {
+  if (signingOut.value) return
+  signingOut.value = true
+  try {
+    await signOut()
+    workspaces.reset()
+    await router.replace('/login')
+  } finally {
+    signingOut.value = false
+  }
+}
+</script>
+
+<template>
+  <aside
+    class="flex flex-col bg-[color:var(--color-surface-dark)] text-[color:var(--color-ink-on-dark)]"
+    :class="mobile ? 'w-full px-2 py-2' : 'h-full w-48 shrink-0 px-2 py-2.5'"
+  >
+    <!-- ===== Workspace switcher ===== -->
+    <div class="mb-3">
+      <button
+        type="button"
+        class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition hover:bg-[color:var(--color-surface)]/5"
+        :title="workspace?.name ?? 'Pick a workspace'"
+        @click="switcherOpen = !switcherOpen"
+      >
+        <span
+          v-if="workspace"
+          class="flex size-6 shrink-0 items-center justify-center rounded text-[10px] font-bold"
+          :class="chipFor(workspace.id)"
+          aria-hidden="true"
+        >
+          {{ initialsOf(workspace.name) || '?' }}
+        </span>
+        <span
+          v-else
+          class="flex size-6 shrink-0 items-center justify-center rounded bg-[color:var(--color-surface)]/10 text-[10px] font-bold text-white/60"
+          aria-hidden="true"
+        >
+          ?
+        </span>
+        <span class="min-w-0 flex-1 truncate text-sm font-medium text-white">
+          {{ workspace?.name ?? 'Pick a workspace' }}
+        </span>
+        <span
+          aria-hidden="true"
+          class="text-[10px] text-white/40 transition-transform"
+          :class="{ 'rotate-180': switcherOpen }"
+        >
+          ▾
+        </span>
+      </button>
+
+      <!-- Inline workspace list — click toggles. Keeps everything in
+           the same column instead of opening a separate popover.
+           Small list so inline expansion stays compact. -->
+      <ul
+        v-if="switcherOpen"
+        class="mt-1 flex max-h-72 flex-col gap-0.5 overflow-y-auto rounded-md bg-[color:var(--color-surface)]/5 p-1"
+      >
+        <li v-for="ws in workspaces.list" :key="ws.id">
+          <button
+            type="button"
+            class="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+            :class="
+              workspace?.id === ws.id
+                ? 'bg-[color:var(--color-surface)]/8 text-white'
+                : 'text-white/75 hover:bg-[color:var(--color-surface)]/8 hover:text-white'
+            "
+            :title="ws.name"
+            @click="pickWorkspace(ws.id)"
+          >
+            <span
+              class="flex size-5 shrink-0 items-center justify-center rounded text-[9px] font-bold"
+              :class="chipFor(ws.id)"
+              aria-hidden="true"
+            >
+              {{ initialsOf(ws.name) || '?' }}
+            </span>
+            <span class="min-w-0 flex-1 truncate">{{ ws.name }}</span>
+          </button>
+        </li>
+        <li>
+          <button
+            type="button"
+            class="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm text-white/60 transition hover:bg-[color:var(--color-surface)]/8 hover:text-white"
+            @click="newOpen = true"
+          >
+            <span
+              aria-hidden="true"
+              class="flex size-5 shrink-0 items-center justify-center rounded border border-dashed border-white/20 text-base leading-none"
+            >
+              +
+            </span>
+            <span class="min-w-0 flex-1 truncate">New workspace</span>
+          </button>
+        </li>
+      </ul>
+    </div>
+
+    <!-- ===== Sections nav ===== -->
+    <nav v-if="workspace" class="flex flex-1 flex-col gap-0.5 overflow-y-auto">
+      <button
+        v-for="s in visibleSections"
+        :key="s.key"
+        type="button"
+        class="group relative flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition"
+        :class="
+          activeSection === s.key
+            ? 'bg-[color:var(--color-surface)]/8 text-white'
+            : 'text-[color:var(--color-muted-on-dark)] hover:bg-[color:var(--color-surface)]/5 hover:text-white'
+        "
+        @click="selectSection(s.key)"
+      >
+        <span
+          v-if="activeSection === s.key"
+          aria-hidden="true"
+          class="gradient-brand absolute inset-y-1 left-0 w-0.5 rounded-r"
+        />
+        <span aria-hidden="true" class="text-base leading-none">{{ s.icon }}</span>
+        <span class="min-w-0 flex-1 truncate">{{ s.label }}</span>
+      </button>
+
+      <!-- Owner-only invite client button right under the sections list. -->
+      <button
+        v-if="isOwner"
+        type="button"
+        class="mt-2 flex items-center justify-center gap-1 rounded-md border border-white/15 px-2 py-1.5 text-sm font-medium text-[color:var(--color-ink-on-dark)] transition hover:border-[color:var(--color-brand)] hover:bg-[color:var(--color-surface)]/5 hover:text-white"
+        @click="emit('open-invitations')"
+      >
+        + Invite client
+      </button>
+    </nav>
+
+    <!-- Empty state when no workspace is loaded yet (e.g. cold load
+         on a deep-link before the row arrives). -->
+    <p v-else class="flex-1 px-2 py-3 text-sm italic text-white/40">No workspace selected</p>
+
+    <!-- ===== Footer ===== -->
+    <div class="mt-2 flex flex-col gap-0.5 border-t border-white/10 pt-2">
+      <div class="flex items-center gap-2 px-1">
+        <NotificationsBell />
+        <span class="min-w-0 flex-1 truncate text-[11px] text-white/50" :title="user?.email ?? ''">
+          {{ user?.email ?? '' }}
+        </span>
+      </div>
+      <button
+        type="button"
+        class="flex items-center gap-2 rounded-md px-2 py-1 text-left text-[11px] font-medium uppercase tracking-wider text-white/50 transition hover:bg-[color:var(--color-surface)]/5 hover:text-white disabled:opacity-50"
+        :disabled="signingOut"
+        @click="onSignOut"
+      >
+        <span aria-hidden="true" class="text-base leading-none">↩</span>
+        <span>{{ signingOut ? 'Signing out…' : 'Sign out' }}</span>
+      </button>
+    </div>
+
+    <NewWorkspaceModal :open="newOpen" @close="newOpen = false" @created="onCreated" />
+  </aside>
+</template>

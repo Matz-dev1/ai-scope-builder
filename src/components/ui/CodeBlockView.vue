@@ -107,6 +107,41 @@ function syncToTiptap(content: string) {
   }
 }
 
+/**
+ * Move Tiptap's caret out of this code block to the position just
+ * before or after the block. 'after' is the common exit (Escape,
+ * Mod-Enter, ArrowDown-from-last-line) and lands the caret in the
+ * trailing paragraph that the TrailingNode extension guarantees
+ * exists. 'before' (ArrowUp-from-first-line) lands above the block,
+ * which may be another atomic block — that's fine, gap-cursor /
+ * subsequent ArrowUp keeps walking up.
+ */
+function exitBlock(edge: 'before' | 'after'): boolean {
+  const pos = props.getPos()
+  if (pos === undefined) return false
+  const target = edge === 'after' ? pos + props.node.nodeSize : pos
+  props.editor.commands.focus(target)
+  return true
+}
+
+/**
+ * Click handler for the hover-revealed strips above + below the
+ * block. Inserts a fresh empty paragraph at the corresponding edge
+ * and focuses it, so the user never has to dig through the drag-
+ * handle menu just to escape a code block. Mirrors the affordance
+ * we add to ImageView for the same reason.
+ */
+function insertParagraphAt(edge: 'before' | 'after') {
+  const pos = props.getPos()
+  if (pos === undefined) return
+  const target = edge === 'after' ? pos + props.node.nodeSize : pos
+  props.editor
+    .chain()
+    .insertContentAt(target, { type: 'paragraph' })
+    .focus(target + 1)
+    .run()
+}
+
 onMounted(() => {
   if (!containerRef.value) return
 
@@ -127,16 +162,41 @@ onMounted(() => {
         ...defaultKeymap,
         ...historyKeymap,
         indentWithTab,
-        // Escape exits the block by moving Tiptap's caret just past it.
+        // Escape, ArrowDown at last line, ArrowUp at first line, and
+        // Mod-Enter all exit the code block by moving Tiptap's caret
+        // past the appropriate edge. Without these, a doc that ends
+        // in a code block is a one-way trip — there's no way to
+        // escape downward without grabbing the mouse. Mod-Enter
+        // specifically handles "I'm done coding, give me a paragraph
+        // to keep writing" — the canonical Notion / VS Code pattern.
+        // Trailing-paragraph extension on the Tiptap side guarantees
+        // the down-exit lands on a writable paragraph.
         {
           key: 'Escape',
-          run: () => {
-            const pos = props.getPos()
-            if (pos === undefined) return false
-            const after = pos + props.node.nodeSize
-            props.editor.commands.focus(after)
-            return true
+          run: () => exitBlock('after'),
+        },
+        {
+          key: 'ArrowDown',
+          run: (view) => {
+            const sel = view.state.selection
+            const lastLine = view.state.doc.lines
+            const cursorLine = view.state.doc.lineAt(sel.main.head).number
+            if (cursorLine !== lastLine) return false
+            return exitBlock('after')
           },
+        },
+        {
+          key: 'ArrowUp',
+          run: (view) => {
+            const sel = view.state.selection
+            const cursorLine = view.state.doc.lineAt(sel.main.head).number
+            if (cursorLine !== 1) return false
+            return exitBlock('before')
+          },
+        },
+        {
+          key: 'Mod-Enter',
+          run: () => exitBlock('after'),
         },
       ]),
       EditorView.updateListener.of((u) => {
@@ -209,11 +269,21 @@ onBeforeUnmount(() => {
 // External-source updates (realtime, undo) — push back into CM if
 // they truly differ from CM's view, otherwise we'd be fighting
 // ourselves on every keystroke.
+//
+// The hasFocus guard fixes the "text disappears mid-typing" bug:
+// without it, the user types in CM → syncToTiptap commits the new
+// content to ProseMirror → debounced page save → realtime echo
+// brings back a stale version of node.textContent → this watcher
+// pushes that stale version back into CM, wiping the in-flight
+// keystrokes. If CM has focus the user is actively typing here, so
+// we trust the local state and skip the external sync. The brief
+// window where local + remote differ resolves on next blur.
 watch(
   () => props.node.textContent,
   (next) => {
     if (!cmView) return
     if (writingToTiptap) return
+    if (cmView.hasFocus) return
     const current = cmView.state.doc.toString()
     if (current === next) return
     cmView.dispatch({
@@ -224,15 +294,43 @@ watch(
 </script>
 
 <template>
-  <!-- Wrapper background is intentionally darker than --color-surface
-       (the page canvas) so a code block reads as a stepped-deeper
-       zone, not a flat continuation of the page. slate-950 + a
-       subtle brand-tinted top edge gives the block visual weight. -->
-  <NodeViewWrapper
-    as="div"
-    class="my-3 overflow-hidden rounded-lg border border-slate-800 bg-slate-950 shadow-md ring-1 ring-[color:var(--color-brand)]/10"
-    :contenteditable="false"
-  >
-    <div ref="containerRef" />
+  <!-- Outer wrapper carries the my-3 spacing + the click-strip
+       affordances above and below. The block itself (slate-950
+       chrome) is the inner div so the strips can sit visibly above
+       / below it without disturbing the existing visual weight. -->
+  <NodeViewWrapper as="div" class="my-3" :contenteditable="false">
+    <!-- Top click strip — hover reveals a brand-tinted hairline so
+         the user discovers it; click inserts a paragraph above the
+         block and focuses there. Always rendered (not editable-only)
+         since users in any role might want to slide a note in
+         without going through the drag-handle menu. -->
+    <div
+      class="group/edge flex h-2 cursor-text items-center"
+      :title="'Click to insert a line above'"
+      @click.stop="insertParagraphAt('before')"
+    >
+      <span
+        aria-hidden="true"
+        class="block h-px w-full origin-center scale-y-0 bg-[color:var(--color-brand)] opacity-0 transition group-hover/edge:scale-y-100 group-hover/edge:opacity-50"
+      />
+    </div>
+
+    <div
+      class="overflow-hidden rounded-lg border border-slate-800 bg-slate-950 shadow-md ring-1 ring-[color:var(--color-brand)]/10"
+    >
+      <div ref="containerRef" />
+    </div>
+
+    <!-- Bottom click strip — same as top, mirrors below. -->
+    <div
+      class="group/edge flex h-2 cursor-text items-center"
+      :title="'Click to insert a line below'"
+      @click.stop="insertParagraphAt('after')"
+    >
+      <span
+        aria-hidden="true"
+        class="block h-px w-full origin-center scale-y-0 bg-[color:var(--color-brand)] opacity-0 transition group-hover/edge:scale-y-100 group-hover/edge:opacity-50"
+      />
+    </div>
   </NodeViewWrapper>
 </template>

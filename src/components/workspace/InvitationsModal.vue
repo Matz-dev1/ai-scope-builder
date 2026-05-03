@@ -118,19 +118,22 @@ const STATUS_BADGE: Record<
 > = {
   active: {
     label: 'Active',
-    class: 'bg-emerald-100 text-emerald-800',
+    // Tinted-on-dark variants — emerald 500 at low alpha for the chip
+    // bg + a brighter emerald for the text gives a visible "good"
+    // signal without the washed-out emerald-100 we'd had before.
+    class: 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/30',
     description: (i) =>
       `Expires ${formatDistanceToNow(new Date(i.expires_at), { addSuffix: true })}`,
   },
   expired: {
     label: 'Expired',
-    class: 'bg-amber-100 text-amber-800',
+    class: 'bg-amber-500/15 text-amber-300 ring-1 ring-amber-400/30',
     description: (i) =>
       `Expired ${formatDistanceToNow(new Date(i.expires_at), { addSuffix: true })}`,
   },
   revoked: {
     label: 'Revoked',
-    class: 'bg-slate-200 text-muted',
+    class: 'bg-[color:var(--color-surface-2)] text-muted ring-1 ring-[color:var(--color-rule)]',
     description: (i) =>
       i.revoked_at
         ? `Revoked ${formatDistanceToNow(new Date(i.revoked_at), { addSuffix: true })}`
@@ -142,7 +145,7 @@ const STATUS_BADGE: Record<
 <template>
   <dialog
     ref="dialogEl"
-    class="rounded-xl p-0 backdrop:bg-slate-900/40 backdrop:backdrop-blur-sm"
+    class="rounded-xl border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] p-0 text-ink shadow-2xl backdrop:bg-slate-900/60 backdrop:backdrop-blur-sm"
     @close="onClose"
     @cancel.prevent="onClose"
   >
@@ -173,7 +176,7 @@ const STATUS_BADGE: Record<
             type="email"
             required
             placeholder="client@example.com"
-            class="mt-1 w-full rounded-lg border border-[color:var(--color-rule)] px-3 py-2 text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+            class="mt-1 w-full rounded-lg border border-[color:var(--color-rule)] bg-[color:var(--color-surface-2)] px-3 py-2 text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
           />
           <span class="mt-1 block text-sm text-muted">
             They must sign in with this exact email to accept.
@@ -184,7 +187,7 @@ const STATUS_BADGE: Record<
           <span class="text-md font-medium text-ink">Role</span>
           <select
             v-model="role"
-            class="mt-1 w-full rounded-lg border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-3 py-2 text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+            class="mt-1 w-full rounded-lg border border-[color:var(--color-rule)] bg-[color:var(--color-surface-2)] px-3 py-2 text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
           >
             <option v-for="opt in ROLE_OPTIONS" :key="opt.value" :value="opt.value">
               {{ opt.label }} — {{ opt.description }}
@@ -208,28 +211,31 @@ const STATUS_BADGE: Record<
         </div>
       </form>
 
-      <!-- Just-created banner -->
+      <!-- Just-created banner — emerald success cue, but tinted to
+           our dark palette so it reads correctly on the surface
+           background (the previous emerald-50 + emerald-900 was a
+           light-theme combo and was unreadable on the dark dialog). -->
       <div
         v-if="justCreated"
-        class="flex flex-col gap-2 rounded-lg bg-emerald-50 p-4 text-md text-emerald-900 ring-1 ring-emerald-200"
+        class="flex flex-col gap-2 rounded-lg bg-emerald-500/10 p-4 text-md text-emerald-200 ring-1 ring-emerald-400/30"
         role="status"
       >
-        <p class="font-medium">Invite ready for {{ justCreated.email }}</p>
+        <p class="font-medium text-emerald-100">Invite ready for {{ justCreated.email }}</p>
         <div class="flex items-center gap-2">
           <input
             :value="inviteUrl(justCreated.token)"
             readonly
-            class="min-w-0 flex-1 truncate rounded border border-emerald-300 bg-[color:var(--color-surface)] px-2 py-1 text-sm text-ink"
+            class="min-w-0 flex-1 truncate rounded border border-emerald-400/30 bg-[color:var(--color-surface-2)] px-2 py-1 text-sm text-ink"
           />
           <button
             type="button"
-            class="shrink-0 rounded bg-emerald-600 px-3 py-1 text-sm font-medium text-white transition hover:bg-emerald-700"
+            class="shrink-0 rounded bg-emerald-600 px-3 py-1 text-sm font-medium text-white transition hover:bg-emerald-500"
             @click="copyLink(justCreated)"
           >
             {{ copiedId === justCreated.id ? 'Copied ✓' : 'Copy' }}
           </button>
         </div>
-        <p class="text-sm text-emerald-800/80">
+        <p class="text-sm text-emerald-300/80">
           Send this link directly to the client. They'll enter their email and click the magic link.
         </p>
       </div>
@@ -276,7 +282,7 @@ const STATUS_BADGE: Record<
               </button>
               <button
                 type="button"
-                class="rounded border border-red-200 px-2 py-1 text-sm text-red-600 transition hover:bg-red-50"
+                class="rounded border border-red-400/40 px-2 py-1 text-sm text-red-300 transition hover:bg-red-500/15 hover:text-red-200"
                 @click="onRevoke(invitation)"
               >
                 Revoke

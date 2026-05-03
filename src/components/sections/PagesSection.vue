@@ -7,9 +7,12 @@
  * the editor reacts to props.pageId and the pages store keeps both
  * panes in sync via realtime.
  *
- * If the URL has no `?p` and there are pages loaded, we auto-select the
- * first one. If pages.list is still empty (loading or zero pages), we
- * just render the list — its empty state covers the "no pages yet" case.
+ * No active page = welcome panel. Previously this view auto-selected
+ * pages.list[0] whenever `?p=` was unset, which made the breadcrumb
+ * "Pages" link useless (clicking it from a deep page just snapped
+ * back to the same first page). Now we render an explicit empty
+ * state with an "open or create a page" hint, and only auto-clear
+ * `?p=` when the active page gets deleted out from under us.
  */
 import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -49,15 +52,17 @@ function clearPage() {
   })
 }
 
-// Auto-select the first page once the store list is populated and
-// nothing is currently selected. Also re-runs if the active page gets
-// deleted out from under us (id no longer in the list).
+// Clear `?p=` if the active page gets deleted out from under us
+// (id no longer present in the list). DON'T auto-select a fallback
+// — let the empty-state panel render so the user picks intentionally
+// rather than landing on a random page.
 watch(
   [() => pages.list, activePageId],
   ([list, active]) => {
+    if (!active) return
     if (list.length === 0) return
-    if (active && list.some((p) => p.id === active)) return
-    selectPage(list[0]!.id)
+    if (list.some((p) => p.id === active)) return
+    clearPage()
   },
   { immediate: true },
 )
@@ -93,10 +98,33 @@ watch(
       <PageEditor :page-id="activePageId" :workspace-id="workspaceId" :read-only="readOnly" />
     </div>
 
-    <div v-else class="hidden flex-1 items-center justify-center text-md italic text-muted md:flex">
-      <template v-if="pages.loading">Loading pages…</template>
-      <template v-else-if="readOnly">No pages have been shared yet.</template>
-      <template v-else>Create a page from the left to get started.</template>
+    <!-- Empty-state welcome panel. Reached when the user lands on
+         /w/<id>/pages without ?p= (cold load OR clicked the "Pages"
+         breadcrumb crumb from a deep page). Mirrors the friendly-but-
+         pointing-to-the-list affordance Notion uses for "no doc
+         selected". Hidden at <md because the mobile layout shows the
+         list-only view in that state instead. -->
+    <div
+      v-else
+      class="hidden flex-1 items-center justify-center bg-[color:var(--color-surface-2)] px-6 md:flex"
+    >
+      <div
+        class="mesh-gradient max-w-md rounded-xl p-8 text-center shadow-lg ring-1 ring-[color:var(--color-rule)]"
+      >
+        <template v-if="pages.loading">
+          <p class="text-md italic text-muted">Loading pages…</p>
+        </template>
+        <template v-else-if="readOnly">
+          <p class="text-base font-medium text-ink">No page open</p>
+          <p class="mt-1 text-sm text-muted">Pick one from the list on the left to read along.</p>
+        </template>
+        <template v-else>
+          <p class="text-base font-medium text-ink">No page open</p>
+          <p class="mt-1 text-sm text-muted">
+            Pick one from the list on the left, or create a new page to start writing.
+          </p>
+        </template>
+      </div>
     </div>
   </div>
 </template>

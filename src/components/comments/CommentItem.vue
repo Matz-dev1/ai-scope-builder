@@ -37,7 +37,7 @@ const timeRel = computed(() =>
   formatDistanceToNow(new Date(props.comment.created_at), { addSuffix: true }),
 )
 
-/** Pass-through model for read-only RichEditor: no v-model two-way bind. */
+/** Pass-through model for read-only editor: no v-model two-way bind. */
 const body = computed(() => (props.comment.body ?? null) as object | null)
 </script>
 

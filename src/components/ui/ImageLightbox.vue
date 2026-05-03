@@ -4,7 +4,7 @@
  * embedded image in the editor (read-only and edit modes alike).
  *
  * Controls
- *  - Mouse wheel       — zoom in/out around the cursor
+ *  - Mouse wheel       — zoom in/out (always around image center)
  *  - +/- buttons       — discrete zoom step
  *  - Drag (when zoomed) — pan around the image
  *  - 100% button or 0  — reset zoom + pan
@@ -13,8 +13,11 @@
  *
  * Implementation: a single CSS transform on the <img> drives both
  * scale and translation. Drag updates tx/ty in pixels; wheel events
- * adjust scale and shift the translation so the point under the
- * cursor stays put (Notion's zoom-around-cursor behavior).
+ * only adjust scale. Zoom is always anchored to image center (the
+ * parent's flex layout keeps the image centered when tx/ty=0). The
+ * earlier cursor-anchored zoom looked nice in a single direction
+ * but accumulated tx/ty drift across alternating zoom-in / zoom-out
+ * steps and stranded the image off-screen.
  */
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
@@ -27,7 +30,6 @@ const emit = defineEmits<{ close: [] }>()
 const scale = ref(1)
 const tx = ref(0)
 const ty = ref(0)
-const imgEl = ref<HTMLImageElement | null>(null)
 
 // Drag state. Only active when scale > 1; otherwise pan would just
 // move the centered image off-screen with nothing else to look at.
@@ -45,52 +47,47 @@ function reset() {
 }
 
 /**
- * Zoom around an anchor point in client coordinates. After scaling,
- * shift the translation so the anchor's image-relative position is
- * unchanged — that's what makes wheel-zoom feel "into" the spot
- * under the cursor instead of always recentering.
+ * Always-center zoom. The previous version anchored zoom to the
+ * cursor position by shifting tx/ty proportionally — felt clever
+ * but caused drift: zoom in at bottom-right, then zoom out, and
+ * the image would land in some weird off-screen position because
+ * the accumulated tx/ty translations didn't cleanly unwind. The
+ * user's call: "must be centered in fixed position".
+ *
+ * New model: scale changes only. The image stays centered via the
+ * parent's flex layout. Manual pan (drag, only enabled when
+ * zoomed > 1) sets tx/ty independently. When the user zooms back
+ * out to 1×, tx/ty reset to 0 so we never strand the image off-
+ * center.
  */
-function zoomAt(anchorX: number, anchorY: number, factor: number) {
-  const el = imgEl.value
-  if (!el) {
-    scale.value = clampScale(scale.value * factor)
-    return
-  }
-  const rect = el.getBoundingClientRect()
-  // Anchor in CSS pixels relative to the image's current top-left.
-  const px = anchorX - rect.left
-  const py = anchorY - rect.top
-  const next = clampScale(scale.value * factor)
-  const ratio = next / scale.value
-  // The anchor point should map to itself after scaling. The shift
-  // needed equals (ratio - 1) * px around the anchor.
-  tx.value -= (ratio - 1) * (px - rect.width / 2)
-  ty.value -= (ratio - 1) * (py - rect.height / 2)
-  scale.value = next
-  if (scale.value === 1) {
+function clampScale(s: number) {
+  return Math.min(MAX_SCALE, Math.max(MIN_SCALE, s))
+}
+
+function setScale(next: number) {
+  scale.value = clampScale(next)
+  // Snap-and-recenter at 1× — guards against floating-point drift
+  // and the case where successive zoom-out steps approach but
+  // never exactly hit 1.
+  if (scale.value <= 1.0001) {
+    scale.value = 1
     tx.value = 0
     ty.value = 0
   }
 }
 
-function clampScale(s: number) {
-  return Math.min(MAX_SCALE, Math.max(MIN_SCALE, s))
-}
-
 function zoomIn() {
-  const r = imgEl.value?.getBoundingClientRect()
-  zoomAt((r?.left ?? 0) + (r?.width ?? 0) / 2, (r?.top ?? 0) + (r?.height ?? 0) / 2, ZOOM_STEP)
+  setScale(scale.value * ZOOM_STEP)
 }
 
 function zoomOut() {
-  const r = imgEl.value?.getBoundingClientRect()
-  zoomAt((r?.left ?? 0) + (r?.width ?? 0) / 2, (r?.top ?? 0) + (r?.height ?? 0) / 2, 1 / ZOOM_STEP)
+  setScale(scale.value / ZOOM_STEP)
 }
 
 function onWheel(e: WheelEvent) {
   e.preventDefault()
   const factor = e.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP
-  zoomAt(e.clientX, e.clientY, factor)
+  setScale(scale.value * factor)
 }
 
 function onMouseDown(e: MouseEvent) {
@@ -204,7 +201,6 @@ watch(() => props.src, reset)
       </div>
 
       <img
-        ref="imgEl"
         :src="src"
         :alt="alt ?? ''"
         :style="{

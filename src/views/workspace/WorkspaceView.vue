@@ -18,8 +18,7 @@ import { useMembersStore } from '@/stores/members'
 import { useAuth } from '@/composables/useAuth'
 import { useWorkspaceRealtime } from '@/composables/useWorkspaceRealtime'
 import { useNotificationsRealtime } from '@/composables/useNotificationsRealtime'
-import WorkspacesRail from '@/components/workspace/WorkspacesRail.vue'
-import SectionsSidebar from '@/components/workspace/SectionsSidebar.vue'
+import Sidebar from '@/components/workspace/Sidebar.vue'
 import InvitationsModal from '@/components/workspace/InvitationsModal.vue'
 import TaskDetail from '@/components/tasks/TaskDetail.vue'
 import CommandPalette from '@/components/workspace/CommandPalette.vue'
@@ -31,7 +30,6 @@ import { usePagesStore } from '@/stores/pages'
 import {
   Breadcrumb,
   BreadcrumbItem,
-  BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
@@ -154,11 +152,28 @@ const activeTaskTitle = computed<string | null>(() => {
   if (!activeTaskId.value) return null
   return tasks.list.find((t) => t.id === activeTaskId.value)?.title ?? null
 })
-const activePageTitle = computed<string | null>(() => {
-  if (section.value !== 'pages' || !activePageId.value) return null
-  // pages store holds one workspace at a time (same pattern as tasks)
-  // — `list` is already scoped to the active workspace.
-  return pages.list.find((p) => p.id === activePageId.value)?.title ?? null
+/**
+ * Walk parent_page_id from the active page up to the root, returning
+ * the chain in root → leaf order. Used by the breadcrumb so a deeply-
+ * nested subpage shows its full ancestry (Workspace > Pages > Parent
+ * > Child > Grandchild) and every ancestor is clickable.
+ *
+ * Defensive: capped at 64 hops to avoid an infinite loop if the data
+ * ever ends up with a parent cycle (shouldn't happen, but the cost
+ * of being wrong is a frozen tab).
+ */
+const activePageChain = computed<{ id: string; title: string }[]>(() => {
+  if (section.value !== 'pages' || !activePageId.value) return []
+  const byId = new Map(pages.list.map((p) => [p.id, p]))
+  const chain: { id: string; title: string }[] = []
+  let cur = byId.get(activePageId.value) ?? null
+  let safety = 0
+  while (cur && safety < 64) {
+    chain.unshift({ id: cur.id, title: cur.title })
+    cur = cur.parent_page_id ? (byId.get(cur.parent_page_id) ?? null) : null
+    safety += 1
+  }
+  return chain
 })
 
 const workspace = computed<Workspace | null>(
@@ -235,6 +250,12 @@ watch(id, () => {
   drawerOpen.value = false
 })
 
+// ----- desktop sidebar -----
+// Single combined sidebar (workspace switcher + sections + footer)
+// — the previous two-rail layout was eating too much horizontal
+// space; the toggles + shortcuts that came with it are no longer
+// needed.
+
 const signingOut = ref(false)
 async function onSignOut() {
   if (signingOut.value) return
@@ -294,20 +315,25 @@ watch(id, load)
         >
           ×
         </button>
-        <WorkspacesRail mobile />
-        <div v-if="workspace" class="flex-1 overflow-y-auto border-t border-white/10">
-          <SectionsSidebar
-            :workspace="workspace"
-            :is-owner="isOwner"
-            mobile
-            @open-invitations="invitationsOpen = true"
-          />
-        </div>
+        <Sidebar
+          :workspace="workspace"
+          :is-owner="isOwner"
+          mobile
+          @open-invitations="invitationsOpen = true"
+        />
       </div>
     </div>
 
-    <!-- Workspaces rail (desktop only). -->
-    <WorkspacesRail class="hidden md:flex" />
+    <!-- Combined sidebar (desktop only — mobile uses the drawer
+         pattern above). Single column carries workspace switcher,
+         section nav, and footer. -->
+    <Sidebar
+      v-if="workspace"
+      :workspace="workspace"
+      :is-owner="isOwner"
+      class="hidden md:flex"
+      @open-invitations="invitationsOpen = true"
+    />
 
     <!-- Loading the active workspace -->
     <div v-if="loading" class="flex flex-1 items-center justify-center text-md text-muted">
@@ -343,13 +369,8 @@ watch(id, load)
 
     <!-- Shell -->
     <template v-else-if="workspace">
-      <!-- Sections sidebar — hidden on mobile (lives in the drawer instead). -->
-      <SectionsSidebar
-        :workspace="workspace"
-        :is-owner="isOwner"
-        class="hidden md:flex"
-        @open-invitations="invitationsOpen = true"
-      />
+      <!-- (Sidebar is rendered above outside the loading branch so
+           it's visible during workspace transitions too.) -->
 
       <!-- Main panel. pt-12 reserves space for the mobile top bar; on md+
            the top bar is hidden so the padding is harmless (the rail and
@@ -364,34 +385,45 @@ watch(id, load)
                Workspace + section levels are clickable. The deep
                level (task/page) is BreadcrumbPage = current location,
                not a link. Hidden gracefully when titles haven't loaded
-               yet so cold deep-links don't show "Untitled" placeholders. -->
+               yet so cold deep-links don't show "Untitled" placeholders.
+
+               We inline RouterLink directly inside BreadcrumbItem instead
+               of going through BreadcrumbLink (reka-ui Primitive +
+               as-child swallows RouterLink's click handler in this
+               version, navigation never fires). The hover:text-ink
+               styling is the only thing BreadcrumbLink added, so
+               replicating it inline costs nothing. -->
           <Breadcrumb class="min-w-0 flex-1">
             <BreadcrumbList class="text-md">
               <BreadcrumbItem>
-                <BreadcrumbLink as-child class="truncate text-muted hover:text-ink">
-                  <RouterLink
-                    :to="{
-                      name: 'workspace-section',
-                      params: { id: workspace.id, section: 'tasks' },
-                    }"
-                  >
-                    {{ workspace.name }}
-                  </RouterLink>
-                </BreadcrumbLink>
+                <RouterLink
+                  :to="{
+                    name: 'workspace-section',
+                    params: { id: workspace.id, section: 'tasks' },
+                  }"
+                  class="truncate text-muted transition-colors hover:text-ink"
+                >
+                  {{ workspace.name }}
+                </RouterLink>
               </BreadcrumbItem>
               <BreadcrumbSeparator />
               <BreadcrumbItem>
-                <BreadcrumbPage v-if="!activeTaskTitle && !activePageTitle" class="text-ink">
+                <BreadcrumbPage
+                  v-if="!activeTaskTitle && activePageChain.length === 0"
+                  class="text-ink"
+                >
                   {{ sectionLabel }}
                 </BreadcrumbPage>
-                <BreadcrumbLink v-else as-child class="text-muted hover:text-ink">
-                  <RouterLink
-                    :to="{ name: 'workspace-section', params: { id: workspace.id, section } }"
-                  >
-                    {{ sectionLabel }}
-                  </RouterLink>
-                </BreadcrumbLink>
+                <RouterLink
+                  v-else
+                  :to="{ name: 'workspace-section', params: { id: workspace.id, section } }"
+                  class="text-muted transition-colors hover:text-ink"
+                >
+                  {{ sectionLabel }}
+                </RouterLink>
               </BreadcrumbItem>
+              <!-- Task drawer open: deep crumb is the task title (always
+                   the current location, no further descent in the URL). -->
               <template v-if="activeTaskTitle">
                 <BreadcrumbSeparator />
                 <BreadcrumbItem>
@@ -400,13 +432,35 @@ watch(id, load)
                   </BreadcrumbPage>
                 </BreadcrumbItem>
               </template>
-              <template v-else-if="activePageTitle">
-                <BreadcrumbSeparator />
-                <BreadcrumbItem>
-                  <BreadcrumbPage class="truncate text-ink">
-                    {{ activePageTitle }}
-                  </BreadcrumbPage>
-                </BreadcrumbItem>
+              <!-- Pages section with a page open: walk the parent_page_id
+                   chain so subpages get full ancestry. Every ancestor is
+                   a clickable RouterLink to that page (?p=<id>); the
+                   active leaf is BreadcrumbPage = current location. -->
+              <template v-else-if="activePageChain.length > 0">
+                <template v-for="(crumb, i) in activePageChain" :key="crumb.id">
+                  <BreadcrumbSeparator />
+                  <BreadcrumbItem>
+                    <BreadcrumbPage
+                      v-if="i === activePageChain.length - 1"
+                      class="truncate text-ink"
+                      :title="crumb.title"
+                    >
+                      {{ crumb.title || 'Untitled' }}
+                    </BreadcrumbPage>
+                    <RouterLink
+                      v-else
+                      :to="{
+                        name: 'workspace-section',
+                        params: { id: workspace.id, section: 'pages' },
+                        query: { p: crumb.id },
+                      }"
+                      class="truncate text-muted transition-colors hover:text-ink"
+                      :title="crumb.title"
+                    >
+                      {{ crumb.title || 'Untitled' }}
+                    </RouterLink>
+                  </BreadcrumbItem>
+                </template>
               </template>
             </BreadcrumbList>
           </Breadcrumb>

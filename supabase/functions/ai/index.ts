@@ -415,10 +415,36 @@ Deno.serve(async (req) => {
       // pending → (filled in below) → complete via the final UPDATE.
       accumulated = await callGemini(systemPrompt, historyTurns)
     } else {
-      await callGeminiStream(systemPrompt, historyTurns, (delta) => {
-        accumulated += delta
-        maybeFlush()
-      })
+      // chat mode — try streaming first for the typing-effect UX.
+      // Gemini's :streamGenerateContent has a known intermittent
+      // failure where SSE returns zero events (no finishReason, no
+      // candidates) for prompt+thread shapes that the synchronous
+      // endpoint handles fine. We catch that case and retry through
+      // the sync endpoint instead of failing the whole turn.
+      try {
+        await callGeminiStream(systemPrompt, historyTurns, (delta) => {
+          accumulated += delta
+          maybeFlush()
+        })
+      } catch (streamErr: any) {
+        const msg = streamErr?.message ?? ''
+        // Only fall back on the specific "no content" failure modes
+        // that synchronous can recover from. Network errors, auth
+        // failures, etc. should still bubble up so we don't mask
+        // real problems.
+        if (msg.includes('no content') || msg.includes('no events received')) {
+          console.warn('[ai] stream returned no content; retrying via generateContent')
+          accumulated = await callGemini(systemPrompt, historyTurns)
+        } else {
+          throw streamErr
+        }
+      }
+      // Stream call returned 200 but produced no tokens — also a
+      // known empty-SSE case. Fall back to sync.
+      if (!accumulated) {
+        console.warn('[ai] stream completed empty; retrying via generateContent')
+        accumulated = await callGemini(systemPrompt, historyTurns)
+      }
     }
   } catch (err: any) {
     return failAssistant(`Gemini call failed: ${err?.message ?? 'unknown'}`)

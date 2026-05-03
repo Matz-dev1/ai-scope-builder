@@ -4,7 +4,6 @@ import { supabase } from '@/lib/supabase'
 import type { Database } from '@/lib/types'
 
 export type Workspace = Database['public']['Tables']['workspaces']['Row']
-type WorkspaceInsert = Database['public']['Tables']['workspaces']['Insert']
 
 /**
  * Cache of workspaces visible to the current user.
@@ -35,21 +34,40 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
     loading.value = false
   }
 
-  /** Create a workspace owned by the current user. */
+  /** Create a workspace owned by the current user.
+   *
+   * Routed through the create_workspace RPC (SECURITY DEFINER) so
+   * the server reads the live JWT for owner_id authoritatively
+   * instead of trusting a userId we cached client-side. The
+   * direct-INSERT path was hitting RLS error 42501 when the local
+   * session's user.id drifted from the JWT being sent (stale
+   * token / refresh race / freshly-issued session). The RPC
+   * sidesteps the entire class of issue. */
   async function create(input: { name: string; staging_url?: string | null }) {
-    const { data: userResp } = await supabase.auth.getUser()
-    const userId = userResp.user?.id
-    if (!userId) throw new Error('Not signed in')
-
-    const row: WorkspaceInsert = {
-      owner_id: userId,
-      name: input.name,
-      staging_url: input.staging_url || null,
+    // create_workspace isn't in the generated Database types yet
+    // (run `npm run db:types` after deploy to refresh). We must call
+    // supabase.rpc directly on the client — extracting the method
+    // breaks supabase-js's internal `this` binding (it reads
+    // `this.rest` and throws "Cannot read properties of undefined
+    // reading 'rest'"). Cast the client itself to a loose-typed
+    // shape so the call site stays a single dotted invocation.
+    type LooseClient = {
+      rpc: (
+        fn: string,
+        args: Record<string, unknown>,
+      ) => {
+        single: <T>() => Promise<{ data: T | null; error: { message: string } | null }>
+      }
     }
+    const { data, error: err } = await (supabase as unknown as LooseClient)
+      .rpc('create_workspace', {
+        p_name: input.name,
+        p_staging_url: input.staging_url ?? null,
+      })
+      .single<Workspace>()
 
-    const { data, error: err } = await supabase.from('workspaces').insert(row).select().single()
-
-    if (err) throw err
+    if (err) throw new Error(err.message)
+    if (!data) throw new Error('create_workspace returned no row')
     list.value = [data, ...list.value]
     return data
   }

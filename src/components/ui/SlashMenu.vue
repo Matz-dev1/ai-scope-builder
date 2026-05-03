@@ -54,15 +54,23 @@ defineExpose({
 </script>
 
 <template>
+  <!-- Slash popup. max-h: 60vh + overflow-y so a long item list never
+       runs off-screen on small viewports — RichEditor's positioning
+       helper (popupAnchorFromCaret) flips above the caret if there
+       isn't room below, but a viewport shorter than the menu's
+       natural height still needs internal scrolling.
+       Smaller (w-60 vs the previous w-72) + tighter item padding
+       (py-1, smaller icon chip) so the menu doesn't dominate the
+       page-canvas while typing. -->
   <div
-    class="flex w-72 max-w-[18rem] flex-col overflow-hidden rounded-lg border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] shadow-lg"
+    class="flex max-h-[60vh] w-60 max-w-[15rem] flex-col overflow-y-auto rounded-lg border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] py-1 shadow-lg"
   >
-    <p v-if="items.length === 0" class="px-3 py-2 text-sm italic text-muted">No matches</p>
+    <p v-if="items.length === 0" class="px-2.5 py-1.5 text-sm italic text-muted">No matches</p>
     <button
       v-for="(item, index) in items"
       :key="item.id"
       type="button"
-      class="flex w-full items-center gap-3 px-3 py-2 text-left text-md transition"
+      class="flex w-full items-center gap-2 px-2.5 py-1 text-left text-sm transition"
       :class="
         index === selected
           ? 'bg-brand/10 text-brand'
@@ -72,14 +80,16 @@ defineExpose({
       @click="pick(index)"
     >
       <span
-        class="flex size-8 shrink-0 items-center justify-center rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface-2)] text-base font-semibold text-ink"
+        class="flex size-6 shrink-0 items-center justify-center rounded border border-[color:var(--color-rule)] bg-[color:var(--color-surface-2)] text-sm font-semibold text-ink"
         aria-hidden="true"
       >
         {{ item.icon }}
       </span>
       <span class="min-w-0 flex-1">
-        <span class="block truncate font-medium">{{ item.title }}</span>
-        <span class="block truncate text-sm text-muted">{{ item.description }}</span>
+        <span class="block truncate text-sm font-medium leading-tight">{{ item.title }}</span>
+        <span class="block truncate text-[10px] leading-tight text-muted">{{
+          item.description
+        }}</span>
       </span>
     </button>
   </div>

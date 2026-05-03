@@ -14,11 +14,26 @@
  * (PagesSection) has already called pages.loadByWorkspace so that's
  * always populated; if the ID points to nothing we render a soft empty
  * state rather than throwing.
+ *
+ * Realtime + draft model: bodyDraft re-seeds ONLY when the page id
+ * changes, NOT when its body changes. That guards against the
+ * realtime-echo clobber bug — if the watcher re-seeds on every
+ * page-row update, the user's own debounced save echoes back through
+ * realtime → page ref changes → bodyDraft resets to the echoed body
+ * → editor setContent → keystrokes typed between save and echo
+ * disappear. Same fix applied to the title watcher (only reset on
+ * id change). The body watcher's existing comment promised this
+ * behaviour but the implementation didn't enforce it.
  */
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { usePagesStore } from '@/stores/pages'
 import type { Json } from '@/lib/types'
 import RichEditor from '@/components/ui/RichEditor.vue'
+
+// Imperative ref to the body editor so the title-Enter handler can
+// drop focus into the editor at the start of the doc, and the
+// canvas-click handler can drop the caret at the end on click-past.
+const bodyRef = ref<InstanceType<typeof RichEditor> | null>(null)
 
 const props = defineProps<{
   pageId: string
@@ -38,18 +53,30 @@ const titleDraft = ref('')
 let titleTimer: ReturnType<typeof setTimeout> | null = null
 const TITLE_DEBOUNCE_MS = 600
 
+// `lastSeenPageId` tracks which page id we last seeded our drafts
+// from. Re-seed only when page.id differs from the last seen id —
+// that's an ACTUAL page switch (or first load). Same-id reactions
+// (realtime echo of our own save, store list re-sort, etc.) leave
+// our in-flight typing intact.
+//
+// The previous implementation watched only `props.pageId`, which
+// fired correctly on switches but missed the initial-load case:
+// on reload, pageId is set immediately but `page` is null until
+// pages.loadByWorkspace finishes — by then the watcher has
+// already fired with bodyDraft=null and won't re-fire because
+// pageId hasn't changed. Result: blank editor.
+const lastSeenPageId = ref<string | null>(null)
 watch(
   page,
   (next) => {
-    // Reset draft whenever the underlying page changes (switch pages,
-    // realtime update from another tab, etc.). Skip if the draft
-    // already matches to avoid clobbering an in-flight edit.
     if (!next) {
+      lastSeenPageId.value = null
       titleDraft.value = ''
       return
     }
-    if (titleDraft.value !== next.title) {
+    if (next.id !== lastSeenPageId.value) {
       titleDraft.value = next.title
+      lastSeenPageId.value = next.id
     }
   },
   { immediate: true },
@@ -86,6 +113,10 @@ const bodyDraft = ref<object | null>(null)
 let bodyTimer: ReturnType<typeof setTimeout> | null = null
 const BODY_DEBOUNCE_MS = 800
 
+// Same lastSeenPageId guard as title: re-seed only on a real page
+// switch (or first load), not on every realtime echo of the same
+// page's row. Without this guard the user's in-flight typing gets
+// stomped when their own debounced save echoes back.
 watch(
   page,
   (next) => {
@@ -93,10 +124,12 @@ watch(
       bodyDraft.value = null
       return
     }
-    // Only reseed from store when the ID changes — otherwise the
-    // user's in-flight edits would get stomped by their own committed
-    // doc bouncing back through the watcher.
-    bodyDraft.value = (next.body as object | null) ?? null
+    if (next.id !== lastSeenPageId.value) {
+      bodyDraft.value = (next.body as object | null) ?? null
+      // lastSeenPageId is updated by the title watcher above; the
+      // two share a single guard so they re-seed in lockstep on
+      // page switches.
+    }
   },
   { immediate: true },
 )
@@ -147,6 +180,38 @@ onBeforeUnmount(flushPending)
 
 // ---------- saving indicator ----------
 const saving = ref(false)
+
+/**
+ * Title Enter handler. Commits the title and moves focus into the
+ * body editor at the first writable paragraph (RichEditor's
+ * focusEditableStart inserts a leading paragraph if the first block
+ * is atomic, so the caret never lands inside a code block / image).
+ */
+function onTitleEnter() {
+  commitTitle()
+  bodyRef.value?.focusEditableStart()
+}
+
+/**
+ * Click anywhere on the page-canvas wrapper that ISN'T the title or
+ * the editor itself: drop the caret at the end of the doc. Notion's
+ * "click past the doc to keep writing" gesture. Narrow scope —
+ * fires only when the click Y is below the editor's bounding rect
+ * so clicks beside the column don't teleport the caret.
+ */
+function onCanvasClick(e: MouseEvent) {
+  if (props.readOnly) return
+  const target = e.target as HTMLElement | null
+  if (!target) return
+  if (target.closest('.ProseMirror') || target.closest('input')) return
+  const editorEl = (e.currentTarget as HTMLElement).querySelector(
+    '.ProseMirror',
+  ) as HTMLElement | null
+  if (!editorEl) return
+  const editorRect = editorEl.getBoundingClientRect()
+  if (e.clientY <= editorRect.bottom) return
+  bodyRef.value?.focus('end')
+}
 </script>
 
 <template>
@@ -156,16 +221,14 @@ const saving = ref(false)
 
   <!--
     Notion-style page canvas. The whole right pane is one continuous
-    white surface — no header bar, no card chrome around the editor.
-    The title flows directly into the body, both centered inside a
+    surface — no header bar, no card chrome around the editor. The
+    title flows directly into the body, both centered inside a
     book-width column with generous padding.
-
-    The "Saving…" pill floats in the top-right of the canvas so it
-    doesn't visually interrupt the title.
   -->
   <div
     v-else
     class="relative flex min-w-0 flex-1 flex-col overflow-y-auto bg-[color:var(--color-surface)]"
+    @click="onCanvasClick"
   >
     <span
       v-if="saving"
@@ -174,8 +237,9 @@ const saving = ref(false)
       Saving…
     </span>
 
-    <div class="mx-auto flex w-full max-w-3xl flex-1 flex-col px-12 py-16">
-      <!-- Page title — large, no border, sits on the canvas. -->
+    <!-- pb-40 = ~10rem of breathing room at the bottom so the last
+         line of text never sits flush against the viewport edge. -->
+    <div class="mx-auto flex w-full max-w-3xl flex-1 flex-col px-12 pb-40 pt-16">
       <input
         v-model="titleDraft"
         type="text"
@@ -184,14 +248,12 @@ const saving = ref(false)
         :disabled="readOnly"
         @input="onTitleInput"
         @blur="commitTitle"
-        @keydown.enter.prevent="commitTitle"
+        @keydown.enter.prevent="onTitleEnter"
       />
 
-      <!-- Body — bare canvas editor, prose typography. parentPageId
-           is the page we're editing; the Subpage slash command nests
-           any new page under it. -->
       <RichEditor
         :key="page.id"
+        ref="bodyRef"
         :model-value="bodyDraft"
         :editable="!readOnly"
         :workspace-id="workspaceId"

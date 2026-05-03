@@ -18,6 +18,7 @@
  */
 import { computed, inject, onMounted, ref, watch, type ComputedRef } from 'vue'
 import { NodeViewWrapper } from '@tiptap/vue-3'
+import type { Editor } from '@tiptap/core'
 import { useFilesStore } from '@/stores/files'
 import type { FileParentType } from '@/stores/files'
 import ImageLightbox from '@/components/ui/ImageLightbox.vue'
@@ -34,11 +35,15 @@ interface UploadContext {
   parentId: string
 }
 
+// Tiptap NodeView props subset. `getPos` + `editor` are required for
+// the new "insert paragraph above/below" affordances; `node.nodeSize`
+// lets us compute the position just past the block.
 const props = defineProps<{
-  node: { attrs: ImageAttrs }
+  node: { attrs: ImageAttrs; nodeSize: number }
   updateAttributes: (attrs: Partial<ImageAttrs>) => void
   deleteNode: () => void
-  editor: { isEditable: boolean }
+  editor: Editor
+  getPos: () => number | undefined
 }>()
 
 const files = useFilesStore()
@@ -152,10 +157,46 @@ function openLightbox() {
   if (!resolvedSrc.value) return
   lightboxOpen.value = true
 }
+
+/**
+ * Click handler for the hover-revealed strips above + below the
+ * image. Inserts a fresh empty paragraph at the matching edge and
+ * focuses it. Without this, the only way to add content above or
+ * below an image was the drag-handle "..." menu — easy to miss,
+ * heavy for what should be a one-click action. Mirrors the
+ * affordance we add to CodeBlockView for the same reason.
+ */
+function insertParagraphAt(edge: 'before' | 'after') {
+  const pos = props.getPos()
+  if (pos === undefined) return
+  const target = edge === 'after' ? pos + props.node.nodeSize : pos
+  props.editor
+    .chain()
+    .insertContentAt(target, { type: 'paragraph' })
+    .focus(target + 1)
+    .run()
+}
 </script>
 
 <template>
   <NodeViewWrapper as="div" class="my-3">
+    <!-- Top click strip — hover reveals a brand-tinted hairline so
+         the user discovers it; click inserts a paragraph above the
+         image and focuses there. Editable views only — read-only
+         viewers can't insert content. Hidden when the image is in
+         its empty/placeholder state (the picker is itself the
+         interactive surface). -->
+    <div
+      v-if="editable && !isEmpty"
+      class="group/edge flex h-2 cursor-text items-center"
+      :title="'Click to insert a line above'"
+      @click.stop="insertParagraphAt('before')"
+    >
+      <span
+        aria-hidden="true"
+        class="block h-px w-full origin-center scale-y-0 bg-[color:var(--color-brand)] opacity-0 transition group-hover/edge:scale-y-100 group-hover/edge:opacity-50"
+      />
+    </div>
     <!-- State 1: empty placeholder picker -->
     <div
       v-if="isEmpty && editable"
@@ -254,5 +295,18 @@ function openLightbox() {
       :alt="node.attrs.alt"
       @close="lightboxOpen = false"
     />
+
+    <!-- Bottom click strip — same as top, mirrors below the image. -->
+    <div
+      v-if="editable && !isEmpty"
+      class="group/edge flex h-2 cursor-text items-center"
+      :title="'Click to insert a line below'"
+      @click.stop="insertParagraphAt('after')"
+    >
+      <span
+        aria-hidden="true"
+        class="block h-px w-full origin-center scale-y-0 bg-[color:var(--color-brand)] opacity-0 transition group-hover/edge:scale-y-100 group-hover/edge:opacity-50"
+      />
+    </div>
   </NodeViewWrapper>
 </template>

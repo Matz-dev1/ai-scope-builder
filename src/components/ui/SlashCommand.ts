@@ -74,12 +74,27 @@ export const SLASH_ITEMS: readonly SlashItem[] = [
   },
   {
     id: 'todo',
-    title: 'To-do list',
-    description: 'Track tasks with checkboxes',
+    title: 'To-do',
+    description: 'Checkbox + writable line',
     icon: '☑',
     keywords: ['todo', 'task', 'checkbox', 'check', 'list', 'tasks'],
-    command: ({ editor, range }) =>
-      editor.chain().focus().deleteRange(range).toggleTaskList().run(),
+    // Convert the current paragraph to our custom TodoItem node.
+    // setNode preserves any inline content the host had (e.g. the
+    // user typed "draft outline" then `/todo` → that text becomes
+    // the first todo's content). The custom command lives on the
+    // TodoItem node itself; chain falls back to setNode if the
+    // command isn't registered for some reason.
+    command: ({ editor, range }) => {
+      const chain = editor.chain().focus().deleteRange(range) as unknown as {
+        setTodoItem?: () => { run: () => boolean }
+        setNode: (name: string, attrs?: object) => { run: () => boolean }
+      }
+      if (chain.setTodoItem) {
+        chain.setTodoItem().run()
+      } else {
+        chain.setNode('todoItem', { checked: false }).run()
+      }
+    },
   },
   {
     id: 'quote',

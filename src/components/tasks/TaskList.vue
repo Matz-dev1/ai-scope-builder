@@ -176,11 +176,16 @@ const totalTasks = computed(() => tasks.list.length)
                alternative (5-column horizontal scroll) was annoying
                because the user had to swipe sideways to reach
                anything past the second column.
-         lg+:  horizontal flex with horizontal scroll. Columns are
-               flex-shrink-0 w-72 (288px) so they keep a fixed width
-               and the user scrolls sideways instead of letting
-               columns visually overlap when the viewport isn't wide
-               enough for all five at full width. -->
+         lg+:  horizontal flex. Each column is `flex-1 basis-0
+               min-w-[12rem]` so all five share available width
+               evenly when the viewport is wide enough; below the
+               192px-per-column floor, the row overflows and
+               horizontal scroll kicks in. Earlier iteration used
+               fixed w-72 (288px) per column, which caused the
+               rightmost ("Done") column to clip off the right
+               edge of the viewport at typical desktop widths
+               (1280-1440px) once you account for the 192px
+               sidebar + 48px padding + four 12px gaps. -->
 
     <div
       v-else
@@ -188,7 +193,7 @@ const totalTasks = computed(() => tasks.list.length)
     >
       <!-- Idea -->
       <section
-        class="flex flex-col rounded-lg bg-[color:var(--color-surface-2)]/70 ring-1 ring-[color:var(--color-rule)] lg:w-72 lg:shrink-0"
+        class="flex flex-col rounded-lg bg-[color:var(--color-surface-2)]/70 ring-1 ring-[color:var(--color-rule)] lg:min-w-[12rem] lg:flex-1 lg:basis-0"
         :class="['border-t-4', columnAccent.idea]"
       >
         <header class="flex shrink-0 items-center justify-between px-3 py-2">
@@ -249,7 +254,7 @@ const totalTasks = computed(() => tasks.list.length)
 
       <!-- Agreed -->
       <section
-        class="flex flex-col rounded-lg bg-[color:var(--color-surface-2)]/70 ring-1 ring-[color:var(--color-rule)] lg:w-72 lg:shrink-0"
+        class="flex flex-col rounded-lg bg-[color:var(--color-surface-2)]/70 ring-1 ring-[color:var(--color-rule)] lg:min-w-[12rem] lg:flex-1 lg:basis-0"
         :class="['border-t-4', columnAccent.agreed]"
       >
         <header class="flex shrink-0 items-center justify-between px-3 py-2">
@@ -278,7 +283,7 @@ const totalTasks = computed(() => tasks.list.length)
 
       <!-- In progress -->
       <section
-        class="flex flex-col rounded-lg bg-[color:var(--color-surface-2)]/70 ring-1 ring-[color:var(--color-rule)] lg:w-72 lg:shrink-0"
+        class="flex flex-col rounded-lg bg-[color:var(--color-surface-2)]/70 ring-1 ring-[color:var(--color-rule)] lg:min-w-[12rem] lg:flex-1 lg:basis-0"
         :class="['border-t-4', columnAccent.in_progress]"
       >
         <header class="flex shrink-0 items-center justify-between px-3 py-2">
@@ -307,7 +312,7 @@ const totalTasks = computed(() => tasks.list.length)
 
       <!-- Review -->
       <section
-        class="flex flex-col rounded-lg bg-[color:var(--color-surface-2)]/70 ring-1 ring-[color:var(--color-rule)] lg:w-72 lg:shrink-0"
+        class="flex flex-col rounded-lg bg-[color:var(--color-surface-2)]/70 ring-1 ring-[color:var(--color-rule)] lg:min-w-[12rem] lg:flex-1 lg:basis-0"
         :class="['border-t-4', columnAccent.review]"
       >
         <header class="flex shrink-0 items-center justify-between px-3 py-2">
@@ -336,7 +341,7 @@ const totalTasks = computed(() => tasks.list.length)
 
       <!-- Done -->
       <section
-        class="flex flex-col rounded-lg bg-[color:var(--color-surface-2)]/70 ring-1 ring-[color:var(--color-rule)] lg:w-72 lg:shrink-0"
+        class="flex flex-col rounded-lg bg-[color:var(--color-surface-2)]/70 ring-1 ring-[color:var(--color-rule)] lg:min-w-[12rem] lg:flex-1 lg:basis-0"
         :class="['border-t-4', columnAccent.done]"
       >
         <header class="flex shrink-0 items-center justify-between px-3 py-2">

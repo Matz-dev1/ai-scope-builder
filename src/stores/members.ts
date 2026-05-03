@@ -82,7 +82,20 @@ export const useMembersStore = defineStore('members', () => {
 
   /** Owner-only: remove a member from the workspace. Drops their
    * workspace_members row + (if they were invited) revokes the
-   * matching active invitation so they can't silently re-accept. */
+   * matching active invitation so they can't silently re-accept.
+   *
+   * Step 2 (invitation revoke) used to swallow its error — the call
+   * was awaited but the error field never inspected. If the membership
+   * delete succeeded but invitation revoke failed (RLS quirk, network
+   * blip, etc), the user was kicked out yet their old invitation link
+   * silently re-granted access on next click. We now surface that
+   * failure as a thrown error so the UI can recover (re-try, prompt
+   * the owner to revoke manually) rather than masking a security
+   * regression as success.
+   *
+   * Profile lookup failures are also escalated for the same reason —
+   * not knowing the user's email means we can't dedupe their invitation,
+   * which is a half-finished removal masquerading as a complete one. */
   async function remove(workspaceId: string, userId: string): Promise<void> {
     // 1. Drop the membership row.
     const { error: memErr } = await supabase
@@ -94,18 +107,28 @@ export const useMembersStore = defineStore('members', () => {
     // 2. Look up the user's email so we can revoke any active
     //    invitation (otherwise the link would still work + auto-grant
     //    access on next click via has_workspace_access fallback).
-    const { data: prof } = await supabase
+    const { data: prof, error: profErr } = await supabase
       .from('profiles')
       .select('email')
       .eq('id', userId)
       .maybeSingle()
+    if (profErr) {
+      throw new Error(
+        `Member removed, but couldn't look up their email to revoke invitations: ${profErr.message}. Revoke their invitation manually in Settings → Invitations.`,
+      )
+    }
     if (prof?.email) {
-      await supabase
+      const { error: invErr } = await supabase
         .from('invitations')
         .update({ revoked_at: new Date().toISOString() })
         .eq('workspace_id', workspaceId)
         .eq('email', prof.email)
         .is('revoked_at', null)
+      if (invErr) {
+        throw new Error(
+          `Member removed, but failed to revoke their invitation: ${invErr.message}. Revoke it manually in Settings → Invitations or they may regain access via the original link.`,
+        )
+      }
     }
     await loadByWorkspace(workspaceId)
   }

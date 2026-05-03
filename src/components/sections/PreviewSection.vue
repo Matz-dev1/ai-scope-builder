@@ -307,6 +307,14 @@ function onCanvasClick(e: MouseEvent) {
   if (pendingPin.value) return
   const snap = activeSnapshot.value
   if (!snap) return
+  // Defensive: refuse to drop a pin when the snapshot is still
+  // missing its image dimensions (capture in flight, or a legacy
+  // row that never wrote them). The pctFromEvent math depends on
+  // the rendered image's bounding rect; if image_width is null the
+  // image hasn't loaded with intrinsic dims yet and the rect can
+  // be 0 in some browsers, producing NaN percentages that pin to
+  // the upper-left corner.
+  if (!snap.image_width || !snap.image_height) return
   const p = pctFromEvent(e)
   if (!p) return
 
@@ -333,6 +341,11 @@ function onCanvasMouseDown(e: MouseEvent) {
   if (mode.value !== 'region') return
   if (creating.value) return
   if (e.button !== 0) return
+  // Same defensive guard as onCanvasClick — when image_width/height
+  // is null the bounding-rect math in pctFromEvent can produce NaN
+  // percentages and a region pin pinned to (0,0) with 0 size.
+  const snap = activeSnapshot.value
+  if (!snap || !snap.image_width || !snap.image_height) return
   const p = pctFromEvent(e)
   if (!p) return
   e.preventDefault()

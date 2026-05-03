@@ -137,6 +137,26 @@ export const usePagesStore = defineStore('pages', () => {
    * Optimistically reorders the local list, then sends one UPDATE per
    * row whose position changed.
    */
+  /**
+   * Reorder a sibling group atomically via the reorder_pages RPC.
+   *
+   * Previous implementation issued N parallel `UPDATE pages SET
+   * position = ?` and committed each independently. If any one
+   * failed mid-batch (network blip, RLS race), the others had
+   * already landed → DB ended in a half-reordered state and the
+   * inconsistent positions broadcast over realtime to every other
+   * client. The RPC wraps the whole batch in a single transaction
+   * so it's all-or-nothing.
+   *
+   * orderedIds may include only top-level pages, only one parent's
+   * children, or a mix — caller is responsible for passing a
+   * consistent group. The RPC verifies every id belongs to the
+   * named workspace and that the caller has edit access.
+   *
+   * RPC signature isn't in the generated Database types yet (run
+   * `npm run db:types` after deploying the migration to drop the
+   * cast).
+   */
   async function reorder(orderedIds: string[]) {
     const byId = new Map(list.value.map((p) => [p.id, p]))
     const reordered = orderedIds
@@ -156,16 +176,31 @@ export const usePagesStore = defineStore('pages', () => {
 
     if (changed.length === 0) return
 
-    const updates = changed.map((p) =>
-      supabase.from('pages').update({ position: p.position }).eq('id', p.id),
-    )
-
-    const results = await Promise.all(updates)
-    const firstError = results.find((r) => r.error)?.error
-    if (firstError) {
-      // Revert on failure. Realtime in Phase 3 will keep us honest.
+    // Resolve the workspace from the first changed page (guaranteed
+    // to exist since we filtered by byId membership above) — same
+    // workspace for the whole sibling group.
+    const wsId = workspaceId.value ?? changed[0]?.workspace_id
+    if (!wsId) {
       list.value = previous
-      throw firstError
+      throw new Error('reorder: no workspace context')
+    }
+
+    type LooseClient = {
+      rpc: (
+        fn: string,
+        args: Record<string, unknown>,
+      ) => Promise<{ data: unknown; error: { message: string } | null }>
+    }
+    const { error: rpcErr } = await (supabase as unknown as LooseClient).rpc('reorder_pages', {
+      p_workspace_id: wsId,
+      p_ids: orderedIds,
+    })
+    if (rpcErr) {
+      // All-or-nothing on the server side; revert local cache to
+      // match. Realtime will re-broadcast the (unchanged) positions
+      // shortly to keep us honest.
+      list.value = previous
+      throw new Error(rpcErr.message)
     }
   }
 

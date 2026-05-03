@@ -63,14 +63,26 @@ const uploadCtx = inject<ComputedRef<UploadContext | null>>('asbImageUploadConte
 const resolvedSrc = ref<string | null>(null)
 const resolveError = ref<string | null>(null)
 
+// Monotonically-increasing token incremented on every resolve()
+// call. The async path captures the token at start and only writes
+// resolvedSrc when its captured token still matches the latest. If
+// the user pastes a URL then immediately switches to upload, the
+// pasted-URL resolve and the upload resolve race; without this
+// guard the paste-URL resolve could resolve last and overwrite the
+// upload's signed URL with a stale value.
+let resolveEpoch = 0
+
 async function resolve() {
+  const epoch = ++resolveEpoch
   resolveError.value = null
   if (props.node.attrs.src) {
+    if (epoch !== resolveEpoch) return
     resolvedSrc.value = props.node.attrs.src
     return
   }
   if (props.node.attrs.storagePath) {
     const url = await files.signedUrl(props.node.attrs.storagePath)
+    if (epoch !== resolveEpoch) return
     if (url) {
       resolvedSrc.value = url
     } else {
@@ -79,6 +91,7 @@ async function resolve() {
     }
     return
   }
+  if (epoch !== resolveEpoch) return
   resolvedSrc.value = null
 }
 

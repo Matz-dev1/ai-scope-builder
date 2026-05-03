@@ -42,6 +42,16 @@ const SELFHOSTED_SCREENSHOT_URL = Deno.env.get('SELFHOSTED_SCREENSHOT_URL') ?? '
 const VIEWPORT_WIDTH = 1280
 const VIEWPORT_HEIGHT = 800
 
+/**
+ * Hard cap on screenshot byte size. Above this we reject the
+ * upload — defends against a misbehaving microlink or self-hosted
+ * service returning multi-MB animated GIFs / video / arbitrary
+ * binaries that would fill Storage. 10 MB matches the per-file
+ * upload cap we use for user attachments and is comfortably above
+ * any reasonable PNG screenshot at 1280x800-ish.
+ */
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024
+
 interface CaptureRequest {
   workspaceId: string
   url: string
@@ -130,12 +140,30 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: insertErr.message }, 500)
   }
 
+  // Track whether the storage object exists so a late failure can
+  // best-effort clean it up. Without this, an upload-succeeds-then-
+  // status-update-fails sequence leaves a 1-2 MB PNG orphaned in
+  // Storage with no DB row pointing at it (the snapshot row's
+  // status='failed' but the bytes stay forever).
+  let storageObjectUploaded = false
+
   // Helper to mark the snapshot failed and return a structured error.
+  // Best-effort cleans up the storage object if we'd already uploaded
+  // it. Cleanup is fire-and-forget — if it fails (network blip,
+  // Storage hiccup) we still want to report the original error to
+  // the caller, not mask it with the cleanup failure.
   async function fail(message: string, status = 500) {
     await service
       .from('workspace_snapshots')
       .update({ status: 'failed', error: message })
       .eq('id', snapshotId)
+    if (storageObjectUploaded) {
+      try {
+        await service.storage.from('workspace-files').remove([storagePath])
+      } catch (err) {
+        console.error('[capture] orphan cleanup failed', err)
+      }
+    }
     return jsonResponse({ error: message }, status)
   }
 
@@ -154,6 +182,33 @@ Deno.serve(async (req) => {
     return fail(`Capture failed: ${err?.message ?? 'unknown error'}`)
   }
 
+  // ----- 5b. Validate the captured bytes -----
+  // Both backends (microlink, self-hosted) are external services we
+  // do not control. Verify the bytes are a real PNG within the size
+  // cap before persisting — otherwise we'd be a free CDN for
+  // whatever a misbehaving service returned. readPngDimensions
+  // returns null on signature mismatch (non-PNG), so we use it as a
+  // signature check. We also re-read dims here for the microlink
+  // path which previously trusted the JSON envelope's width/height.
+  if (imageBytes.length === 0) {
+    return fail('Capture returned no bytes')
+  }
+  if (imageBytes.length > MAX_IMAGE_BYTES) {
+    return fail(
+      `Capture returned ${(imageBytes.length / 1024 / 1024).toFixed(1)} MB, exceeds ${MAX_IMAGE_BYTES / 1024 / 1024} MB limit`,
+      413,
+    )
+  }
+  const sigDims = readPngDimensions(imageBytes)
+  if (!sigDims) {
+    return fail('Capture returned non-PNG bytes (signature mismatch)')
+  }
+  // Prefer signature-derived dims over backend-reported dims —
+  // microlink occasionally returns viewport dims rather than image
+  // dims, which throws off pin coordinate scaling.
+  imageWidth = sigDims.width
+  imageHeight = sigDims.height
+
   // ----- 6. Upload PNG to Storage -----
   const { error: uploadErr } = await service.storage
     .from('workspace-files')
@@ -164,6 +219,9 @@ Deno.serve(async (req) => {
   if (uploadErr) {
     return fail(`Upload failed: ${uploadErr.message}`)
   }
+  // Mark the storage object present BEFORE the status UPDATE so a
+  // failure of that UPDATE triggers cleanup via fail() below.
+  storageObjectUploaded = true
 
   // ----- 7. Flip to ready -----
   const { data: ready, error: updateErr } = await service

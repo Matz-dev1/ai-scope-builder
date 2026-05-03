@@ -115,14 +115,27 @@ watch(filtered, (next) => next.forEach(ensureThumb), { immediate: true })
 
 // ---------- actions ----------
 async function download(f: FileRecord) {
-  const url = await files.signedUrl(f.storage_path, 60)
+  const filename = filenameOf(f)
+  // Pass `filename` to signedUrl so Supabase appends ?download=<name>,
+  // which makes Storage respond with Content-Disposition: attachment.
+  // Without that header the browser would still render images / PDFs
+  // inline regardless of the <a download> attribute on cross-origin
+  // URLs (Chrome/Firefox security policy).
+  const url = await files.signedUrl(f.storage_path, 60, filename)
   if (!url) {
     alert('Could not generate a download link.')
     return
   }
-  // Open in a new tab so the user can save with their browser's
-  // standard "save as" — works for images, PDFs, anything.
-  window.open(url, '_blank', 'noopener')
+  // Programmatic anchor click triggers the native save flow without
+  // spawning a tab. The element never enters the document tree
+  // visibly — append → click → remove in the same tick.
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.rel = 'noopener'
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
 }
 
 async function deleteFile(f: FileRecord) {

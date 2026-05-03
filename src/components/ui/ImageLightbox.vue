@@ -86,6 +86,12 @@ function zoomOut() {
 
 function onWheel(e: WheelEvent) {
   e.preventDefault()
+  // Don't zoom mid-pan. Wheel events from a trackpad gesture often
+  // overlap with mousedown-drag (two-finger pan + scroll wheel can
+  // arrive in any order on macOS); zooming during a drag would
+  // snap the image scale and lose the drag origin, leaving the
+  // cursor offset from the visible image. Bail until the drag ends.
+  if (dragging.value) return
   const factor = e.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP
   setScale(scale.value * factor)
 }
@@ -159,9 +165,15 @@ watch(() => props.src, reset)
       @click.self="emit('close')"
       @wheel.prevent="onWheel"
     >
-      <!-- Toolbar (top-right) -->
+      <!-- Toolbar (top-right). z-10 keeps it above the <img> at high
+           zoom levels — CSS transforms scale the image's PAINTED
+           pixels past its layout-box max-h/max-w, so without this
+           the zoomed image visually pushes over the controls and
+           the user can't reach Reset / Close. The image has
+           @click.stop so toolbar clicks aren't accidentally swallowed
+           by image-mousedown when they overlap visually. -->
       <div
-        class="absolute right-4 top-4 flex items-center gap-0.5 rounded-lg bg-slate-800/95 p-1 text-md text-white shadow-xl"
+        class="absolute right-4 top-4 z-10 flex items-center gap-0.5 rounded-lg bg-slate-800/95 p-1 text-md text-white shadow-xl"
       >
         <button
           type="button"

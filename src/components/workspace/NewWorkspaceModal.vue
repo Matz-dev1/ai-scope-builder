@@ -34,9 +34,26 @@ function reset() {
   submitting.value = false
 }
 
+/**
+ * Esc fires `@cancel.prevent` → onClose → emit('close'). The
+ * parent flips `open` to false → the prop watcher calls
+ * `dialogEl.close()` → the native `@close` event fires → onClose
+ * runs a SECOND time, double-emitting 'close' and double-resetting
+ * fields. The dedupe flag below makes onClose a no-op when a close
+ * is already in progress; cleared on next animation frame so a
+ * subsequent open + close cycle works normally.
+ */
+let closing = false
 function onClose() {
+  if (closing) return
+  closing = true
   reset()
   emit('close')
+  // Clear on the next macrotask so the synchronous double-fire is
+  // collapsed but a future genuine close is not blocked.
+  setTimeout(() => {
+    closing = false
+  }, 0)
 }
 
 async function onSubmit() {

@@ -196,6 +196,25 @@ const filteredNav = computed<NavCommand[]>(() => {
 type Item = NavCommand | SearchResult
 const items = computed<Item[]>(() => [...filteredNav.value, ...results.value])
 
+/**
+ * Clamp `selected` whenever the items list shrinks. Without this,
+ * pressing Enter in the brief window between a query change (which
+ * shrinks `filteredNav`) and the search debounce resolving (which
+ * grows `results` again) would dispatch on the wrong item — the
+ * cached `selected` index could point past `items.length` and
+ * `items[selected]` returns undefined, OR worse, point at a
+ * different item than what's visually highlighted.
+ *
+ * Run after every items recompute. The watch is cheap (just a
+ * length check) and cannot loop because the inner write only
+ * fires when `selected` is genuinely out of range.
+ */
+watch(items, (next) => {
+  if (selected.value >= next.length) {
+    selected.value = next.length === 0 ? 0 : next.length - 1
+  }
+})
+
 // ---------- open / close ----------
 function openPalette() {
   open.value = true

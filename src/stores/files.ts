@@ -196,11 +196,27 @@ export const useFilesStore = defineStore('files', () => {
   /**
    * Sign a Storage URL good for the given seconds (default 1h). Used for
    * <img>, <video>, <a download> rendering in the dropzone preview.
+   *
+   * When `downloadName` is supplied, the signed URL is decorated with
+   * `?download=<name>` which tells Supabase Storage to set
+   * `Content-Disposition: attachment; filename=...`. Browsers honour
+   * the `<a download>` attribute on cross-origin URLs only when the
+   * server returns that header, so this is required for the Files
+   * section's "Download" button to actually save instead of opening
+   * the file inline in a new tab.
    */
-  async function signedUrl(storagePath: string, expiresIn = 3600): Promise<string | null> {
+  async function signedUrl(
+    storagePath: string,
+    expiresIn = 3600,
+    downloadName?: string,
+  ): Promise<string | null> {
     const { data, error: err } = await supabase.storage
       .from(BUCKET)
-      .createSignedUrl(storagePath, expiresIn)
+      .createSignedUrl(
+        storagePath,
+        expiresIn,
+        downloadName ? { download: downloadName } : undefined,
+      )
     if (err) {
       console.error('[files] createSignedUrl failed:', err)
       return null

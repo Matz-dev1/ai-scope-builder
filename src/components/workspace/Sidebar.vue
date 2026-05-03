@@ -23,7 +23,7 @@
  * `mobile`: rendered inside WorkspaceView's drawer at <md. Same
  * layout, slightly tighter chrome.
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useWorkspacesStore, type Workspace } from '@/stores/workspaces'
 import { useAuth } from '@/composables/useAuth'
@@ -51,6 +51,55 @@ const { user, signOut } = useAuth()
 // ---------- workspace switcher ----------
 const newOpen = ref(false)
 const switcherOpen = ref(false)
+// Trigger button + popover refs for outside-click detection. Same
+// pattern as NotificationsBell — we identify the popover via a
+// data-attribute on its wrapper element so a click anywhere inside
+// (e.g. on a workspace row, the "+ New" row, or scroll bar) doesn't
+// close the dropdown out from under the user.
+const switcherTriggerEl = ref<HTMLButtonElement | null>(null)
+
+function openSwitcher() {
+  switcherOpen.value = true
+  document.addEventListener('mousedown', onSwitcherOutside)
+  document.addEventListener('keydown', onSwitcherKey)
+}
+
+function closeSwitcher() {
+  if (!switcherOpen.value) return
+  switcherOpen.value = false
+  detachSwitcherListeners()
+}
+
+function toggleSwitcher() {
+  if (switcherOpen.value) closeSwitcher()
+  else openSwitcher()
+}
+
+function detachSwitcherListeners() {
+  document.removeEventListener('mousedown', onSwitcherOutside)
+  document.removeEventListener('keydown', onSwitcherKey)
+}
+
+function onSwitcherOutside(e: MouseEvent) {
+  // composedPath() includes elements across shadow-dom boundaries;
+  // safe even though we don't use shadow DOM here.
+  const path = e.composedPath()
+  for (const el of path) {
+    if (el instanceof HTMLElement && el.dataset.workspaceSwitcher === 'true') return
+  }
+  if (switcherTriggerEl.value && path.includes(switcherTriggerEl.value)) return
+  closeSwitcher()
+}
+
+function onSwitcherKey(e: KeyboardEvent) {
+  if (e.key === 'Escape') closeSwitcher()
+}
+
+// Always detach on unmount — leaving listeners attached after the
+// sidebar unmounts (e.g. mobile drawer close) would silently call
+// closeSwitcher on a destroyed component and leak handlers across
+// every drawer toggle.
+onBeforeUnmount(detachSwitcherListeners)
 
 const PALETTE = [
   'bg-violet-500/20 text-violet-300',
@@ -79,13 +128,13 @@ function initialsOf(name: string): string {
 }
 
 function pickWorkspace(id: string) {
-  switcherOpen.value = false
+  closeSwitcher()
   router.push({ name: 'workspace-section', params: { id, section: 'tasks' } })
 }
 
 function onCreated(id: string) {
   newOpen.value = false
-  switcherOpen.value = false
+  closeSwitcher()
   router.push({ name: 'workspace-section', params: { id, section: 'tasks' } })
 }
 
@@ -145,10 +194,13 @@ async function onSignOut() {
     <!-- ===== Workspace switcher ===== -->
     <div class="mb-3">
       <button
+        ref="switcherTriggerEl"
         type="button"
         class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition hover:bg-[color:var(--color-surface)]/5"
         :title="workspace?.name ?? 'Pick a workspace'"
-        @click="switcherOpen = !switcherOpen"
+        :aria-expanded="switcherOpen"
+        aria-haspopup="listbox"
+        @click="toggleSwitcher"
       >
         <span
           v-if="workspace"
@@ -182,6 +234,8 @@ async function onSignOut() {
            Small list so inline expansion stays compact. -->
       <ul
         v-if="switcherOpen"
+        data-workspace-switcher="true"
+        role="listbox"
         class="mt-1 flex max-h-72 flex-col gap-0.5 overflow-y-auto rounded-md bg-[color:var(--color-surface)]/5 p-1"
       >
         <li v-for="ws in workspaces.list" :key="ws.id">

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { formatDistanceToNow } from 'date-fns'
 import {
   TASK_STATUSES,
@@ -74,16 +74,33 @@ const descriptionEditing = ref(false)
  * back into the store after the drawer switches to a different task. */
 const driverTaskId = ref<string | null>(null)
 let saveTimer: ReturnType<typeof setTimeout> | null = null
+/** Pending patch waiting to be sent. Held alongside saveTimer so a
+ * synchronous flush (close / unmount / task switch) can drain it
+ * without waiting for the debounce. */
+let pendingPatch: { title?: string; description?: object | null } = {}
 
+/**
+ * Track the last task id we hydrated drafts from. When the realtime
+ * echo of our own save updates `task` (same id, fresh object ref),
+ * we keep our local drafts intact — re-seeding from the echo would
+ * stomp keystrokes typed between save and echo. Same pattern as
+ * PageEditor's lastSeenPageId.
+ */
 watch(
   task,
   (next) => {
     if (!next) {
+      // Drawer is closing or task was deleted from underneath us.
+      // Drain any pending save before losing the driver id.
+      flushPending()
       driverTaskId.value = null
       return
     }
     if (driverTaskId.value !== next.id) {
-      // Hydrate drafts from the canonical row.
+      // Switching to a different task. Flush the previous task's
+      // pending edits FIRST so they go to the right id, then
+      // hydrate drafts from the canonical row of the new task.
+      flushPending()
       titleDraft.value = next.title
       descriptionDraft.value = (next.description as object | null) ?? null
       driverTaskId.value = next.id
@@ -124,15 +141,57 @@ function endEdit() {
 function scheduleSave(patch: { title?: string; description?: object | null }) {
   const id = driverTaskId.value
   if (!id) return
+  // Merge into the pending patch so multiple field changes within
+  // the debounce window collapse into a single network UPDATE.
+  pendingPatch = { ...pendingPatch, ...patch }
   if (saveTimer) clearTimeout(saveTimer)
+  saveTimer = setTimeout(() => {
+    saveTimer = null
+    void commitPending()
+  }, 600)
+}
+
+/**
+ * Send `pendingPatch` to the server immediately (skipping any
+ * remaining debounce time) and clear local state. Safe to call
+ * multiple times — second call is a no-op.
+ *
+ * Called from:
+ *  - debounce timeout (the normal path)
+ *  - flushPending() — close, unmount, task switch
+ * Returns the in-flight promise so callers can `await` it if they
+ * need ordering, but it's fire-and-forget for the close paths
+ * (browsers don't wait for unhandled promises during navigation).
+ */
+async function commitPending(): Promise<void> {
+  const id = driverTaskId.value
+  if (!id) return
+  if (Object.keys(pendingPatch).length === 0) return
   // Tiptap emits the doc as a generic `object`; the store column is the
   // stricter `Json` union. Cast at the boundary — Tiptap docs are valid JSON.
-  const persisted = patch as { title?: string; description?: Json | null }
-  saveTimer = setTimeout(() => {
-    tasks
-      .updateField(id, persisted)
-      .catch((err) => console.error('[task-detail] save failed:', err))
-  }, 600)
+  const persisted = pendingPatch as { title?: string; description?: Json | null }
+  pendingPatch = {}
+  try {
+    await tasks.updateField(id, persisted)
+  } catch (err) {
+    console.error('[task-detail] save failed:', err)
+  }
+}
+
+/**
+ * Drain any pending debounce immediately. Called before close,
+ * before task switch, and on unmount — every code path where
+ * keystrokes typed in the last 600ms would otherwise be lost.
+ */
+function flushPending(): void {
+  if (saveTimer) {
+    clearTimeout(saveTimer)
+    saveTimer = null
+  }
+  // Do NOT await — close paths need to be synchronous, and the
+  // promise's catch handler logs failures. The network request is
+  // already in flight by the time the function returns.
+  void commitPending()
 }
 
 watch(titleDraft, (next) => {
@@ -142,6 +201,14 @@ watch(titleDraft, (next) => {
 
 watch(descriptionDraft, (next) => {
   if (!task.value) return
+  // Suppress the redundant save fired by the task-watcher's hydration:
+  // when a task switches, the watcher above sets descriptionDraft to
+  // the canonical value, which then trips this watcher and would
+  // schedule a no-op write. Bail when the local draft already equals
+  // the stored value (reference compare is enough — store always sets
+  // a fresh object on realtime echo, so equal-by-reference can only
+  // happen right after hydration).
+  if (next === task.value.description) return
   scheduleSave({ description: next })
 })
 
@@ -233,14 +300,30 @@ const updatedRel = computed(() =>
   task.value ? formatDistanceToNow(new Date(task.value.updated_at), { addSuffix: true }) : '',
 )
 
+/**
+ * Centralized close path. Always flushPending FIRST so a save in
+ * flight doesn't get dropped by the parent unmounting the drawer.
+ * Wired to the X button, the backdrop click, and the Esc handler
+ * below — every way a user can dismiss the drawer.
+ */
+function requestClose() {
+  flushPending()
+  emit('close')
+}
+
 // Close on Esc, but only if focus isn't inside a contentEditable region
 // (i.e. don't fight the Tiptap key handlers).
 function onKeydown(e: KeyboardEvent) {
   if (e.key !== 'Escape') return
   const target = e.target as HTMLElement | null
   if (target?.isContentEditable) return
-  emit('close')
+  requestClose()
 }
+
+// Last-ditch flush: the parent removes the drawer (?t= cleared)
+// without going through requestClose. onBeforeUnmount catches that
+// path so a debounce in flight at navigation time still saves.
+onBeforeUnmount(flushPending)
 
 const PRIORITIES: { value: TaskPriority; label: string; class: string }[] = [
   { value: 'low', label: 'Low', class: 'bg-slate-300' },
@@ -269,7 +352,7 @@ const maxDueDate = new Date('2099-12-31')
       v-if="task"
       class="fixed inset-0 z-40 bg-slate-900/30"
       aria-hidden="true"
-      @click="emit('close')"
+      @click="requestClose"
     />
     <!-- Drawer on a higher z-layer, anchored to the right of the viewport.
          Does NOT contain the backdrop, so there is no parent-child
@@ -290,7 +373,7 @@ const maxDueDate = new Date('2099-12-31')
             type="button"
             class="rounded-md p-1.5 text-muted transition hover:bg-[color:var(--color-surface-2)] hover:text-ink"
             aria-label="Close"
-            @click="emit('close')"
+            @click="requestClose"
           >
             ×
           </button>

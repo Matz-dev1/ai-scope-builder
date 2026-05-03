@@ -117,6 +117,14 @@ function autoResizeComposer() {
 
 // Measure on every text change (typing, paste, programmatic edit
 // via Reply quoting). flush:'post' so DOM has the new value.
+//
+// Previously also wired to @input on the textarea, but that fires
+// synchronously before Vue updates the bound value — so the first
+// scrollHeight measurement of every keystroke was one character
+// behind, leaving the box one row short on multi-line pastes. The
+// programmatic Reply path (which sets `draft` directly) also
+// missed the @input branch entirely. The watch handles both cases
+// after Vue has flushed; @input is redundant.
 watch(draft, () => nextTick(autoResizeComposer), { flush: 'post' })
 
 onMounted(() => {
@@ -529,7 +537,6 @@ function onReplyToMessage(msg: AiMessage) {
           class="composer-textarea flex-1 resize-none rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-3 py-2 text-md leading-6 outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-default disabled:opacity-60"
           :disabled="sending"
           @keydown="onComposerKeydown"
-          @input="autoResizeComposer"
         />
         <button
           type="button"

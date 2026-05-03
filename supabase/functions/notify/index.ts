@@ -148,18 +148,56 @@ async function sendEmail(opts: {
     }),
   })
 
-  const responseText = await res.text()
+  // Logs are persisted by Deno Deploy. Don't log the full Resend
+  // response body — it includes the recipient email + message
+  // metadata that we don't want sitting in plaintext function logs
+  // for any operator with log-read access. On success log only the
+  // status + parsed message id; on failure log status + a clipped
+  // error string (Resend's error envelopes are short).
   if (!res.ok) {
-    console.error(`[notify] resend API ${res.status}: ${responseText}`)
+    const errBody = await res.text().catch(() => '')
+    console.error(`[notify] resend API ${res.status}: ${errBody.slice(0, 200)}`)
     return
   }
-  console.log(`[notify] resend API ${res.status}: ${responseText}`)
+  let messageId = ''
+  try {
+    const json = (await res.json()) as { id?: string }
+    messageId = json?.id ?? ''
+  } catch {
+    // Body wasn't JSON — fine, we already know status was ok.
+  }
+  console.log(`[notify] resend ${res.status}${messageId ? ` id=${messageId}` : ''}`)
+}
+
+/**
+ * Constant-time comparison of two strings. A direct `===` (or `!==`)
+ * over the secret returns as soon as the first byte differs — over
+ * many requests an attacker can binary-search the secret one byte at
+ * a time by measuring response latency. Comparing equal-length byte
+ * arrays with a fixed-iteration XOR closes that side channel.
+ *
+ * Length is checked first as a fast-out for completely wrong inputs;
+ * since the expected length (NOTIFY_SECRET length + "Bearer " prefix)
+ * is constant on a given deployment, leaking it via the length check
+ * is a non-issue.
+ */
+function safeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false
+  const enc = new TextEncoder()
+  const aBytes = enc.encode(a)
+  const bBytes = enc.encode(b)
+  let diff = 0
+  for (let i = 0; i < aBytes.length; i++) {
+    diff |= aBytes[i] ^ bBytes[i]
+  }
+  return diff === 0
 }
 
 Deno.serve(async (req) => {
   // Authn — only the Postgres webhook should be allowed to invoke this.
   const auth = req.headers.get('Authorization') ?? ''
-  if (!NOTIFY_SECRET || auth !== `Bearer ${NOTIFY_SECRET}`) {
+  const expected = `Bearer ${NOTIFY_SECRET}`
+  if (!NOTIFY_SECRET || !safeEqual(auth, expected)) {
     return new Response('Forbidden', { status: 403 })
   }
 
@@ -214,7 +252,14 @@ Deno.serve(async (req) => {
   // future-me" use case is legitimate and the UX is consistent.
   const seen = new Set<string>()
 
-  await Promise.all(
+  // Promise.allSettled (not Promise.all) so a single failure
+  // doesn't reject the whole batch and trigger a webhook retry.
+  // Without this, one bad recipient (404 from Resend, network blip)
+  // would cause Postgres to retry the webhook, which would re-send
+  // emails to recipients already notified — duplicate emails are a
+  // worse user experience than one missing one. Per-mention errors
+  // are already logged inside sendEmail / resolveEmail.
+  await Promise.allSettled(
     mentions.map(async (mention) => {
       const email = await resolveEmail(supa, mention)
       if (!email) return

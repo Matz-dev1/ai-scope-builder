@@ -371,6 +371,16 @@ Deno.serve(async (req) => {
   let lastFlushedLength = 0
   let didFirstFlush = false
   let inflightFlush: Promise<void> | null = null
+  // Set true after the stream loop exits. maybeFlush bails when this
+  // is set so the final UPDATE doesn't race a late delta-driven
+  // flush. In practice the stream loop's onDelta is synchronous, so
+  // no callbacks land after the loop exits — but onDelta is called
+  // from within `for await (chunk of reader)` and any microtask the
+  // runtime queues could fire between "loop done" and "await
+  // inflightFlush", so this is defense-in-depth against a Deno
+  // scheduler quirk that could otherwise race a stale snapshot
+  // through after the final UPDATE.
+  let streamDone = false
 
   async function flushTo(content: string, status: 'streaming' | 'complete') {
     const { error: upErr } = await service
@@ -382,6 +392,7 @@ Deno.serve(async (req) => {
 
   function maybeFlush() {
     const now = Date.now()
+    if (streamDone) return // stream already ended; final UPDATE owns the row from here
     const enoughTime = now - lastFlushedAt >= FLUSH_INTERVAL_MS
     const enoughChars = accumulated.length - lastFlushedLength >= FLUSH_CHAR_DELTA
     const firstChunk = !didFirstFlush
@@ -447,8 +458,14 @@ Deno.serve(async (req) => {
       }
     }
   } catch (err: any) {
+    streamDone = true
     return failAssistant(`Gemini call failed: ${err?.message ?? 'unknown'}`)
   }
+  // Mark the stream finished BEFORE awaiting the in-flight flush so
+  // any maybeFlush callback that fires in the gap (microtask race)
+  // bails immediately and lets the final UPDATE be the source of
+  // truth for the row content.
+  streamDone = true
 
   // Wait for any in-flight streaming UPDATE to finish before the
   // final flush so we don't race past it with stale content.
@@ -561,14 +578,36 @@ function parseTasksJson(raw: string): { tasks: { title: string; description: str
   // Strip code fences if the model wrapped its output in ```json ... ```.
   if (s.startsWith('```')) {
     s = s.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '')
+    s = s.trim()
   }
-  // Find the first { and last } — tolerant of stray prose.
-  const openIdx = s.indexOf('{')
-  const closeIdx = s.lastIndexOf('}')
-  if (openIdx === -1 || closeIdx === -1 || closeIdx <= openIdx) return null
-  const json = s.slice(openIdx, closeIdx + 1)
+  // Try direct parse first — when the model is well-behaved this
+  // is the only path needed and avoids the brace-slice fallback's
+  // failure mode (a stray `{...}` inside a code snippet earlier in
+  // the response would otherwise become the parser input ahead of
+  // the real task array, returning wrong tasks or none).
+  const direct = tryParseTaskEnvelope(s)
+  if (direct) return direct
+
+  // Fallback: scan for {"tasks": ...} explicitly rather than the
+  // first-{-to-last-} slice. Looking for the keyword anchors the
+  // brace match to OUR envelope, not arbitrary content the model
+  // hallucinated alongside it.
+  const tasksKeyIdx = s.search(/\{[\s\n]*"tasks"\s*:/)
+  if (tasksKeyIdx === -1) return null
+  // From the matched `{`, find its matching `}` by tracking depth
+  // through the rest of the string. Honors string-literal escaping
+  // so a `"}"` inside a description doesn't close the envelope.
+  const matched = sliceMatchingObject(s, tasksKeyIdx)
+  if (!matched) return null
+  return tryParseTaskEnvelope(matched)
+}
+
+/** Try to JSON.parse + validate the {tasks: [...]} envelope shape. */
+function tryParseTaskEnvelope(
+  s: string,
+): { tasks: { title: string; description: string }[] } | null {
   try {
-    const parsed = JSON.parse(json)
+    const parsed = JSON.parse(s)
     if (!parsed || !Array.isArray(parsed.tasks)) return null
     const tasks = parsed.tasks
       .filter((t: any) => t && typeof t.title === 'string' && t.title.trim())
@@ -583,6 +622,42 @@ function parseTasksJson(raw: string): { tasks: { title: string; description: str
   }
 }
 
+/**
+ * Starting at index `start` (which must point at a `{`), return the
+ * substring from `{` through its matching `}`. Tracks brace depth
+ * while skipping characters inside string literals (with backslash
+ * escape handling) so embedded `}` characters don't close the
+ * envelope prematurely. Returns null if no matching close found.
+ */
+function sliceMatchingObject(s: string, start: number): string | null {
+  if (s[start] !== '{') return null
+  let depth = 0
+  let inString = false
+  let escape = false
+  for (let i = start; i < s.length; i++) {
+    const ch = s[i]
+    if (escape) {
+      escape = false
+      continue
+    }
+    if (inString) {
+      if (ch === '\\') escape = true
+      else if (ch === '"') inString = false
+      continue
+    }
+    if (ch === '"') {
+      inString = true
+      continue
+    }
+    if (ch === '{') depth++
+    else if (ch === '}') {
+      depth--
+      if (depth === 0) return s.slice(start, i + 1)
+    }
+  }
+  return null
+}
+
 interface WorkspaceRow {
   id: string
   owner_id: string
@@ -594,11 +669,35 @@ interface WorkspaceRow {
  * Pull a compact view of the workspace into a single string. Order
  * of sections matches what's most likely to be referenced: tasks
  * → pages (with bodies) → comments (recent).
+ *
+ * Scope-awareness:
+ * - 'shared' threads can be read by EVERY member (owner, editor,
+ *   commenter, viewer) — including external clients invited by
+ *   token. Context is limited to content already visible to those
+ *   roles via the UI: tasks, pages, comments. We deliberately
+ *   exclude any owner-only signal (member roster, pending
+ *   invitations, private AI history) so a client can't introspect
+ *   workspace administration via the shared AI.
+ * - 'private' threads are owner-only by RLS. The owner already sees
+ *   everything, so we can additionally include owner-administrative
+ *   context (member roster + active invitations) to make strategy
+ *   questions like "who's still missing the kickoff doc?" answerable.
+ *
+ * Token budget is bounded: max 20 tasks + 15 pages + 50 comments
+ * per workspace, each truncated. Plus, in private mode, member
+ * roster and active invitations (small, bounded sets). After all
+ * sections are built the joined output is hard-capped at
+ * MAX_CONTEXT_BYTES to defend against pathological cases — a
+ * workspace with 50 huge comments could otherwise push the total
+ * over Gemini's free-tier per-request token limit and burn the
+ * entire monthly quota on a few requests.
  */
+const MAX_CONTEXT_BYTES = 32_000
+
 async function buildWorkspaceContext(
   service: any,
   ws: WorkspaceRow,
-  _scope: 'shared' | 'private',
+  scope: 'shared' | 'private',
 ): Promise<string> {
   const sections: string[] = []
 
@@ -665,7 +764,61 @@ async function buildWorkspaceContext(
     }
   }
 
-  return sections.join('\n')
+  // Owner-only sections — included only for private threads.
+  // RLS already enforces that 'private' threads are owner-only, so
+  // surfacing this material to the model is safe; surfacing it in
+  // 'shared' would leak admin info to clients/viewers.
+  if (scope === 'private') {
+    // Member roster (display name + role). Bounded by workspace size.
+    const { data: members } = await service
+      .from('workspace_members')
+      .select('role, profiles(email, display_name)')
+      .eq('workspace_id', ws.id)
+      .limit(50)
+
+    if (members && members.length > 0) {
+      sections.push('')
+      sections.push(`Members (${members.length}):`)
+      for (const m of members) {
+        const p = (m.profiles ?? {}) as { email?: string; display_name?: string | null }
+        const name = (p.display_name?.trim() || p.email) ?? 'unknown'
+        sections.push(`- ${name} [${m.role}]`)
+      }
+    }
+
+    // Active invitations (not revoked, not expired).
+    const { data: invites } = await service
+      .from('invitations')
+      .select('email, role, expires_at, created_at')
+      .eq('workspace_id', ws.id)
+      .is('revoked_at', null)
+      .gt('expires_at', new Date().toISOString())
+      .order('created_at', { ascending: false })
+      .limit(20)
+
+    if (invites && invites.length > 0) {
+      sections.push('')
+      sections.push(`Active invitations (${invites.length}):`)
+      for (const i of invites) {
+        sections.push(`- ${i.email ?? '(open link)'} [${i.role}]`)
+      }
+    }
+  }
+
+  const joined = sections.join('\n')
+  // Enforce the cap on UTF-8 BYTE length, not JS string length.
+  // String.slice operates on UTF-16 code units; for non-ASCII
+  // content (CJK, emoji, accented characters) one character can be
+  // 2-4 bytes, so a 32k char cap on a Chinese workspace is actually
+  // ~96 KB and burns 3x the token budget. TextEncoder gives us the
+  // real byte count, and TextDecoder with `fatal: false` cleanly
+  // handles a slice landing mid-codepoint.
+  const enc = new TextEncoder()
+  const bytes = enc.encode(joined)
+  if (bytes.length <= MAX_CONTEXT_BYTES) return joined
+  const dec = new TextDecoder('utf-8', { fatal: false })
+  const truncated = dec.decode(bytes.slice(0, MAX_CONTEXT_BYTES))
+  return truncated + '\n\n[Workspace context truncated to fit token budget.]'
 }
 
 /**
@@ -729,13 +882,18 @@ async function callGemini(systemPrompt: string, turns: ChatTurn[]): Promise<stri
     parts: [{ text: t.content }],
   }))
 
-  const url =
-    `https://generativelanguage.googleapis.com/v1beta/models/${GOOGLE_MODEL}:generateContent` +
-    `?key=${encodeURIComponent(GOOGLE_API_KEY)}`
+  // API key in the x-goog-api-key header rather than ?key= URL param.
+  // Query strings end up in HTTP middlebox / proxy / CDN access logs
+  // (anyone who records request URLs gets the key); headers don't.
+  // Functionally identical for Google's endpoint.
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GOOGLE_MODEL}:generateContent`
 
   const resp = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': GOOGLE_API_KEY,
+    },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: systemPrompt }] },
       contents,
@@ -786,13 +944,17 @@ async function callGeminiStream(
     parts: [{ text: t.content }],
   }))
 
-  const url =
-    `https://generativelanguage.googleapis.com/v1beta/models/${GOOGLE_MODEL}:streamGenerateContent` +
-    `?alt=sse&key=${encodeURIComponent(GOOGLE_API_KEY)}`
+  // API key in the x-goog-api-key header rather than ?key= URL param
+  // (see callGemini for rationale). `alt=sse` stays as a URL param —
+  // it's a content-type negotiation, not a credential.
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GOOGLE_MODEL}:streamGenerateContent?alt=sse`
 
   const resp = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': GOOGLE_API_KEY,
+    },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: systemPrompt }] },
       contents,

@@ -154,9 +154,18 @@ export const useTasksStore = defineStore('tasks', () => {
     if (err) throw err
     if (!data) throw new Error('Insert returned no row')
     const newTask: Task = data as Task
-    // concat() rather than push() / spread to avoid TS2589 from the
-    // Ref<Task[]> + Supabase return-type interaction in `vue-tsc -b`.
-    list.value = list.value.concat([newTask])
+    // Guard against an in-flight workspace switch: if the user
+    // navigated away (or to a different workspace) between create()
+    // being called and the round-trip resolving, loadByWorkspace
+    // for the new workspace will have reset list to []. Appending
+    // to that list would surface a phantom task on the wrong
+    // workspace. The realtime echo for the original workspace
+    // will still pick this row up if/when the user navigates back.
+    if (workspaceId.value === input.workspaceId) {
+      // concat() rather than push() / spread to avoid TS2589 from the
+      // Ref<Task[]> + Supabase return-type interaction in `vue-tsc -b`.
+      list.value = list.value.concat([newTask])
+    }
     return newTask
   }
 

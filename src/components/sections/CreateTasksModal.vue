@@ -46,24 +46,55 @@ const creating = ref(false)
 
 const selectedCount = computed(() => rows.value.filter((r) => r.selected).length)
 
+/**
+ * Track which (open + sourceMessageId) combination we last loaded
+ * tasks for, so that re-opening the modal with the same source
+ * message doesn't refetch and discard the user's edits.
+ *
+ * Previous code watched `[props.open, props.sourceMessageId]` as
+ * an array literal — that returns a fresh array each tick so the
+ * watcher fired on every reactive churn, including the close→open
+ * cycle, and re-ran proposeTasks() against the same source. Any
+ * checkbox toggles or title tweaks the user had made were wiped.
+ *
+ * Now we only refetch when the modal transitions from closed→open,
+ * AND the sourceMessageId differs from the one we last loaded for.
+ * Switching to a different source message (rare but possible if
+ * the AI thread caller picks a different bubble) still triggers a
+ * fresh load.
+ */
+const lastLoadedSource = ref<string | null>(null)
+
 watch(
-  () => [props.open, props.sourceMessageId],
-  async ([open, src]) => {
-    if (!open || !src) return
+  () => props.open,
+  async (open) => {
+    if (!open) return
+    const src = props.sourceMessageId
+    if (!src) return
+    // Same source as last load → keep the user's edits intact.
+    if (lastLoadedSource.value === src && rows.value.length > 0) return
+
     rows.value = []
     errorMsg.value = ''
     loading.value = true
+    lastLoadedSource.value = src
     try {
-      const result = await aiMessages.proposeTasks(props.workspaceId, props.scope, src as string)
+      const result = await aiMessages.proposeTasks(props.workspaceId, props.scope, src)
+      // Guard against a race where the modal was closed (or source
+      // changed) while the request was in flight. Without this the
+      // late response would re-populate rows on a closed modal /
+      // overwrite the user's edits on the new source.
+      if (!props.open || props.sourceMessageId !== src) return
       rows.value = result.tasks.map((t) => ({
         title: t.title,
         description: t.description,
         selected: true,
       }))
     } catch (err) {
+      if (lastLoadedSource.value !== src) return
       errorMsg.value = err instanceof Error ? err.message : 'AI request failed'
     } finally {
-      loading.value = false
+      if (lastLoadedSource.value === src) loading.value = false
     }
   },
   { immediate: true },

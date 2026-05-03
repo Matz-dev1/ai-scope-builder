@@ -80,10 +80,20 @@ export function useNotificationsRealtime() {
         return
       }
       if (next && next !== prev) {
+        // Subscribe BEFORE the initial load so any notification
+        // INSERT that lands during the load round-trip is captured.
+        // Previous order (load → subscribe) had a race where a
+        // notification arriving in that window was neither in the
+        // load result (created after the SELECT) nor delivered to
+        // the subscriber (subscriber didn't exist yet). Realtime
+        // re-deliveries are best-effort, so a missed insert in
+        // that window stays missed until a manual reload.
+        // applyRealtimeInsert dedupes by id, so the load and
+        // subscribe overlapping is safe in the other direction.
+        setup(next)
         notifications.load().catch((e) => {
           console.error('[notifications] initial load failed', e)
         })
-        setup(next)
       }
     },
     { immediate: true },

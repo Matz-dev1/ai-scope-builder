@@ -65,22 +65,15 @@ const TITLE_DEBOUNCE_MS = 600
 // pages.loadByWorkspace finishes — by then the watcher has
 // already fired with bodyDraft=null and won't re-fire because
 // pageId hasn't changed. Result: blank editor.
+//
+// Title and body MUST be seeded inside the same watcher callback.
+// Two separate watchers fire in registration order: the first one
+// (title) sets lastSeenPageId, then the second one (body) sees the
+// id has already been claimed and skips seeding — leaving the
+// editor empty on cold load. Symptom: refresh page → DB still has
+// content, editor shows empty → first keystroke overwrites the
+// real body with a near-empty doc → "content didn't save".
 const lastSeenPageId = ref<string | null>(null)
-watch(
-  page,
-  (next) => {
-    if (!next) {
-      lastSeenPageId.value = null
-      titleDraft.value = ''
-      return
-    }
-    if (next.id !== lastSeenPageId.value) {
-      titleDraft.value = next.title
-      lastSeenPageId.value = next.id
-    }
-  },
-  { immediate: true },
-)
 
 function onTitleInput() {
   if (titleTimer) clearTimeout(titleTimer)
@@ -113,22 +106,24 @@ const bodyDraft = ref<object | null>(null)
 let bodyTimer: ReturnType<typeof setTimeout> | null = null
 const BODY_DEBOUNCE_MS = 800
 
-// Same lastSeenPageId guard as title: re-seed only on a real page
-// switch (or first load), not on every realtime echo of the same
-// page's row. Without this guard the user's in-flight typing gets
-// stomped when their own debounced save echoes back.
+// Single watcher seeds BOTH title and body together, then claims
+// lastSeenPageId at the end. Re-seed only on a real page switch
+// (or first load), not on every realtime echo of the same page's
+// row. Without this guard the user's in-flight typing gets stomped
+// when their own debounced save echoes back.
 watch(
   page,
   (next) => {
     if (!next) {
+      lastSeenPageId.value = null
+      titleDraft.value = ''
       bodyDraft.value = null
       return
     }
     if (next.id !== lastSeenPageId.value) {
+      titleDraft.value = next.title
       bodyDraft.value = (next.body as object | null) ?? null
-      // lastSeenPageId is updated by the title watcher above; the
-      // two share a single guard so they re-seed in lockstep on
-      // page switches.
+      lastSeenPageId.value = next.id
     }
   },
   { immediate: true },

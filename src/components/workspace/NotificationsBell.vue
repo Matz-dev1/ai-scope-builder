@@ -153,7 +153,7 @@ const visible = computed(() => notifications.list)
     </button>
 
     <!-- Popover. Two layouts depending on screen size:
-         - Desktop (md+): floats next to the rail's right edge.
+         - Desktop (lg+): floats next to the rail's right edge.
          - Mobile: pinned to the bottom of the viewport, full-width
            minus a small inset, since the rail lives inside an
            overlay drawer and absolute-relative positioning to it
@@ -161,7 +161,7 @@ const visible = computed(() => notifications.list)
     <div
       v-if="open"
       data-notifications-popover="true"
-      class="fixed inset-x-2 bottom-2 z-50 max-w-[96vw] rounded-lg bg-[color:var(--color-surface)] text-ink shadow-2xl ring-1 ring-[color:var(--color-rule)] md:inset-x-auto md:bottom-12 md:left-14 md:w-80 md:max-w-[90vw]"
+      class="fixed inset-x-2 bottom-2 z-50 max-w-[96vw] rounded-lg bg-[color:var(--color-surface)] text-ink shadow-2xl ring-1 ring-[color:var(--color-rule)] lg:inset-x-auto lg:bottom-12 lg:left-14 lg:w-80 lg:max-w-[90vw]"
       role="menu"
     >
       <header

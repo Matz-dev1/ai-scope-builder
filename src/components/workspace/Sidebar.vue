@@ -20,8 +20,10 @@
  * functionality. No more sidebar-toggle buttons either — one
  * column, single source of nav truth.
  *
- * `mobile`: rendered inside WorkspaceView's drawer at <md. Same
- * layout, slightly tighter chrome.
+ * `mobile`: rendered inside WorkspaceView's drawer at <lg. Same
+ * layout, slightly tighter chrome. (Bumped from <md to <lg so
+ * tablets and small laptops use the drawer pattern instead of a
+ * cramped 192px-of-sidebar + main pane in <1024px viewports.)
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'

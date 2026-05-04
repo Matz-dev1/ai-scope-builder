@@ -22,6 +22,7 @@
 import { computed, nextTick, onMounted, ref, watch, type ComputedRef } from 'vue'
 import { useAiMessagesStore, type AiMessage, type AiScope } from '@/stores/aiMessages'
 import { formatRelTime } from '@/lib/time'
+import { polished } from '@/lib/animate'
 import CreateTasksModal from '@/components/sections/CreateTasksModal.vue'
 // Markdown renderer for assistant replies. Bot output is markdown
 // (Gemini routinely returns headings + lists + fenced code blocks);
@@ -315,7 +316,7 @@ function onReplyToMessage(msg: AiMessage) {
          same (only its inner content mutates). -->
     <div
       ref="threadRef"
-      v-auto-animate
+      v-auto-animate="polished"
       class="flex flex-1 flex-col gap-3 overflow-y-auto bg-[color:var(--color-surface-2)] px-5 py-4"
     >
       <p v-if="loading && list.length === 0" class="text-md italic text-muted">Loading…</p>

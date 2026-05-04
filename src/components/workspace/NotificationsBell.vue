@@ -17,6 +17,7 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useNotificationsStore, type Notification } from '@/stores/notifications'
 import { formatRelTime } from '@/lib/time'
+import { polished } from '@/lib/animate'
 
 const router = useRouter()
 const notifications = useNotificationsStore()
@@ -187,7 +188,7 @@ const visible = computed(() => notifications.list)
       <div v-else-if="visible.length === 0" class="px-3 py-6 text-center text-sm italic text-muted">
         You're all caught up.
       </div>
-      <ul v-else v-auto-animate class="max-h-96 overflow-y-auto">
+      <ul v-else v-auto-animate="polished" class="max-h-96 overflow-y-auto">
         <li
           v-for="n in visible"
           :key="n.id"

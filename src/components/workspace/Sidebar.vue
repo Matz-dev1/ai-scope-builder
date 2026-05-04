@@ -25,8 +25,18 @@
  * tablets and small laptops use the drawer pattern instead of a
  * cramped 192px-of-sidebar + main pane in <1024px viewports.)
  */
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import {
+  ChevronDown,
+  CheckSquare,
+  FileText,
+  Folder,
+  Monitor,
+  MessageSquare,
+  Plus,
+  Settings,
+} from 'lucide-vue-next'
 import { useWorkspacesStore, type Workspace } from '@/stores/workspaces'
 import { useAuth } from '@/composables/useAuth'
 import NewWorkspaceModal from '@/components/workspace/NewWorkspaceModal.vue'
@@ -152,16 +162,16 @@ onMounted(() => {
 interface Section {
   key: string
   label: string
-  icon: string
+  icon: Component
   ownerOnly?: boolean
 }
 const SECTIONS: Section[] = [
-  { key: 'tasks', label: 'Tasks', icon: '✓' },
-  { key: 'pages', label: 'Pages', icon: '📄' },
-  { key: 'files', label: 'Files', icon: '📁' },
-  { key: 'preview', label: 'Live preview', icon: '🖥️' },
-  { key: 'ai', label: 'AI BOT', icon: '💬' },
-  { key: 'settings', label: 'Settings', icon: '⚙️', ownerOnly: true },
+  { key: 'tasks', label: 'Tasks', icon: CheckSquare },
+  { key: 'pages', label: 'Pages', icon: FileText },
+  { key: 'files', label: 'Files', icon: Folder },
+  { key: 'preview', label: 'Live preview', icon: Monitor },
+  { key: 'ai', label: 'AI BOT', icon: MessageSquare },
+  { key: 'settings', label: 'Settings', icon: Settings, ownerOnly: true },
 ]
 const visibleSections = computed(() => SECTIONS.filter((s) => !s.ownerOnly || props.isOwner))
 const activeSection = computed(() => (route.params.section as string | undefined) ?? 'tasks')
@@ -222,13 +232,13 @@ async function onSignOut() {
         <span class="min-w-0 flex-1 truncate text-sm font-medium text-white">
           {{ workspace?.name ?? 'Pick a workspace' }}
         </span>
-        <span
+        <ChevronDown
           aria-hidden="true"
-          class="text-[10px] text-white/40 transition-transform"
+          :size="14"
+          :stroke-width="2"
+          class="text-white/40 transition-transform"
           :class="{ 'rotate-180': switcherOpen }"
-        >
-          ▾
-        </span>
+        />
       </button>
 
       <!-- Inline workspace list — click toggles. Keeps everything in
@@ -270,9 +280,9 @@ async function onSignOut() {
           >
             <span
               aria-hidden="true"
-              class="flex size-5 shrink-0 items-center justify-center rounded border border-dashed border-white/20 text-base leading-none"
+              class="flex size-5 shrink-0 items-center justify-center rounded border border-dashed border-white/20"
             >
-              +
+              <Plus :size="12" :stroke-width="2" />
             </span>
             <span class="min-w-0 flex-1 truncate">New workspace</span>
           </button>
@@ -299,7 +309,13 @@ async function onSignOut() {
           aria-hidden="true"
           class="gradient-brand absolute inset-y-1 left-0 w-0.5 rounded-r"
         />
-        <span aria-hidden="true" class="text-base leading-none">{{ s.icon }}</span>
+        <component
+          :is="s.icon"
+          aria-hidden="true"
+          :size="16"
+          :stroke-width="1.75"
+          class="shrink-0"
+        />
         <span class="min-w-0 flex-1 truncate">{{ s.label }}</span>
       </button>
 
@@ -310,7 +326,8 @@ async function onSignOut() {
         class="mt-2 flex items-center justify-center gap-1 rounded-md border border-white/15 px-2 py-1.5 text-sm font-medium text-[color:var(--color-ink-on-dark)] transition hover:border-[color:var(--color-brand)] hover:bg-[color:var(--color-surface)]/5 hover:text-white"
         @click="emit('open-invitations')"
       >
-        + Invite client
+        <Plus :size="14" :stroke-width="2" aria-hidden="true" />
+        Invite client
       </button>
     </nav>
 

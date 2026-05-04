@@ -4,6 +4,7 @@ import { useCommentsStore, type CommentParentType } from '@/stores/comments'
 import { useReactionsStore } from '@/stores/reactions'
 import type { Json } from '@/lib/types'
 import CommentItem from './CommentItem.vue'
+import { polished } from '@/lib/animate'
 import RichEditor from '@/components/ui/RichEditor.vue'
 
 // Provided by WorkspaceView. Hides the composer for viewers (rank 1)
@@ -159,7 +160,11 @@ async function onRemove(id: string) {
          region with a max-height so the composer stays in view no matter
          how many comments accumulate. pr-1 keeps the scrollbar from
          clipping reaction pills. -->
-    <div v-if="list.length > 0" class="flex max-h-[18rem] flex-col gap-4 overflow-y-auto pr-1">
+    <div
+      v-if="list.length > 0"
+      v-auto-animate="polished"
+      class="flex max-h-[18rem] flex-col gap-4 overflow-y-auto pr-1"
+    >
       <CommentItem
         v-for="comment in list"
         :key="comment.id"

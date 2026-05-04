@@ -17,6 +17,7 @@
 import { ref, computed, watch } from 'vue'
 import { useAiMessagesStore, type AiScope } from '@/stores/aiMessages'
 import { useTasksStore } from '@/stores/tasks'
+import { polished } from '@/lib/animate'
 
 const props = defineProps<{
   open: boolean
@@ -186,7 +187,7 @@ function onCancel() {
           The AI didn't propose any tasks. Try a different message or refine the discussion first.
         </p>
 
-        <div v-else class="space-y-3">
+        <div v-else v-auto-animate="polished" class="space-y-3">
           <p class="text-sm text-muted">
             Review the proposed tasks. Edit the title, untick rows you don't want, and click
             <strong>Create</strong> to add them to the board.

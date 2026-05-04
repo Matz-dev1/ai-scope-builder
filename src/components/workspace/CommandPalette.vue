@@ -18,8 +18,17 @@
  * comments) is a follow-up — doing this in ILIKE on titles
  * only ships fast and covers the highest-value query.
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue'
 import { useRouter } from 'vue-router'
+import {
+  CheckSquare,
+  FileText,
+  Folder,
+  Image as ImageIcon,
+  MessageSquare,
+  Search,
+  Settings,
+} from 'lucide-vue-next'
 import { supabase } from '@/lib/supabase'
 
 const props = defineProps<{
@@ -131,7 +140,7 @@ interface NavCommand {
   kind: 'nav'
   label: string
   description: string
-  icon: string
+  icon: Component
   to: { name: string; params: Record<string, string> }
 }
 const allNavCommands = computed<NavCommand[]>(() => {
@@ -140,35 +149,35 @@ const allNavCommands = computed<NavCommand[]>(() => {
       kind: 'nav',
       label: 'Tasks',
       description: 'Kanban board',
-      icon: '✓',
+      icon: CheckSquare,
       to: { name: 'workspace-section', params: { id: props.workspaceId, section: 'tasks' } },
     },
     {
       kind: 'nav',
       label: 'Pages',
       description: 'Notion-style docs',
-      icon: '📄',
+      icon: FileText,
       to: { name: 'workspace-section', params: { id: props.workspaceId, section: 'pages' } },
     },
     {
       kind: 'nav',
       label: 'Files',
       description: 'Workspace uploads',
-      icon: '📎',
+      icon: Folder,
       to: { name: 'workspace-section', params: { id: props.workspaceId, section: 'files' } },
     },
     {
       kind: 'nav',
       label: 'Preview',
       description: 'Snapshots + pin feedback',
-      icon: '🖼️',
+      icon: ImageIcon,
       to: { name: 'workspace-section', params: { id: props.workspaceId, section: 'preview' } },
     },
     {
       kind: 'nav',
       label: 'AI BOT',
       description: 'Workspace chat assistant',
-      icon: '💬',
+      icon: MessageSquare,
       to: { name: 'workspace-section', params: { id: props.workspaceId, section: 'ai' } },
     },
   ]
@@ -177,7 +186,7 @@ const allNavCommands = computed<NavCommand[]>(() => {
       kind: 'nav',
       label: 'Settings',
       description: 'Rename, invitations, danger zone',
-      icon: '⚙️',
+      icon: Settings,
       to: { name: 'workspace-section', params: { id: props.workspaceId, section: 'settings' } },
     })
   }
@@ -304,7 +313,7 @@ function isNav(item: Item): item is NavCommand {
       >
         <!-- Search input -->
         <div class="flex items-center gap-2 border-b border-[color:var(--color-rule)] px-4 py-3">
-          <span aria-hidden="true" class="text-base text-muted">⌘</span>
+          <Search aria-hidden="true" :size="16" :stroke-width="1.75" class="text-muted" />
           <input
             ref="inputRef"
             v-model="query"
@@ -343,7 +352,13 @@ function isNav(item: Item): item is NavCommand {
               @click="execute(item)"
             >
               <template v-if="isNav(item)">
-                <span class="w-5 text-base leading-none" aria-hidden="true">{{ item.icon }}</span>
+                <component
+                  :is="item.icon"
+                  aria-hidden="true"
+                  :size="16"
+                  :stroke-width="1.75"
+                  class="w-5 shrink-0"
+                />
                 <div class="min-w-0 flex-1">
                   <p class="text-md font-medium text-ink">{{ item.label }}</p>
                   <p class="truncate text-[11px] text-muted">{{ item.description }}</p>
@@ -351,9 +366,13 @@ function isNav(item: Item): item is NavCommand {
                 <span class="text-[10px] uppercase tracking-wider text-muted/70">Section</span>
               </template>
               <template v-else>
-                <span class="w-5 text-base leading-none" aria-hidden="true">
-                  {{ item.kind === 'task' ? '✓' : '📄' }}
-                </span>
+                <component
+                  :is="item.kind === 'task' ? CheckSquare : FileText"
+                  aria-hidden="true"
+                  :size="16"
+                  :stroke-width="1.75"
+                  class="w-5 shrink-0"
+                />
                 <div class="min-w-0 flex-1">
                   <p class="truncate text-md text-ink">{{ item.title }}</p>
                   <p class="text-[11px] text-muted">

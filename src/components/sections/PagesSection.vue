@@ -16,6 +16,7 @@
  */
 import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ArrowLeft } from 'lucide-vue-next'
 import { usePagesStore } from '@/stores/pages'
 import PagesList from '@/components/pages/PagesList.vue'
 import PageEditor from '@/components/pages/PageEditor.vue'
@@ -94,7 +95,7 @@ watch(
         class="flex shrink-0 items-center gap-1 border-b border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-3 py-2 text-sm font-medium text-muted hover:text-ink lg:hidden"
         @click="clearPage"
       >
-        <span aria-hidden="true">←</span>
+        <ArrowLeft aria-hidden="true" :size="14" :stroke-width="2" />
         Back to pages
       </button>
       <PageEditor :page-id="activePageId" :workspace-id="workspaceId" :read-only="readOnly" />

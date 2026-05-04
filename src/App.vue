@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { RouterView } from 'vue-router'
 import ErrorBoundary from '@/components/ErrorBoundary.vue'
+import ConfirmModal from '@/components/ui/ConfirmModal.vue'
 </script>
 
 <template>
@@ -10,4 +11,9 @@ import ErrorBoundary from '@/components/ErrorBoundary.vue'
   <ErrorBoundary>
     <RouterView />
   </ErrorBoundary>
+  <!-- Global confirm-modal host. Mounted once at the app root so
+       the imperative useConfirm() composable can route its
+       prompts here regardless of which view is active. Renders
+       nothing until something calls confirm(). -->
+  <ConfirmModal />
 </template>

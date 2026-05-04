@@ -5,6 +5,9 @@ import { useReactionsStore } from '@/stores/reactions'
 import type { Json } from '@/lib/types'
 import CommentItem from './CommentItem.vue'
 import { polished } from '@/lib/animate'
+import { useConfirm } from '@/composables/useConfirm'
+
+const confirm = useConfirm()
 import RichEditor from '@/components/ui/RichEditor.vue'
 
 // Provided by WorkspaceView. Hides the composer for viewers (rank 1)
@@ -138,7 +141,8 @@ async function submit() {
 }
 
 async function onRemove(id: string) {
-  if (!confirm('Delete this comment?')) return
+  const ok = await confirm({ title: 'Delete this comment?', danger: true })
+  if (!ok) return
   try {
     await comments.remove(id, props.parentType, props.parentId)
   } catch (err) {

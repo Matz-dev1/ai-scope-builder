@@ -22,6 +22,9 @@ import {
 } from '@/stores/tasks'
 import TaskCard from './TaskCard.vue'
 import { polished } from '@/lib/animate'
+import { useConfirm } from '@/composables/useConfirm'
+
+const confirm = useConfirm()
 
 const props = withDefaults(
   defineProps<{
@@ -118,7 +121,12 @@ async function submitComposer() {
 
 // ---------- delete ----------
 async function onRemove(id: string) {
-  if (!confirm('Delete this task?')) return
+  const ok = await confirm({
+    title: 'Delete this task?',
+    body: 'The task and its comments will be permanently removed.',
+    danger: true,
+  })
+  if (!ok) return
   try {
     await tasks.remove(id)
   } catch (err) {

@@ -9,6 +9,9 @@ import {
   type InvitationRole,
   type InvitationStatus,
 } from '@/stores/invitations'
+import { useConfirm } from '@/composables/useConfirm'
+
+const confirm = useConfirm()
 
 const props = defineProps<{ open: boolean; workspaceId: string }>()
 const emit = defineEmits<{ close: [] }>()
@@ -86,7 +89,13 @@ async function onSubmit() {
 }
 
 async function onRevoke(invitation: Invitation) {
-  if (!confirm(`Revoke invitation for ${invitation.email}?`)) return
+  const ok = await confirm({
+    title: `Revoke invitation for ${invitation.email}?`,
+    body: 'The invite link will stop working immediately.',
+    confirmLabel: 'Revoke',
+    danger: true,
+  })
+  if (!ok) return
   try {
     await invitations.revoke(invitation)
     if (justCreated.value?.id === invitation.id) justCreated.value = null

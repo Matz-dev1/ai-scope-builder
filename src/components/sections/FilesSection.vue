@@ -25,6 +25,9 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useFilesStore, type FileRecord } from '@/stores/files'
 import { formatRelTime } from '@/lib/time'
+import { useConfirm } from '@/composables/useConfirm'
+
+const confirm = useConfirm()
 
 const props = defineProps<{
   workspaceId: string
@@ -140,7 +143,12 @@ async function download(f: FileRecord) {
 
 async function deleteFile(f: FileRecord) {
   if (!props.isOwner) return
-  if (!confirm(`Delete "${filenameOf(f)}"? This cannot be undone.`)) return
+  const ok = await confirm({
+    title: `Delete "${filenameOf(f)}"?`,
+    body: 'This cannot be undone.',
+    danger: true,
+  })
+  if (!ok) return
   try {
     await files.remove(f)
   } catch (err) {

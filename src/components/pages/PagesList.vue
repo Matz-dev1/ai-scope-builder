@@ -14,6 +14,9 @@ import { computed, onMounted, reactive, shallowRef, watch } from 'vue'
 import { VueDraggable } from 'vue-draggable-plus'
 import { usePagesStore, type Page } from '@/stores/pages'
 import PageTreeNode from '@/components/pages/PageTreeNode.vue'
+import { useConfirm } from '@/composables/useConfirm'
+
+const confirm = useConfirm()
 
 const props = withDefaults(
   defineProps<{
@@ -115,7 +118,12 @@ async function reorder(_parentId: string | null, orderedIds: string[]) {
 }
 
 async function remove(page: Page) {
-  if (!confirm(`Delete "${page.title}"? Subpages and their tasks will also be deleted.`)) return
+  const ok = await confirm({
+    title: `Delete "${page.title}"?`,
+    body: 'Subpages and their tasks will also be deleted. This cannot be undone.',
+    danger: true,
+  })
+  if (!ok) return
   try {
     await pages.remove(page.id)
     if (props.activePageId === page.id) emit('select', '')

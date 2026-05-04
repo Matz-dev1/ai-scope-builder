@@ -27,6 +27,9 @@ import { useInvitationsStore, inviteUrl, statusOf, type Invitation } from '@/sto
 import { useMembersStore, type WorkspaceMember } from '@/stores/members'
 import { useAuth } from '@/composables/useAuth'
 import { formatRelTime } from '@/lib/time'
+import { useConfirm } from '@/composables/useConfirm'
+
+const confirmDialog = useConfirm()
 
 const props = defineProps<{
   workspace: Workspace
@@ -173,12 +176,13 @@ async function onRemoveMember(member: WorkspaceMember) {
   if (!props.isOwner) return
   if (!member.user_id) return
   if (member.is_owner) return // can't remove the owner
-  if (
-    !confirm(
-      `Remove ${member.display_name?.trim() || member.email} from this workspace? They will lose all access immediately.`,
-    )
-  )
-    return
+  const ok = await confirmDialog({
+    title: `Remove ${member.display_name?.trim() || member.email}?`,
+    body: 'They will lose all access to this workspace immediately.',
+    confirmLabel: 'Remove',
+    danger: true,
+  })
+  if (!ok) return
   memberMutating.value = member.user_id
   memberError.value = null
   try {
@@ -213,9 +217,13 @@ async function copyLink(invitation: Invitation) {
 }
 
 async function revokeInvite(invitation: Invitation) {
-  if (!confirm(`Revoke the invite for ${invitation.email}? They'll lose access immediately.`)) {
-    return
-  }
+  const ok = await confirmDialog({
+    title: `Revoke the invite for ${invitation.email}?`,
+    body: "They'll lose access immediately and the link in their email won't work.",
+    confirmLabel: 'Revoke',
+    danger: true,
+  })
+  if (!ok) return
   try {
     await invitations.revoke(invitation)
   } catch (err) {
@@ -254,13 +262,13 @@ const confirmsMatch = computed(() => confirmName.value === props.workspace.name)
 async function deleteWorkspace() {
   if (!props.isOwner) return
   if (!confirmsMatch.value) return
-  if (
-    !confirm(
-      `This deletes "${props.workspace.name}" and ALL of its data — tasks, pages, comments, files, snapshots, AI threads. There's no undo.`,
-    )
-  ) {
-    return
-  }
+  const ok = await confirmDialog({
+    title: `Delete "${props.workspace.name}"?`,
+    body: "This deletes ALL of its data — tasks, pages, comments, files, snapshots, AI threads. There's no undo.",
+    confirmLabel: 'Delete workspace',
+    danger: true,
+  })
+  if (!ok) return
   deleting.value = true
   deleteError.value = null
   try {

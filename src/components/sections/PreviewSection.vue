@@ -32,6 +32,9 @@ import { useCommentsStore } from '@/stores/comments'
 import { formatRelTime } from '@/lib/time'
 import CommentThread from '@/components/comments/CommentThread.vue'
 import TouchHint from '@/components/ui/TouchHint.vue'
+import { useConfirm } from '@/composables/useConfirm'
+
+const confirm = useConfirm()
 
 const props = defineProps<{
   workspace: Workspace
@@ -425,7 +428,12 @@ async function toggleResolved(pin: PreviewPin) {
 }
 
 async function deletePin(pin: PreviewPin) {
-  if (!confirm('Delete this pin and its comments?')) return
+  const ok = await confirm({
+    title: 'Delete this pin?',
+    body: 'The pin and all of its comments will be removed.',
+    danger: true,
+  })
+  if (!ok) return
   if (activePinId.value === pin.id) closePinPanel()
   try {
     await pins.remove(pin.id)
@@ -493,7 +501,12 @@ async function submitCapture() {
 }
 
 async function deleteSnapshot(snap: Snapshot) {
-  if (!confirm(`Delete snapshot "${snap.title || snap.url}" and all its pins?`)) return
+  const ok = await confirm({
+    title: `Delete snapshot "${snap.title || snap.url}"?`,
+    body: 'All pins on this snapshot and their comments will also be deleted.',
+    danger: true,
+  })
+  if (!ok) return
   try {
     await snapshots.remove(snap.id)
     if (activeSnapshotId.value === snap.id) activeSnapshotId.value = null

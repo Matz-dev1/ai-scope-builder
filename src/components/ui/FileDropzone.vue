@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, ref, watch, type ComputedRef } from 'vue'
 import { useFilesStore, type FileParentType, type FileRecord } from '@/stores/files'
+import { useConfirm } from '@/composables/useConfirm'
+
+const confirm = useConfirm()
 
 const props = defineProps<{
   workspaceId: string
@@ -81,7 +84,8 @@ function onPickerChange(e: Event) {
 }
 
 async function onRemove(file: FileRecord) {
-  if (!confirm('Delete this attachment?')) return
+  const ok = await confirm({ title: 'Delete this attachment?', danger: true })
+  if (!ok) return
   try {
     await files.remove(file)
   } catch (err) {

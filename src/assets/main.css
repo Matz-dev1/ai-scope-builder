@@ -240,6 +240,26 @@ select:disabled {
     0 0 0 1px rgba(255, 255, 255, 0.03) inset;
 }
 
+/* Center every glass-card dialog in the viewport. Native <dialog>
+   opened via showModal() inherits user-agent centering rules that
+   are surprisingly inconsistent across Chromium, Firefox, and
+   Safari — Chrome tends to honor `margin: auto` on the dialog
+   alone, Firefox needs the dialog to be position:fixed + inset:0
+   with margin:auto to actually center, and Safari's defaults can
+   anchor to the top of the viewport when any author rule touches
+   `display`. The combination below works in all three by
+   explicitly fixing the dialog to the viewport center via the
+   `position: fixed; inset: 0; margin: auto;` idiom while leaving
+   width/height to be intrinsic from the dialog's content. */
+dialog.glass-card {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  /* Defensive: cap the dialog's height so a long body still stays
+     scrollable rather than pushing past the viewport edge. */
+  max-height: calc(100vh - 2rem);
+}
+
 /* Subtle glass effect for lighter surfaces (cards, list items). */
 .glass-surface {
   background: rgba(15, 20, 36, 0.6);

@@ -159,7 +159,11 @@ async function onRemove(id: string) {
          region with a max-height so the composer stays in view no matter
          how many comments accumulate. pr-1 keeps the scrollbar from
          clipping reaction pills. -->
-    <div v-if="list.length > 0" class="flex max-h-[18rem] flex-col gap-4 overflow-y-auto pr-1">
+    <div
+      v-if="list.length > 0"
+      v-auto-animate
+      class="flex max-h-[18rem] flex-col gap-4 overflow-y-auto pr-1"
+    >
       <CommentItem
         v-for="comment in list"
         :key="comment.id"

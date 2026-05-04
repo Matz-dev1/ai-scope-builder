@@ -186,7 +186,7 @@ function onCancel() {
           The AI didn't propose any tasks. Try a different message or refine the discussion first.
         </p>
 
-        <div v-else class="space-y-3">
+        <div v-else v-auto-animate class="space-y-3">
           <p class="text-sm text-muted">
             Review the proposed tasks. Edit the title, untick rows you don't want, and click
             <strong>Create</strong> to add them to the board.

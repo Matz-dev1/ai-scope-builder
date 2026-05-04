@@ -234,7 +234,7 @@ const totalTasks = computed(() => tasks.list.length)
             <p v-if="createError" class="mt-1 text-sm text-red-600">{{ createError }}</p>
           </form>
         </div>
-        <div class="flex min-h-12 flex-1 flex-col gap-2 px-2 pb-3">
+        <div v-auto-animate class="flex min-h-12 flex-1 flex-col gap-2 px-2 pb-3">
           <TaskCard
             v-for="task in colIdea"
             :key="task.id"
@@ -263,7 +263,7 @@ const totalTasks = computed(() => tasks.list.length)
           </span>
           <span class="text-sm text-muted">{{ colAgreed.length }}</span>
         </header>
-        <div class="flex min-h-12 flex-1 flex-col gap-2 px-2 pb-3">
+        <div v-auto-animate class="flex min-h-12 flex-1 flex-col gap-2 px-2 pb-3">
           <TaskCard
             v-for="task in colAgreed"
             :key="task.id"
@@ -292,7 +292,7 @@ const totalTasks = computed(() => tasks.list.length)
           </span>
           <span class="text-sm text-muted">{{ colInProgress.length }}</span>
         </header>
-        <div class="flex min-h-12 flex-1 flex-col gap-2 px-2 pb-3">
+        <div v-auto-animate class="flex min-h-12 flex-1 flex-col gap-2 px-2 pb-3">
           <TaskCard
             v-for="task in colInProgress"
             :key="task.id"
@@ -321,7 +321,7 @@ const totalTasks = computed(() => tasks.list.length)
           </span>
           <span class="text-sm text-muted">{{ colReview.length }}</span>
         </header>
-        <div class="flex min-h-12 flex-1 flex-col gap-2 px-2 pb-3">
+        <div v-auto-animate class="flex min-h-12 flex-1 flex-col gap-2 px-2 pb-3">
           <TaskCard
             v-for="task in colReview"
             :key="task.id"
@@ -350,7 +350,7 @@ const totalTasks = computed(() => tasks.list.length)
           </span>
           <span class="text-sm text-muted">{{ colDone.length }}</span>
         </header>
-        <div class="flex min-h-12 flex-1 flex-col gap-2 px-2 pb-3">
+        <div v-auto-animate class="flex min-h-12 flex-1 flex-col gap-2 px-2 pb-3">
           <TaskCard
             v-for="task in colDone"
             :key="task.id"

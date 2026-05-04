@@ -187,7 +187,7 @@ const visible = computed(() => notifications.list)
       <div v-else-if="visible.length === 0" class="px-3 py-6 text-center text-sm italic text-muted">
         You're all caught up.
       </div>
-      <ul v-else class="max-h-96 overflow-y-auto">
+      <ul v-else v-auto-animate class="max-h-96 overflow-y-auto">
         <li
           v-for="n in visible"
           :key="n.id"

@@ -308,9 +308,14 @@ function onReplyToMessage(msg: AiMessage) {
       </div>
     </header>
 
-    <!-- Thread -->
+    <!-- Thread. v-auto-animate animates the *appearance* of new
+         message bubbles when they're inserted by send(); ongoing
+         token-stream updates within an existing bubble don't
+         re-trigger because the bubble's element identity stays the
+         same (only its inner content mutates). -->
     <div
       ref="threadRef"
+      v-auto-animate
       class="flex flex-1 flex-col gap-3 overflow-y-auto bg-[color:var(--color-surface-2)] px-5 py-4"
     >
       <p v-if="loading && list.length === 0" class="text-md italic text-muted">Loading…</p>

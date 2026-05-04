@@ -13,6 +13,7 @@
  */
 import { computed, onMounted, provide, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { Menu } from 'lucide-vue-next'
 import { useWorkspacesStore, type Workspace } from '@/stores/workspaces'
 import { useMembersStore } from '@/stores/members'
 import { useAuth } from '@/composables/useAuth'
@@ -289,7 +290,7 @@ watch(id, load)
         aria-label="Open navigation"
         @click="openDrawer"
       >
-        <span aria-hidden="true">☰</span>
+        <Menu aria-hidden="true" :size="18" :stroke-width="2" />
       </button>
       <p class="truncate text-md font-semibold">
         {{ workspace?.name ?? 'AI Scope Builder' }}

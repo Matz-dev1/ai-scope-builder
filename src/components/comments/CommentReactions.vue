@@ -18,6 +18,20 @@ const summaries = computed(
 const pickerOpen = ref(false)
 const pickerRef = ref<HTMLElement | null>(null)
 
+/**
+ * The picker always renders to the RIGHT of the trigger button.
+ * Originally rendered below — fine for most comments but the
+ * latest one sits at the bottom of the scrolling thread container
+ * (`max-h-[18rem] overflow-y-auto`) so the popup got clipped.
+ * Threshold-based "flip up when tight" logic was unreliable at
+ * the boundary; "always-up" worked but obscured the comment
+ * itself. Sideways is the cleanest answer: the picker stays in
+ * line with the trigger, doesn't cover comment text above OR
+ * below, and there's always horizontal room (the comment row
+ * extends to the right edge of the panel where padding leaves
+ * plenty of clearance for the ~290px-wide picker).
+ */
+
 // Click outside the picker → close. Listener attached only while open.
 function onDocumentMousedown(e: MouseEvent) {
   if (!pickerRef.value) return
@@ -77,15 +91,22 @@ async function onToggle(emoji: string) {
       <button
         type="button"
         class="rounded-full border border-dashed border-[color:var(--color-rule)] px-2 py-0.5 text-sm text-muted transition hover:border-slate-400 hover:text-ink"
-        title="Add reaction"
+        :class="pickerOpen && 'opacity-40'"
+        :title="pickerOpen ? 'Close reaction picker' : 'Add reaction'"
         @click.stop="pickerOpen = !pickerOpen"
       >
         + 😊
       </button>
 
+      <!-- Render the picker to the RIGHT of the trigger so it
+           doesn't get clipped by the scrolling thread container's
+           bottom edge (an issue specifically on the latest
+           comment). top-1/2 + -translate-y-1/2 keeps it visually
+           centered with the trigger button. ml-1 leaves a small
+           gap between trigger and picker. -->
       <div
         v-if="pickerOpen"
-        class="absolute left-0 top-full z-10 mt-1 flex gap-0.5 rounded-lg border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] p-1 shadow-md"
+        class="absolute left-full top-1/2 z-10 ml-1 flex -translate-y-1/2 gap-0.5 rounded-lg border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] p-1 shadow-md"
       >
         <button
           v-for="emoji in QUICK_EMOJIS"

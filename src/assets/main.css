@@ -175,26 +175,77 @@ select:disabled {
 .btn-primary {
   background-image: linear-gradient(135deg, var(--color-brand) 0%, var(--color-accent) 100%);
   color: white;
-  border-radius: 0.375rem; /* rounded-md */
-  font-weight: 500;
+  border-radius: 0.5rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   box-shadow:
-    0 1px 2px 0 rgba(0, 0, 0, 0.3),
-    0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+    0 1px 2px 0 rgba(0, 0, 0, 0.4),
+    0 0 0 1px rgba(255, 255, 255, 0.06) inset,
+    0 1px 0 0 rgba(255, 255, 255, 0.1) inset;
   transition:
-    opacity 0.15s ease,
-    transform 0.15s ease,
-    box-shadow 0.15s ease;
+    opacity 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    filter 0.2s ease;
 }
 .btn-primary:hover:not(:disabled) {
-  opacity: 0.95;
   transform: translateY(-1px);
+  filter: brightness(1.1);
   box-shadow:
-    0 4px 14px -2px rgba(167, 139, 250, 0.45),
-    0 0 0 1px rgba(255, 255, 255, 0.08) inset;
+    0 4px 16px -2px rgba(167, 139, 250, 0.5),
+    0 0 0 1px rgba(255, 255, 255, 0.1) inset,
+    0 1px 0 0 rgba(255, 255, 255, 0.15) inset;
+}
+.btn-primary:active:not(:disabled) {
+  transform: translateY(0);
+  filter: brightness(0.95);
 }
 .btn-primary:disabled {
-  opacity: 0.5;
+  opacity: 0.4;
   cursor: not-allowed;
+}
+
+/* Secondary / ghost button — outlined, subtle fill on hover.
+   Pair with btn-primary for dual-action layouts. */
+.btn-secondary {
+  color: var(--color-ink);
+  border: 1px solid var(--color-rule);
+  border-radius: 0.5rem;
+  font-weight: 500;
+  background: transparent;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+.btn-secondary:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(167, 139, 250, 0.4);
+  color: white;
+}
+.btn-secondary:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Glass card — frosted translucent surface with subtle border glow.
+   Use on modals, popovers, and elevated panels for depth. */
+.glass-card {
+  background: rgba(15, 20, 36, 0.85);
+  backdrop-filter: blur(24px) saturate(1.4);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow:
+    0 8px 32px -8px rgba(0, 0, 0, 0.5),
+    0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+}
+
+/* Subtle glass effect for lighter surfaces (cards, list items). */
+.glass-surface {
+  background: rgba(15, 20, 36, 0.6);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.05);
 }
 
 /* Reusable: a 1px hairline that reads as part of the surface in
@@ -203,16 +254,15 @@ select:disabled {
   border-color: var(--color-rule-on-dark);
 }
 
-/* Mesh-gradient utility for empty states + hero blocks. Two soft
-   radial blobs (violet + fuchsia) at low alpha layered on the
-   default surface. The blobs sit at corners so content centred in
-   the block reads against a calm middle. */
+/* Mesh-gradient utility for empty states + hero blocks. Three soft
+   radial blobs layered for depth — violet, fuchsia, and a subtle
+   indigo center bloom. */
 .mesh-gradient {
   background-color: var(--color-surface);
   background-image:
-    radial-gradient(at 8% 12%, rgba(167, 139, 250, 0.22) 0px, transparent 50%),
-    radial-gradient(at 92% 88%, rgba(232, 121, 249, 0.18) 0px, transparent 50%),
-    radial-gradient(at 50% 50%, rgba(99, 102, 241, 0.06) 0px, transparent 60%);
+    radial-gradient(at 8% 12%, rgba(167, 139, 250, 0.18) 0px, transparent 50%),
+    radial-gradient(at 92% 88%, rgba(232, 121, 249, 0.14) 0px, transparent 50%),
+    radial-gradient(at 50% 50%, rgba(99, 102, 241, 0.08) 0px, transparent 60%);
 }
 
 /* Subtle paper-grain noise overlay. Apply via .noise-overlay on a
@@ -238,6 +288,108 @@ select:disabled {
   box-shadow:
     0 0 0 1px rgba(167, 139, 250, 0.35),
     0 0 24px -6px rgba(167, 139, 250, 0.45);
+}
+
+/* Dark-mode aware badge system. The previous light-mode badges
+   (bg-emerald-50, bg-red-100, etc.) looked broken on dark surfaces.
+   These use alpha-tinted backgrounds that work universally. */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 9999px;
+  font-size: 0.625rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+}
+.badge-success {
+  background: rgba(52, 211, 153, 0.12);
+  color: #6ee7b7;
+  box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.2);
+}
+.badge-warning {
+  background: rgba(251, 191, 36, 0.12);
+  color: #fcd34d;
+  box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.2);
+}
+.badge-danger {
+  background: rgba(248, 113, 113, 0.12);
+  color: #fca5a5;
+  box-shadow: inset 0 0 0 1px rgba(248, 113, 113, 0.2);
+}
+.badge-info {
+  background: rgba(96, 165, 250, 0.12);
+  color: #93c5fd;
+  box-shadow: inset 0 0 0 1px rgba(96, 165, 250, 0.2);
+}
+.badge-brand {
+  background: rgba(167, 139, 250, 0.12);
+  color: #c4b5fd;
+  box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.2);
+}
+.badge-muted {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--color-muted);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+/* Unified input styling for dark mode. Apply as a base then add
+   sizing utilities inline. */
+.input-base {
+  background: var(--color-surface);
+  border: 1px solid var(--color-rule);
+  border-radius: 0.5rem;
+  color: var(--color-ink);
+  outline: none;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.input-base::placeholder {
+  color: rgba(163, 154, 135, 0.6);
+}
+.input-base:focus {
+  border-color: rgba(167, 139, 250, 0.5);
+  box-shadow:
+    0 0 0 3px rgba(167, 139, 250, 0.1),
+    0 0 0 1px rgba(167, 139, 250, 0.3);
+}
+.input-base:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Animated shimmer for loading states */
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+.shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--color-surface-2) 25%,
+    var(--color-surface-3) 50%,
+    var(--color-surface-2) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.5s ease-in-out infinite;
+}
+
+/* Smooth global transitions for interactive elements */
+.transition-base {
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease,
+    opacity 0.15s ease;
 }
 
 /* @vuepic/vue-datepicker dark theme override. The library exposes

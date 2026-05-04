@@ -264,15 +264,17 @@ function onReplyToMessage(msg: AiMessage) {
   <div class="flex h-full min-w-0 flex-1 flex-col">
     <!-- Header: scope tabs + scope-specific note -->
     <header
-      class="flex shrink-0 items-center justify-between border-b border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-4 py-2"
+      class="flex shrink-0 items-center justify-between border-b border-[color:var(--color-rule)] bg-[color:var(--color-surface)]/80 px-4 py-2.5 backdrop-blur-sm"
     >
-      <div
-        class="flex items-center gap-1 rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] p-0.5"
-      >
+      <div class="flex items-center gap-0.5 rounded-lg bg-white/[0.04] p-0.5">
         <button
           type="button"
-          class="rounded px-3 py-1 text-sm font-medium transition"
-          :class="scope === 'shared' ? 'bg-brand text-white' : 'text-muted hover:text-ink'"
+          class="rounded-md px-3 py-1.5 text-sm font-medium transition-all"
+          :class="
+            scope === 'shared'
+              ? 'bg-brand/15 text-brand shadow-sm shadow-brand/10'
+              : 'text-muted hover:text-ink hover:bg-white/[0.04]'
+          "
           @click="scope = 'shared'"
         >
           Shared
@@ -280,8 +282,12 @@ function onReplyToMessage(msg: AiMessage) {
         <button
           v-if="isOwner"
           type="button"
-          class="rounded px-3 py-1 text-sm font-medium transition"
-          :class="scope === 'private' ? 'bg-brand text-white' : 'text-muted hover:text-ink'"
+          class="rounded-md px-3 py-1.5 text-sm font-medium transition-all"
+          :class="
+            scope === 'private'
+              ? 'bg-brand/15 text-brand shadow-sm shadow-brand/10'
+              : 'text-muted hover:text-ink hover:bg-white/[0.04]'
+          "
           @click="scope = 'private'"
         >
           Private
@@ -292,19 +298,19 @@ function onReplyToMessage(msg: AiMessage) {
         <button
           v-if="!readOnly && list.length > 0"
           type="button"
-          class="rounded-md border border-[color:var(--color-rule)] px-2 py-1 text-sm font-medium text-muted transition hover:border-brand hover:text-ink disabled:opacity-50"
+          class="btn-secondary rounded-lg px-2.5 py-1.5 text-sm disabled:opacity-40"
           :disabled="summarizing"
           :title="summarizeError ?? 'Ask the AI to summarize this thread'"
           @click="onSummarize"
         >
-          {{ summarizing ? 'Summarizing…' : 'Summarize thread' }}
+          {{ summarizing ? 'Summarizing…' : 'Summarize' }}
         </button>
 
-        <p class="text-sm italic text-muted">
+        <p class="text-sm text-muted/60">
           <template v-if="scope === 'shared'">
-            Visible to you and the {{ isOwner ? 'client' : 'freelancer' }}.
+            Visible to {{ isOwner ? 'client' : 'freelancer' }}
           </template>
-          <template v-else>Only you can see this thread.</template>
+          <template v-else>Private thread</template>
         </p>
       </div>
     </header>
@@ -374,21 +380,11 @@ function onReplyToMessage(msg: AiMessage) {
               {{ authorLabel(msg) }}
             </span>
             <span class="text-[10px] text-muted">{{ formatRelTime(msg.created_at) }}</span>
-            <span
-              v-if="isPendingAssistant(msg)"
-              class="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800"
-            >
-              Thinking…
-            </span>
-            <span
-              v-else-if="isStreamingAssistant(msg)"
-              class="rounded-full bg-violet-100 px-1.5 py-0.5 text-[10px] font-medium text-violet-700"
-            >
-              streaming…
-            </span>
+            <span v-if="isPendingAssistant(msg)" class="badge badge-warning"> Thinking… </span>
+            <span v-else-if="isStreamingAssistant(msg)" class="badge badge-brand"> Streaming </span>
             <span
               v-else-if="isFailedAssistant(msg)"
-              class="rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-700"
+              class="badge badge-danger"
               :title="msg.error ?? ''"
             >
               Failed
@@ -500,7 +496,10 @@ function onReplyToMessage(msg: AiMessage) {
               style="animation-delay: 0.2s"
             />
           </p>
-          <p v-else-if="isFailedAssistant(msg)" class="mt-1 px-1 text-md text-red-400">
+          <p
+            v-else-if="isFailedAssistant(msg)"
+            class="mt-1 rounded-lg bg-red-500/8 px-3 py-2 text-sm text-red-400"
+          >
             {{ msg.error || 'AI request failed.' }}
           </p>
           <!-- Assistant: render as markdown (headings, lists, code blocks
@@ -529,9 +528,9 @@ function onReplyToMessage(msg: AiMessage) {
     <!-- Composer -->
     <div
       v-if="!readOnly"
-      class="flex shrink-0 flex-col gap-1 border-t border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-5 py-3"
+      class="flex shrink-0 flex-col gap-1.5 border-t border-[color:var(--color-rule)] bg-[color:var(--color-surface)]/80 px-5 py-3 backdrop-blur-sm"
     >
-      <p v-if="sendError" class="rounded-md bg-red-50 px-2 py-1 text-sm text-red-700" role="alert">
+      <p v-if="sendError" class="badge-danger rounded-lg px-3 py-2 text-sm" role="alert">
         {{ sendError }}
       </p>
       <div class="flex items-end gap-2">
@@ -540,13 +539,13 @@ function onReplyToMessage(msg: AiMessage) {
           v-model="draft"
           :placeholder="placeholder"
           rows="1"
-          class="composer-textarea flex-1 resize-none rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-3 py-2 text-md leading-6 outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-default disabled:opacity-60"
+          class="input-base flex-1 resize-none px-3.5 py-2.5 text-md leading-6 disabled:cursor-default disabled:opacity-50"
           :disabled="sending"
           @keydown="onComposerKeydown"
         />
         <button
           type="button"
-          class="btn-primary shrink-0 px-4 py-2 text-md"
+          class="btn-primary shrink-0 px-4 py-2.5 text-sm"
           :disabled="sending || !draft.trim()"
           @click="send"
         >

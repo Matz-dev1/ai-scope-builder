@@ -55,12 +55,12 @@ const assigneeInitial = computed(() => {
 
 // Stable color per assignee — cheap hash on user_id.
 const ASSIGNEE_PALETTE = [
-  'bg-purple-200 text-purple-800',
-  'bg-emerald-200 text-emerald-800',
-  'bg-amber-200 text-amber-800',
-  'bg-rose-200 text-rose-800',
-  'bg-sky-200 text-sky-800',
-  'bg-indigo-200 text-indigo-800',
+  'bg-purple-500/20 text-purple-300 ring-1 ring-purple-400/20',
+  'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/20',
+  'bg-amber-500/20 text-amber-300 ring-1 ring-amber-400/20',
+  'bg-rose-500/20 text-rose-300 ring-1 ring-rose-400/20',
+  'bg-sky-500/20 text-sky-300 ring-1 ring-sky-400/20',
+  'bg-indigo-500/20 text-indigo-300 ring-1 ring-indigo-400/20',
 ]
 const assigneeColor = computed(() => {
   const id = assigneeMember.value?.user_id
@@ -101,11 +101,14 @@ const showDuePill = computed(() => dueLabel.value !== null && props.task.status 
 // hover ring. Done is NOT dimmed — title text needs to read the
 // same brightness as every other column per the user's preference.
 const STATUS_STYLE: Record<TaskStatus, string> = {
-  idea: 'bg-[color:var(--color-surface)] border-cyan-500/50 hover:ring-cyan-500',
-  agreed: 'bg-[color:var(--color-surface)] border-blue-500/50 hover:ring-blue-500',
-  in_progress: 'bg-[color:var(--color-surface)] border-amber-500/50 hover:ring-amber-500',
-  review: 'bg-[color:var(--color-surface)] border-purple-500/50 hover:ring-purple-500',
-  done: 'bg-[color:var(--color-surface)] border-emerald-500/50 hover:ring-emerald-500',
+  idea: 'bg-[color:var(--color-surface)] border-cyan-500/30 hover:ring-cyan-500/50 hover:border-cyan-500/50',
+  agreed:
+    'bg-[color:var(--color-surface)] border-blue-500/30 hover:ring-blue-500/50 hover:border-blue-500/50',
+  in_progress:
+    'bg-[color:var(--color-surface)] border-amber-500/30 hover:ring-amber-500/50 hover:border-amber-500/50',
+  review:
+    'bg-[color:var(--color-surface)] border-purple-500/30 hover:ring-purple-500/50 hover:border-purple-500/50',
+  done: 'bg-[color:var(--color-surface)] border-emerald-500/30 hover:ring-emerald-500/50 hover:border-emerald-500/50',
 }
 
 const cardClass = computed(() => STATUS_STYLE[props.task.status])
@@ -113,7 +116,7 @@ const cardClass = computed(() => STATUS_STYLE[props.task.status])
 
 <template>
   <div
-    class="group flex cursor-pointer flex-col gap-1.5 rounded-md border p-2.5 text-md shadow-sm transition hover:shadow hover:ring-2"
+    class="group flex cursor-pointer flex-col gap-2 rounded-lg border p-3 text-md transition-all duration-200 hover:ring-1"
     :class="cardClass"
     @click="emit('open', task.id)"
   >
@@ -142,8 +145,8 @@ const cardClass = computed(() => STATUS_STYLE[props.task.status])
         class="rounded-full px-1.5 py-0.5 text-[10px] font-medium"
         :class="
           isOverdue
-            ? 'bg-red-100 text-red-700'
-            : 'bg-[color:var(--color-surface)]/70 text-muted ring-1 ring-[color:var(--color-rule)]'
+            ? 'bg-red-500/12 text-red-400 ring-1 ring-red-400/20'
+            : 'bg-white/[0.04] text-muted ring-1 ring-white/[0.06]'
         "
         :title="task.due_at ? `Due ${new Date(task.due_at).toLocaleString()}` : ''"
       >

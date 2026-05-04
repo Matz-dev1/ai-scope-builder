@@ -162,7 +162,7 @@ const visible = computed(() => notifications.list)
     <div
       v-if="open"
       data-notifications-popover="true"
-      class="fixed inset-x-2 bottom-2 z-50 max-w-[96vw] rounded-lg bg-[color:var(--color-surface)] text-ink shadow-2xl ring-1 ring-[color:var(--color-rule)] lg:inset-x-auto lg:bottom-12 lg:left-14 lg:w-80 lg:max-w-[90vw]"
+      class="glass-card fixed inset-x-2 bottom-2 z-50 max-w-[96vw] rounded-xl text-ink lg:inset-x-auto lg:bottom-12 lg:left-14 lg:w-80 lg:max-w-[90vw]"
       role="menu"
     >
       <header
@@ -192,8 +192,8 @@ const visible = computed(() => notifications.list)
         <li
           v-for="n in visible"
           :key="n.id"
-          class="group flex cursor-pointer items-start gap-2 border-b border-slate-100 px-3 py-2 last:border-b-0 hover:bg-[color:var(--color-surface-2)]"
-          :class="!n.read_at && 'bg-violet-50/40'"
+          class="group flex cursor-pointer items-start gap-2 border-b border-white/[0.04] px-3 py-2.5 last:border-b-0 transition-colors hover:bg-white/[0.03]"
+          :class="!n.read_at && 'bg-brand/5'"
           role="menuitem"
           @click="onClickNotification(n)"
         >

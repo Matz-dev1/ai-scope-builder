@@ -302,28 +302,26 @@ function isNav(item: Item): item is NavCommand {
   <Teleport to="body">
     <div
       v-if="open"
-      class="fixed inset-0 z-[60] flex items-start justify-center bg-slate-900/40 px-4 pt-[10vh]"
+      class="fixed inset-0 z-[60] flex items-start justify-center bg-black/50 px-4 pt-[10vh] backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-label="Command palette"
       @click.self="close"
     >
-      <div
-        class="w-full max-w-xl overflow-hidden rounded-xl bg-[color:var(--color-surface)] shadow-2xl ring-1 ring-[color:var(--color-rule)]"
-      >
+      <div class="glass-card w-full max-w-xl overflow-hidden rounded-2xl">
         <!-- Search input -->
-        <div class="flex items-center gap-2 border-b border-[color:var(--color-rule)] px-4 py-3">
-          <Search aria-hidden="true" :size="16" :stroke-width="1.75" class="text-muted" />
+        <div class="flex items-center gap-2.5 border-b border-white/[0.06] px-4 py-3.5">
+          <Search aria-hidden="true" :size="16" :stroke-width="1.75" class="text-muted/60" />
           <input
             ref="inputRef"
             v-model="query"
             type="text"
-            placeholder="Type a command or search tasks + pages…"
-            class="min-w-0 flex-1 bg-transparent text-md text-ink outline-none placeholder:text-slate-400"
+            placeholder="Search tasks, pages, or jump to a section…"
+            class="min-w-0 flex-1 bg-transparent text-md text-ink outline-none placeholder:text-white/25"
             @keydown="onInputKey"
           />
           <kbd
-            class="rounded border border-[color:var(--color-rule)] bg-[color:var(--color-surface-2)] px-1.5 py-0.5 font-mono text-[10px] text-muted"
+            class="rounded-md border border-white/[0.06] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-white/30"
             aria-hidden="true"
           >
             esc
@@ -345,7 +343,7 @@ function isNav(item: Item): item is NavCommand {
               v-for="(item, idx) in items"
               :key="isNav(item) ? 'nav-' + item.label : item.kind + '-' + item.id"
               class="flex cursor-pointer items-center gap-3 px-4 py-2 transition"
-              :class="isSelected(idx) ? 'bg-violet-50' : 'hover:bg-[color:var(--color-surface-2)]'"
+              :class="isSelected(idx) ? 'bg-brand/10' : 'hover:bg-white/[0.03]'"
               role="option"
               :aria-selected="isSelected(idx)"
               @mouseenter="selected = idx"
@@ -386,7 +384,7 @@ function isNav(item: Item): item is NavCommand {
 
         <!-- Footer hint row -->
         <div
-          class="flex items-center justify-between border-t border-[color:var(--color-rule)] bg-[color:var(--color-surface-2)] px-4 py-1.5 text-[10px] text-muted"
+          class="flex items-center justify-between border-t border-white/[0.06] bg-white/[0.02] px-4 py-2 text-[10px] text-white/25"
         >
           <div class="flex items-center gap-3">
             <span><kbd class="font-mono">↑↓</kbd> navigate</span>

@@ -144,15 +144,13 @@ function onCancel() {
 <template>
   <div
     v-if="props.open"
-    class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 backdrop-blur-[2px]"
     role="dialog"
     aria-modal="true"
     aria-label="Create tasks from discussion"
     @click.self="onCancel"
   >
-    <div
-      class="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-[color:var(--color-surface)] shadow-xl"
-    >
+    <div class="glass-card flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl">
       <header
         class="flex items-center justify-between border-b border-[color:var(--color-rule)] px-5 py-3"
       >
@@ -176,10 +174,7 @@ function onCancel() {
           Asking the AI to draft tasks…
         </p>
 
-        <p
-          v-else-if="errorMsg"
-          class="rounded-md bg-red-50 px-3 py-2 text-md text-red-700 ring-1 ring-red-200"
-        >
+        <p v-else-if="errorMsg" class="badge-danger rounded-lg px-3 py-2 text-sm">
           {{ errorMsg }}
         </p>
 
@@ -195,11 +190,11 @@ function onCancel() {
           <div
             v-for="(row, i) in rows"
             :key="i"
-            class="flex gap-3 rounded-lg border border-[color:var(--color-rule)] p-3"
+            class="flex gap-3 rounded-xl p-3 ring-1 transition-all"
             :class="
               row.selected
-                ? 'bg-[color:var(--color-surface)]'
-                : 'bg-[color:var(--color-surface-2)] opacity-60'
+                ? 'bg-[color:var(--color-surface)] ring-white/[0.06]'
+                : 'bg-[color:var(--color-surface-2)]/50 ring-white/[0.03] opacity-50'
             "
           >
             <input
@@ -212,13 +207,13 @@ function onCancel() {
               <input
                 v-model="row.title"
                 type="text"
-                class="w-full rounded-md border border-[color:var(--color-rule)] px-2 py-1 text-md font-medium text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+                class="input-base w-full px-2.5 py-1.5 text-md font-medium"
                 placeholder="Task title"
               />
               <textarea
                 v-model="row.description"
                 rows="2"
-                class="mt-2 w-full resize-y rounded-md border border-[color:var(--color-rule)] px-2 py-1 text-sm text-muted outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+                class="input-base mt-2 w-full resize-y px-2.5 py-1.5 text-sm text-muted"
                 placeholder="Description (optional)"
               />
             </div>
@@ -231,7 +226,7 @@ function onCancel() {
       >
         <button
           type="button"
-          class="rounded-md border border-[color:var(--color-rule)] px-3 py-1.5 text-md text-muted transition hover:bg-[color:var(--color-surface-2)]"
+          class="btn-secondary px-3.5 py-1.5 text-md"
           :disabled="creating"
           @click="onCancel"
         >

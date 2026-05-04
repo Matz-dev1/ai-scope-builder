@@ -55,26 +55,47 @@ async function onSignOut() {
 
 <template>
   <div class="mesh-gradient noise-overlay flex min-h-screen items-center justify-center px-6">
-    <div
-      class="w-full max-w-lg rounded-xl bg-[color:var(--color-surface)]/80 p-10 text-center shadow-2xl ring-1 ring-[color:var(--color-rule)] backdrop-blur-xl"
-    >
+    <div class="glass-card w-full max-w-lg rounded-2xl p-10 text-center">
+      <!-- Brand mark -->
       <span
-        class="gradient-brand inline-block size-3 rounded-full shadow-[0_0_16px_rgba(167,139,250,0.6)]"
+        class="gradient-brand mx-auto flex size-12 items-center justify-center rounded-2xl shadow-lg shadow-brand/25"
         aria-hidden="true"
-      />
-      <h1 class="mt-3 text-2xl font-bold text-ink">Welcome to AI Scope Builder</h1>
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="white"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="size-6"
+        >
+          <path
+            d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"
+          />
+          <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+          <line x1="12" y1="22.08" x2="12" y2="12" />
+        </svg>
+      </span>
+      <h1 class="mt-4 text-2xl font-bold tracking-tight text-ink">Welcome back</h1>
       <p class="mt-2 text-md text-muted">
-        <template v-if="user?.email">Signed in as {{ user.email }}.</template>
-        <span v-if="workspaces.loading"> Loading your workspaces…</span>
+        <template v-if="user?.email">
+          <span class="text-sm text-muted">Signed in as</span>
+          <span class="ml-1 text-sm font-medium text-ink">{{ user.email }}</span>
+        </template>
+      </p>
+      <p class="mt-1 text-sm text-muted">
+        <span v-if="workspaces.loading">Loading your workspaces…</span>
         <span v-else-if="workspaces.list.length === 0">
-          You don't have any workspaces yet — create one to start a project with a client.
+          You don't have any workspaces yet — create one to start collaborating with a client.
         </span>
-        <span v-else> Redirecting to your workspace…</span>
+        <span v-else>Redirecting to your workspace…</span>
       </p>
 
-      <div class="mt-6 flex flex-col items-center gap-3">
-        <button type="button" class="btn-primary px-4 py-2" @click="newOpen = true">
-          + Create a workspace
+      <div class="mt-8 flex flex-col items-center gap-3">
+        <button type="button" class="btn-primary px-6 py-2.5 text-md" @click="newOpen = true">
+          Create a workspace
         </button>
         <button
           type="button"

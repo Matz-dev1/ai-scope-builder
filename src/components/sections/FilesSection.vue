@@ -79,14 +79,14 @@ function fileSize(bytes: number | null): string {
 }
 
 const PARENT_BADGE: Record<string, { label: string; className: string }> = {
-  task: { label: 'Task', className: 'bg-blue-100 text-blue-800' },
-  pin: { label: 'Pin', className: 'bg-purple-100 text-purple-800' },
-  page: { label: 'Page', className: 'bg-amber-100 text-amber-800' },
-  ai_message: { label: 'AI', className: 'bg-slate-200 text-[color:var(--color-ink)]' },
+  task: { label: 'Task', className: 'badge-info' },
+  pin: { label: 'Pin', className: 'badge-brand' },
+  page: { label: 'Page', className: 'badge-warning' },
+  ai_message: { label: 'AI', className: 'badge-muted' },
 }
 const UNATTACHED_BADGE = {
   label: 'Unattached',
-  className: 'bg-[color:var(--color-surface-2)] text-muted',
+  className: 'badge-muted',
 }
 
 function parentBadge(f: FileRecord) {
@@ -154,20 +154,19 @@ async function deleteFile(f: FileRecord) {
     class="flex h-full min-w-0 flex-1 flex-col overflow-y-auto bg-[color:var(--color-surface-2)]"
   >
     <header
-      class="flex shrink-0 flex-wrap items-center gap-3 border-b border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-4 py-2"
+      class="flex shrink-0 flex-wrap items-center gap-3 border-b border-[color:var(--color-rule)] bg-[color:var(--color-surface)]/80 px-4 py-2.5 backdrop-blur-sm"
     >
-      <div class="flex items-baseline gap-2">
-        <h1 class="text-base font-semibold text-ink">Files</h1>
-        <span class="text-sm text-muted">
+      <div class="flex items-center gap-2.5">
+        <h1 class="text-md font-semibold text-ink">Files</h1>
+        <span class="badge badge-muted">
           {{ list.length }}
-          file<span v-if="list.length !== 1">s</span>
         </span>
       </div>
       <input
         v-model="query"
         type="search"
-        placeholder="Search by filename"
-        class="ml-auto w-64 max-w-full rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-3 py-1.5 text-md outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+        placeholder="Search files…"
+        class="input-base ml-auto w-64 max-w-full px-3 py-1.5 text-sm"
       />
     </header>
 
@@ -187,7 +186,7 @@ async function deleteFile(f: FileRecord) {
         <li
           v-for="f in filtered"
           :key="f.id"
-          class="flex items-center gap-3 rounded-md bg-[color:var(--color-surface)] px-3 py-2 ring-1 ring-[color:var(--color-rule)] transition hover:ring-brand"
+          class="flex items-center gap-3 rounded-lg bg-[color:var(--color-surface)] px-3 py-2.5 ring-1 ring-white/[0.04] transition-all hover:ring-brand/30 hover:bg-[color:var(--color-surface-2)]/50"
         >
           <!-- Thumbnail / type chip -->
           <div
@@ -212,10 +211,7 @@ async function deleteFile(f: FileRecord) {
               {{ filenameOf(f) }}
             </p>
             <p class="flex items-center gap-2 truncate text-sm text-muted">
-              <span
-                class="rounded-full px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide"
-                :class="parentBadge(f).className"
-              >
+              <span class="badge" :class="parentBadge(f).className">
                 {{ parentBadge(f).label }}
               </span>
               <span>{{ formatRelTime(f.created_at) }}</span>
@@ -228,7 +224,7 @@ async function deleteFile(f: FileRecord) {
           <div class="flex shrink-0 items-center gap-1">
             <button
               type="button"
-              class="rounded-md border border-[color:var(--color-rule)] px-2 py-1 text-sm font-medium text-ink transition hover:border-brand hover:text-brand"
+              class="btn-secondary rounded-lg px-2.5 py-1 text-sm"
               @click="download(f)"
             >
               Download
@@ -236,7 +232,7 @@ async function deleteFile(f: FileRecord) {
             <button
               v-if="isOwner"
               type="button"
-              class="rounded-md border border-red-200 px-2 py-1 text-sm font-medium text-red-700 transition hover:bg-red-50"
+              class="rounded-lg border border-red-500/20 px-2.5 py-1 text-sm font-medium text-red-400 transition hover:bg-red-500/10 hover:text-red-300"
               @click="deleteFile(f)"
             >
               Delete

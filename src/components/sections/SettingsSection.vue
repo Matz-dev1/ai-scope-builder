@@ -237,11 +237,11 @@ function statusLabel(invitation: Invitation): string {
 function statusClass(invitation: Invitation): string {
   switch (statusOf(invitation)) {
     case 'active':
-      return 'bg-emerald-100 text-emerald-800'
+      return 'badge-success'
     case 'revoked':
-      return 'bg-red-100 text-red-700'
+      return 'badge-danger'
     case 'expired':
-      return 'bg-slate-200 text-[color:var(--color-ink)]'
+      return 'badge-muted'
   }
 }
 
@@ -285,9 +285,7 @@ async function deleteWorkspace() {
       </p>
 
       <!-- ===== Workspace ===== -->
-      <section
-        class="mt-8 rounded-lg bg-[color:var(--color-surface)] p-5 ring-1 ring-[color:var(--color-rule)]"
-      >
+      <section class="mt-8 rounded-xl bg-[color:var(--color-surface)] p-5 ring-1 ring-white/[0.04]">
         <h2 class="text-md font-semibold uppercase tracking-wider text-muted">Workspace</h2>
 
         <div class="mt-4 flex flex-col gap-1">
@@ -296,7 +294,7 @@ async function deleteWorkspace() {
             id="ws-name"
             v-model="nameDraft"
             type="text"
-            class="rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-3 py-2 text-md outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-default disabled:opacity-60"
+            class="input-base px-3.5 py-2.5 text-md"
             :disabled="!isOwner || savingName"
             @blur="commitName"
             @keydown.enter.prevent="commitName"
@@ -315,7 +313,7 @@ async function deleteWorkspace() {
             v-model="urlDraft"
             type="url"
             placeholder="https://staging.example.com"
-            class="rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-3 py-2 text-md outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-default disabled:opacity-60"
+            class="input-base px-3.5 py-2.5 text-md"
             :disabled="!isOwner || savingUrl"
             @blur="commitUrl"
             @keydown.enter.prevent="commitUrl"
@@ -325,9 +323,7 @@ async function deleteWorkspace() {
       </section>
 
       <!-- ===== Invitations ===== -->
-      <section
-        class="mt-6 rounded-lg bg-[color:var(--color-surface)] p-5 ring-1 ring-[color:var(--color-rule)]"
-      >
+      <section class="mt-6 rounded-xl bg-[color:var(--color-surface)] p-5 ring-1 ring-white/[0.04]">
         <h2 class="text-md font-semibold uppercase tracking-wider text-muted">
           Client invitations
         </h2>
@@ -344,10 +340,7 @@ async function deleteWorkspace() {
               <span class="min-w-0 flex-1 truncate text-md font-medium text-ink">
                 {{ inv.email }}
               </span>
-              <span
-                class="rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide"
-                :class="statusClass(inv)"
-              >
+              <span class="badge" :class="statusClass(inv)">
                 {{ statusLabel(inv) }}
               </span>
               <span class="text-sm text-muted">
@@ -364,7 +357,7 @@ async function deleteWorkspace() {
               <button
                 v-if="isOwner"
                 type="button"
-                class="rounded-md border border-red-200 px-2 py-1 text-sm font-medium text-red-700 transition hover:bg-red-50"
+                class="rounded-lg border border-red-500/20 px-2 py-1 text-sm font-medium text-red-400 transition hover:bg-red-500/10"
                 @click="revokeInvite(inv)"
               >
                 Revoke
@@ -384,10 +377,7 @@ async function deleteWorkspace() {
                 class="flex items-center gap-2 rounded-md px-3 py-1.5 text-sm"
               >
                 <span class="min-w-0 flex-1 truncate text-muted">{{ inv.email }}</span>
-                <span
-                  class="rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide"
-                  :class="statusClass(inv)"
-                >
+                <span class="badge" :class="statusClass(inv)">
                   {{ statusLabel(inv) }}
                 </span>
                 <span class="text-[10px] text-slate-400">
@@ -406,9 +396,7 @@ async function deleteWorkspace() {
       </section>
 
       <!-- ===== Members ===== -->
-      <section
-        class="mt-6 rounded-lg bg-[color:var(--color-surface)] p-5 ring-1 ring-[color:var(--color-rule)]"
-      >
+      <section class="mt-6 rounded-xl bg-[color:var(--color-surface)] p-5 ring-1 ring-white/[0.04]">
         <h2 class="text-md font-semibold uppercase tracking-wider text-muted">Members</h2>
         <p class="mt-1 text-md text-muted">
           People with access to this workspace. The owner can change roles or remove members;
@@ -449,12 +437,7 @@ async function deleteWorkspace() {
             <!-- Owner row: just a label, never editable. The owner is the
                  single creator-of-record; transferring ownership is a
                  future feature. -->
-            <span
-              v-if="m.is_owner"
-              class="rounded-full bg-violet-50 px-2 py-0.5 text-sm font-medium text-violet-700"
-            >
-              Owner
-            </span>
+            <span v-if="m.is_owner" class="badge badge-brand"> Owner </span>
 
             <!-- Non-owner row: dropdown for role + Remove button. Both
                  owner-only; non-owners see disabled controls. -->
@@ -462,7 +445,7 @@ async function deleteWorkspace() {
               <select
                 :value="m.role"
                 :disabled="!isOwner || memberMutating === m.user_id"
-                class="rounded-md border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-2 py-1 text-sm text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-60"
+                class="input-base px-2.5 py-1 text-sm"
                 @change="onChangeRole(m, $event)"
               >
                 <option v-for="opt in ROLE_OPTIONS" :key="opt.value" :value="opt.value">
@@ -484,25 +467,25 @@ async function deleteWorkspace() {
       </section>
 
       <!-- ===== Danger zone ===== -->
-      <section v-if="isOwner" class="mt-6 rounded-lg border border-red-200 bg-red-50 p-5">
-        <h2 class="text-md font-semibold uppercase tracking-wider text-red-700">Danger zone</h2>
-        <p class="mt-2 text-md text-red-800">
+      <section v-if="isOwner" class="mt-6 rounded-xl border border-red-500/20 bg-red-500/5 p-5">
+        <h2 class="text-md font-semibold uppercase tracking-wider text-red-400">Danger zone</h2>
+        <p class="mt-2 text-md text-red-300/80">
           Delete this workspace and everything inside it. This cannot be undone.
         </p>
-        <p class="mt-2 text-sm text-red-700">
-          Type <strong>{{ workspace.name }}</strong> to confirm:
+        <p class="mt-2 text-sm text-red-400/70">
+          Type <strong class="text-red-300">{{ workspace.name }}</strong> to confirm:
         </p>
         <input
           v-model="confirmName"
           type="text"
-          class="mt-1 w-full rounded-md border border-red-300 bg-[color:var(--color-surface)] px-3 py-2 text-md outline-none focus:border-red-600 focus:ring-2 focus:ring-red-300 disabled:cursor-default disabled:opacity-60"
+          class="mt-1.5 w-full rounded-lg border border-red-500/20 bg-[color:var(--color-surface)] px-3 py-2 text-md text-ink outline-none transition focus:border-red-500/40 focus:ring-2 focus:ring-red-500/10 disabled:cursor-default disabled:opacity-50"
           :placeholder="workspace.name"
           :disabled="deleting"
         />
-        <p v-if="deleteError" class="mt-2 text-sm text-red-700" role="alert">{{ deleteError }}</p>
+        <p v-if="deleteError" class="mt-2 text-sm text-red-400" role="alert">{{ deleteError }}</p>
         <button
           type="button"
-          class="mt-3 rounded-md bg-red-600 px-3 py-1.5 text-md font-medium text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+          class="mt-3 rounded-lg bg-red-600 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-40"
           :disabled="!confirmsMatch || deleting"
           @click="deleteWorkspace"
         >

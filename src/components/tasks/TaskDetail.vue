@@ -350,16 +350,13 @@ const maxDueDate = new Date('2099-12-31')
          and was eating pointer events. Plain dim is fine. -->
     <div
       v-if="task"
-      class="fixed inset-0 z-40 bg-slate-900/30"
+      class="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]"
       aria-hidden="true"
       @click="requestClose"
     />
-    <!-- Drawer on a higher z-layer, anchored to the right of the viewport.
-         Does NOT contain the backdrop, so there is no parent-child
-         stacking ambiguity. -->
     <aside
       v-if="task"
-      class="fixed top-0 right-0 z-50 flex h-full w-full max-w-xl flex-col bg-[color:var(--color-surface)] shadow-2xl"
+      class="fixed top-0 right-0 z-50 flex h-full w-full max-w-xl flex-col border-l border-white/[0.06] bg-[color:var(--color-surface)] shadow-2xl shadow-black/40"
       role="dialog"
       aria-modal="true"
       @keydown="onKeydown"
@@ -368,14 +365,28 @@ const maxDueDate = new Date('2099-12-31')
         <header
           class="flex shrink-0 items-center justify-between border-b border-[color:var(--color-rule)] px-5 py-3"
         >
-          <p class="text-sm uppercase tracking-wider text-muted">Task</p>
+          <div class="flex items-center gap-2">
+            <span class="badge badge-muted">Task</span>
+          </div>
           <button
             type="button"
-            class="rounded-md p-1.5 text-muted transition hover:bg-[color:var(--color-surface-2)] hover:text-ink"
+            class="flex size-7 items-center justify-center rounded-lg text-muted transition-all hover:bg-white/[0.06] hover:text-ink"
             aria-label="Close"
             @click="requestClose"
           >
-            ×
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="size-4"
+            >
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
           </button>
         </header>
 
@@ -398,11 +409,11 @@ const maxDueDate = new Date('2099-12-31')
                 :key="s"
                 type="button"
                 :disabled="props.readOnly"
-                class="rounded-full border px-2 py-0.5 text-sm transition disabled:cursor-not-allowed disabled:opacity-60"
+                class="rounded-full border px-2.5 py-0.5 text-sm font-medium transition-all disabled:cursor-not-allowed disabled:opacity-40"
                 :class="
                   task.status === s
-                    ? 'border-brand bg-brand text-white'
-                    : 'border-[color:var(--color-rule)] text-muted enabled:hover:bg-[color:var(--color-surface-2)]'
+                    ? 'border-brand/50 bg-brand/15 text-brand shadow-sm shadow-brand/10'
+                    : 'border-white/[0.06] text-muted enabled:hover:border-white/10 enabled:hover:bg-white/[0.04] enabled:hover:text-ink'
                 "
                 @click="setStatus(s)"
               >
@@ -417,11 +428,11 @@ const maxDueDate = new Date('2099-12-31')
                 :key="p.value"
                 type="button"
                 :disabled="props.readOnly"
-                class="flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-sm transition disabled:cursor-not-allowed disabled:opacity-60"
+                class="flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-sm font-medium transition-all disabled:cursor-not-allowed disabled:opacity-40"
                 :class="
                   task.priority === p.value
-                    ? 'border-brand bg-brand/10 text-brand'
-                    : 'border-[color:var(--color-rule)] text-muted enabled:hover:bg-[color:var(--color-surface-2)]'
+                    ? 'border-brand/50 bg-brand/15 text-brand shadow-sm shadow-brand/10'
+                    : 'border-white/[0.06] text-muted enabled:hover:border-white/10 enabled:hover:bg-white/[0.04] enabled:hover:text-ink'
                 "
                 @click="setPriority(p.value)"
               >
@@ -475,11 +486,7 @@ const maxDueDate = new Date('2099-12-31')
               <span
                 v-if="dueLabel"
                 class="rounded-full px-2 py-0.5 text-[11px] font-medium"
-                :class="
-                  isOverdue
-                    ? 'bg-red-50 text-red-700 ring-1 ring-red-200'
-                    : 'bg-[color:var(--color-surface-2)] text-muted ring-1 ring-[color:var(--color-rule)]'
-                "
+                :class="isOverdue ? 'badge-danger' : 'badge-muted'"
               >
                 {{ dueLabel }}
               </span>

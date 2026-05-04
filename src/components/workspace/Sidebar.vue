@@ -200,15 +200,16 @@ async function onSignOut() {
 
 <template>
   <aside
-    class="flex flex-col bg-[color:var(--color-surface-dark)] text-[color:var(--color-ink-on-dark)]"
-    :class="mobile ? 'w-full px-2 py-2' : 'h-full w-48 shrink-0 px-2 py-2.5'"
+    class="flex flex-col border-r border-white/[0.06] bg-[color:var(--color-surface-dark)] text-[color:var(--color-ink-on-dark)]"
+    :class="mobile ? 'w-full border-r-0 px-2.5 py-3' : 'h-full w-52 shrink-0 px-2.5 py-3'"
   >
     <!-- ===== Workspace switcher ===== -->
     <div class="mb-3">
       <button
         ref="switcherTriggerEl"
         type="button"
-        class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition hover:bg-[color:var(--color-surface)]/5"
+        class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-all hover:bg-white/[0.04]"
+        :class="switcherOpen && 'bg-white/[0.04]'"
         :title="workspace?.name ?? 'Pick a workspace'"
         :aria-expanded="switcherOpen"
         aria-haspopup="listbox"
@@ -216,7 +217,7 @@ async function onSignOut() {
       >
         <span
           v-if="workspace"
-          class="flex size-6 shrink-0 items-center justify-center rounded text-[10px] font-bold"
+          class="flex size-7 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold shadow-sm"
           :class="chipFor(workspace.id)"
           aria-hidden="true"
         >
@@ -224,19 +225,19 @@ async function onSignOut() {
         </span>
         <span
           v-else
-          class="flex size-6 shrink-0 items-center justify-center rounded bg-[color:var(--color-surface)]/10 text-[10px] font-bold text-white/60"
+          class="flex size-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-[10px] font-bold text-white/60"
           aria-hidden="true"
         >
           ?
         </span>
-        <span class="min-w-0 flex-1 truncate text-sm font-medium text-white">
+        <span class="min-w-0 flex-1 truncate text-sm font-semibold text-white">
           {{ workspace?.name ?? 'Pick a workspace' }}
         </span>
         <ChevronDown
           aria-hidden="true"
           :size="14"
           :stroke-width="2"
-          class="text-white/40 transition-transform"
+          class="text-white/30 transition-transform duration-200"
           :class="{ 'rotate-180': switcherOpen }"
         />
       </button>
@@ -291,30 +292,33 @@ async function onSignOut() {
     </div>
 
     <!-- ===== Sections nav ===== -->
-    <nav v-if="workspace" class="flex flex-1 flex-col gap-0.5 overflow-y-auto">
+    <nav v-if="workspace" class="flex flex-1 flex-col gap-0.5 overflow-y-auto pt-1">
       <button
         v-for="s in visibleSections"
         :key="s.key"
         type="button"
-        class="group relative flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition"
+        class="group relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition-all"
         :class="
           activeSection === s.key
-            ? 'bg-[color:var(--color-surface)]/8 text-white'
-            : 'text-[color:var(--color-muted-on-dark)] hover:bg-[color:var(--color-surface)]/5 hover:text-white'
+            ? 'bg-white/[0.07] text-white font-medium'
+            : 'text-white/50 hover:bg-white/[0.04] hover:text-white/80'
         "
         @click="selectSection(s.key)"
       >
         <span
           v-if="activeSection === s.key"
           aria-hidden="true"
-          class="gradient-brand absolute inset-y-1 left-0 w-0.5 rounded-r"
+          class="gradient-brand absolute inset-y-1.5 left-0 w-[3px] rounded-r-full"
         />
         <component
           :is="s.icon"
           aria-hidden="true"
           :size="16"
-          :stroke-width="1.75"
-          class="shrink-0"
+          :stroke-width="activeSection === s.key ? 2 : 1.5"
+          class="shrink-0 transition-all"
+          :class="
+            activeSection === s.key ? 'text-brand' : 'text-white/40 group-hover:text-white/60'
+          "
         />
         <span class="min-w-0 flex-1 truncate">{{ s.label }}</span>
       </button>
@@ -323,7 +327,7 @@ async function onSignOut() {
       <button
         v-if="isOwner"
         type="button"
-        class="mt-2 flex items-center justify-center gap-1 rounded-md border border-white/15 px-2 py-1.5 text-sm font-medium text-[color:var(--color-ink-on-dark)] transition hover:border-[color:var(--color-brand)] hover:bg-[color:var(--color-surface)]/5 hover:text-white"
+        class="mt-3 flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-white/10 px-2.5 py-2 text-sm font-medium text-white/40 transition-all hover:border-brand/30 hover:bg-brand/5 hover:text-white/70"
         @click="emit('open-invitations')"
       >
         <Plus :size="14" :stroke-width="2" aria-hidden="true" />
@@ -336,20 +340,34 @@ async function onSignOut() {
     <p v-else class="flex-1 px-2 py-3 text-sm italic text-white/40">No workspace selected</p>
 
     <!-- ===== Footer ===== -->
-    <div class="mt-2 flex flex-col gap-0.5 border-t border-white/10 pt-2">
-      <div class="flex items-center gap-2 px-1">
+    <div class="mt-3 flex flex-col gap-1 border-t border-white/[0.06] pt-3">
+      <div class="flex items-center gap-2 px-2">
         <NotificationsBell />
-        <span class="min-w-0 flex-1 truncate text-[11px] text-white/50" :title="user?.email ?? ''">
+        <span class="min-w-0 flex-1 truncate text-[11px] text-white/40" :title="user?.email ?? ''">
           {{ user?.email ?? '' }}
         </span>
       </div>
       <button
         type="button"
-        class="flex items-center gap-2 rounded-md px-2 py-1 text-left text-[11px] font-medium uppercase tracking-wider text-white/50 transition hover:bg-[color:var(--color-surface)]/5 hover:text-white disabled:opacity-50"
+        class="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11px] font-medium text-white/30 transition-all hover:bg-white/[0.04] hover:text-white/60 disabled:opacity-40"
         :disabled="signingOut"
         @click="onSignOut"
       >
-        <span aria-hidden="true" class="text-base leading-none">↩</span>
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="size-3.5"
+          aria-hidden="true"
+        >
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+          <polyline points="16 17 21 12 16 7" />
+          <line x1="21" y1="12" x2="9" y2="12" />
+        </svg>
         <span>{{ signingOut ? 'Signing out…' : 'Sign out' }}</span>
       </button>
     </div>

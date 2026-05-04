@@ -145,7 +145,7 @@ const STATUS_BADGE: Record<
 <template>
   <dialog
     ref="dialogEl"
-    class="rounded-xl border border-[color:var(--color-rule)] bg-[color:var(--color-surface)] p-0 text-ink shadow-2xl backdrop:bg-slate-900/60 backdrop:backdrop-blur-sm"
+    class="glass-card rounded-2xl p-0 text-ink backdrop:bg-black/50 backdrop:backdrop-blur-sm"
     @close="onClose"
     @cancel.prevent="onClose"
   >
@@ -176,7 +176,7 @@ const STATUS_BADGE: Record<
             type="email"
             required
             placeholder="client@example.com"
-            class="mt-1 w-full rounded-lg border border-[color:var(--color-rule)] bg-[color:var(--color-surface-2)] px-3 py-2 text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
+            class="input-base mt-1.5 w-full px-3.5 py-2.5 text-md"
           />
           <span class="mt-1 block text-sm text-muted">
             They must sign in with this exact email to accept.
@@ -185,10 +185,7 @@ const STATUS_BADGE: Record<
 
         <label class="block">
           <span class="text-md font-medium text-ink">Role</span>
-          <select
-            v-model="role"
-            class="mt-1 w-full rounded-lg border border-[color:var(--color-rule)] bg-[color:var(--color-surface-2)] px-3 py-2 text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20"
-          >
+          <select v-model="role" class="input-base mt-1.5 w-full px-3.5 py-2.5 text-md">
             <option v-for="opt in ROLE_OPTIONS" :key="opt.value" :value="opt.value">
               {{ opt.label }} — {{ opt.description }}
             </option>

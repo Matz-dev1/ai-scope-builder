@@ -307,9 +307,9 @@ watch(id, load)
       aria-modal="true"
       @click.self="closeDrawer"
     >
-      <div class="absolute inset-0 bg-slate-900/50" @click="closeDrawer" />
+      <div class="absolute inset-0 bg-black/50 backdrop-blur-[2px]" @click="closeDrawer" />
       <div
-        class="relative z-10 flex h-full w-72 max-w-[85vw] flex-col bg-[color:var(--color-surface-dark)] text-white shadow-xl"
+        class="relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-white/[0.06] bg-[color:var(--color-surface-dark)] text-white shadow-2xl"
         @click.stop
       >
         <button
@@ -384,7 +384,7 @@ watch(id, load)
         <!-- Top bar shows section title + guest indicator. The big
              workspace name lives in the SectionsSidebar header. -->
         <header
-          class="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-[color:var(--color-rule)] bg-[color:var(--color-surface)] px-4"
+          class="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-[color:var(--color-rule)] bg-[color:var(--color-surface)]/80 px-4 backdrop-blur-sm"
         >
           <!-- Breadcrumb: Workspace > Section > (Task or Page name).
                Workspace + section levels are clickable. The deep
@@ -472,13 +472,13 @@ watch(id, load)
           <div class="flex items-center gap-2">
             <span
               v-if="!isOwner && myRole"
-              class="rounded-full px-2.5 py-0.5 text-sm font-medium"
+              class="badge"
               :class="
                 myRole === 'editor'
-                  ? 'bg-violet-50 text-violet-800'
+                  ? 'badge-brand'
                   : myRole === 'commenter'
-                    ? 'bg-emerald-50 text-emerald-800'
-                    : 'bg-[color:var(--color-surface-2)] text-[color:var(--color-ink)]'
+                    ? 'badge-success'
+                    : 'badge-muted'
               "
             >
               {{

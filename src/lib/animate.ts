@@ -33,13 +33,22 @@ const EASING = 'cubic-bezier(0.22, 1, 0.36, 1)'
 const SLIDE_PX = 12
 const SCALE_FROM = 0.97
 
+/** AutoAnimate's coord shape — { top, left, width, height }, NOT a
+ * full DOMRect. Library only populates these for action === 'remain'. */
+interface AutoAnimateCoords {
+  top: number
+  left: number
+  width: number
+  height: number
+}
+
 export function polished(
   el: Element,
   action: 'add' | 'remove' | 'remain',
-  oldCoords?: DOMRect,
-  newCoords?: DOMRect,
+  oldCoords?: AutoAnimateCoords,
+  newCoords?: AutoAnimateCoords,
 ): KeyframeEffect {
-  let keyframes: Keyframe[] = []
+  let keyframes: Keyframe[]
 
   if (action === 'add') {
     keyframes = [
@@ -60,11 +69,15 @@ export function polished(
     const dx = oldCoords.left - newCoords.left
     const dy = oldCoords.top - newCoords.top
     keyframes = [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }]
+  } else {
+    // Defensive fallback — empty keyframes would create an invalid
+    // KeyframeEffect that some browsers throw on. Use a no-op pair
+    // so the animation runs but is visually a no-change.
+    keyframes = [{ opacity: 1 }, { opacity: 1 }]
   }
 
   return new KeyframeEffect(el, keyframes, {
     duration: DURATION,
     easing: EASING,
-    fill: 'both',
   })
 }

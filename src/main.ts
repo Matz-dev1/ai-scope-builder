@@ -13,7 +13,16 @@ app.use(router)
 // animated list reorder/insert/delete by dropping the directive on
 // the parent element (e.g. <ul v-auto-animate>). ~3 KB gzipped, no
 // runtime cost on parents that don't use it.
-app.use(autoAnimatePlugin)
+//
+// disrespectUserMotionPreference: by default AutoAnimate no-ops when
+// the OS / browser reports prefers-reduced-motion (Windows "Reduce
+// motion", macOS "Reduce motion", Firefox/Chrome accessibility
+// flag). For our list-mutation animations the motion is mild —
+// 400 ms slide+fade — so we override and always animate. Without
+// this, users who happen to have the setting on (often defaulted by
+// OS power-saver modes) would see snap transitions and assume the
+// feature is broken.
+app.use(autoAnimatePlugin, { disrespectUserMotionPreference: true })
 
 // Kick off auth init eagerly so the in-flight promise is hot by the
 // time the router guard awaits it. The guard itself is what gates

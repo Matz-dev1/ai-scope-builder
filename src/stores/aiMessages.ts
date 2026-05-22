@@ -1,6 +1,7 @@
 import { computed, ref, shallowRef, type ComputedRef } from 'vue'
 import { defineStore } from 'pinia'
 import { supabase } from '@/lib/supabase'
+import { track } from '@/lib/observability'
 
 /**
  * Concrete shape of public.ai_messages, manually aligned with
@@ -101,6 +102,10 @@ export const useAiMessagesStore = defineStore('aiMessages', () => {
       },
     })
     if (err) throw err
+    track('ai_message_sent', {
+      workspace_id: args.workspaceId,
+      scope: args.scope,
+    })
   }
 
   /**

@@ -1,6 +1,7 @@
 import { ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
 import { supabase } from '@/lib/supabase'
+import { track } from '@/lib/observability'
 
 /**
  * Concrete shape of public.preview_pins, kept aligned with
@@ -130,6 +131,12 @@ export const usePinsStore = defineStore('pins', () => {
     if (err) throw err
     if (!data) throw new Error('Insert returned no row')
     list.value = list.value.concat([data])
+    track('pin_created', {
+      workspace_id: args.workspaceId,
+      pin_id: data.id,
+      kind: args.widthPct != null && args.heightPct != null ? 'region' : 'point',
+      has_label: !!args.label?.trim(),
+    })
     return data
   }
 

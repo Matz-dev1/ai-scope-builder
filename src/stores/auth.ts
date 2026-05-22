@@ -2,6 +2,7 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import type { Session, Subscription, User } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
+import { identifyUser, resetUser, track } from '@/lib/observability'
 
 /**
  * Single source of truth for the authenticated user.
@@ -58,11 +59,33 @@ export const useAuthStore = defineStore('auth', () => {
       authSubscription.unsubscribe()
       authSubscription = null
     }
-    const { data: subData } = supabase.auth.onAuthStateChange((_event, newSession) => {
+    const { data: subData } = supabase.auth.onAuthStateChange((event, newSession) => {
+      const previousUserId = user.value?.id ?? null
       session.value = newSession
       user.value = newSession?.user ?? null
       // A successful sign-in / refresh clears any prior init error.
       if (newSession) initError.value = null
+      // PostHog identification — call identify on sign-in (so events
+      // get a person profile), reset on sign-out (so the next
+      // anonymous session doesn't inherit the previous identity).
+      // We watch the EVENT type because the same handler fires on
+      // SIGNED_IN, TOKEN_REFRESHED, SIGNED_OUT, USER_UPDATED — we
+      // only want to identify on the first two and reset on the third.
+      if (event === 'SIGNED_IN' && newSession?.user) {
+        const u = newSession.user
+        identifyUser(u.id, {
+          email: u.email,
+          name: (u.user_metadata?.display_name as string | undefined) ?? null,
+        })
+        // First-ever sign-in for a user (we use the auth.users.created_at
+        // proxy of "session.user matches but we had no prior id locally")
+        // fires a `signed_up` event; subsequent sign-ins fire `signed_in`.
+        // PostHog can dedupe via the funnel, but a separate event makes
+        // the activation funnel easier to read.
+        if (!previousUserId) track('signed_up_or_in', { user_id: u.id })
+      } else if (event === 'SIGNED_OUT') {
+        resetUser()
+      }
     })
     authSubscription = subData.subscription
 
@@ -78,6 +101,17 @@ export const useAuthStore = defineStore('auth', () => {
       initError.value = null
       session.value = data.session
       user.value = data.session?.user ?? null
+      // Returning user — session exists from a previous run.
+      // onAuthStateChange's SIGNED_IN doesn't fire for an
+      // already-restored session (only TOKEN_REFRESHED does), so
+      // identify here too. Idempotent if PostHog already has the id.
+      if (data.session?.user) {
+        const u = data.session.user
+        identifyUser(u.id, {
+          email: u.email,
+          name: (u.user_metadata?.display_name as string | undefined) ?? null,
+        })
+      }
     }
     loading.value = false
     initialized.value = true

@@ -2,6 +2,7 @@ import { ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
 import { supabase } from '@/lib/supabase'
 import type { Json } from '@/lib/types'
+import { track } from '@/lib/observability'
 
 /**
  * Concrete shape of public.pages. Defined as a flat interface for the
@@ -96,6 +97,11 @@ export const usePagesStore = defineStore('pages', () => {
     if (!data) throw new Error('Insert returned no row')
     const newPage: Page = data as Page
     list.value = list.value.concat([newPage])
+    track('page_created', {
+      workspace_id: wsId,
+      page_id: newPage.id,
+      is_subpage: parentPageId !== null,
+    })
     return newPage
   }
 

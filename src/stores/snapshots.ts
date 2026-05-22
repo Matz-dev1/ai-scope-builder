@@ -1,6 +1,7 @@
 import { ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
 import { supabase } from '@/lib/supabase'
+import { track } from '@/lib/observability'
 
 /**
  * Concrete shape of public.workspace_snapshots, manually aligned
@@ -89,6 +90,10 @@ export const useSnapshotsStore = defineStore('snapshots', () => {
     if (!list.value.some((s) => s.id === data.id)) {
       list.value = [data].concat(list.value)
     }
+    track('snapshot_captured', {
+      workspace_id: args.workspaceId,
+      snapshot_id: data.id,
+    })
     return data
   }
 

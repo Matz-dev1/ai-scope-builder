@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import { useAuth } from '@/composables/useAuth'
 
 const { signInWithMagicLink } = useAuth()
@@ -85,6 +86,7 @@ function tryAgain() {
             autocomplete="email"
             placeholder="you@example.com"
             class="input-base w-full px-3.5 py-2.5 text-md"
+            data-ph-no-capture
           />
         </label>
 
@@ -135,6 +137,24 @@ function tryAgain() {
           Use a different email
         </button>
       </div>
+
+      <!-- Legal footer — reachable without auth so visitors can read
+           policies before signing up. Compact text + brand-violet
+           hover so it doesn't distract from the magic-link CTA. -->
+      <nav
+        class="mt-6 flex justify-center gap-4 text-[11px] text-muted"
+        aria-label="Legal information"
+      >
+        <RouterLink :to="{ name: 'legal-terms' }" class="transition hover:text-ink">
+          Terms
+        </RouterLink>
+        <RouterLink :to="{ name: 'legal-privacy' }" class="transition hover:text-ink">
+          Privacy
+        </RouterLink>
+        <RouterLink :to="{ name: 'legal-cookies' }" class="transition hover:text-ink">
+          Cookies
+        </RouterLink>
+      </nav>
     </div>
   </main>
 </template>

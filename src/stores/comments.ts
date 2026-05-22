@@ -2,6 +2,7 @@ import { computed, ref, shallowRef, type ComputedRef } from 'vue'
 import { defineStore } from 'pinia'
 import { supabase } from '@/lib/supabase'
 import type { Json } from '@/lib/types'
+import { track } from '@/lib/observability'
 
 /**
  * Comments are polymorphic — they hang off tasks, preview pins (Phase 4),
@@ -155,6 +156,10 @@ export const useCommentsStore = defineStore('comments', () => {
       ...byParent.value,
       [k]: existing.concat([fresh]),
     }
+    track('comment_posted', {
+      workspace_id: input.workspace_id,
+      parent_type: input.parent_type,
+    })
     return fresh
   }
 

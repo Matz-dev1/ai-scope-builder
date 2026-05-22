@@ -4,11 +4,18 @@ import { autoAnimatePlugin } from '@formkit/auto-animate/vue'
 import App from '@/App.vue'
 import router from '@/router'
 import { useAuthStore } from '@/stores/auth'
+import { setupObservability } from '@/lib/observability'
 import '@/assets/main.css'
 
 const app = createApp(App)
 app.use(createPinia())
 app.use(router)
+// Wire Sentry + PostHog after Pinia/Router so the Vue integration
+// can hook into the router for route-change tracking, but BEFORE
+// mount() so an error in the first render is captured. Both
+// integrations are env-var gated — silently no-op when their keys
+// aren't set, so local dev stays quiet.
+setupObservability(app, router)
 // Register `v-auto-animate` globally so any component can opt into
 // animated list reorder/insert/delete by dropping the directive on
 // the parent element (e.g. <ul v-auto-animate>). ~3 KB gzipped, no

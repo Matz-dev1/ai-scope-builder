@@ -2,6 +2,7 @@ import { ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
 import { supabase } from '@/lib/supabase'
 import type { Json } from '@/lib/types'
+import { track } from '@/lib/observability'
 
 export type TaskStatus = 'idea' | 'agreed' | 'in_progress' | 'review' | 'done'
 export type TaskPriority = 'low' | 'medium' | 'high'
@@ -166,6 +167,11 @@ export const useTasksStore = defineStore('tasks', () => {
       // Ref<Task[]> + Supabase return-type interaction in `vue-tsc -b`.
       list.value = list.value.concat([newTask])
     }
+    track('task_created', {
+      workspace_id: input.workspaceId,
+      task_id: newTask.id,
+      status: newTask.status,
+    })
     return newTask
   }
 

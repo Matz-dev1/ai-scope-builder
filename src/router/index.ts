@@ -50,6 +50,28 @@ const routes: RouteRecordRaw[] = [
     name: 'workspace-section',
     component: () => import('@/views/workspace/WorkspaceView.vue'),
   },
+  // ---------- Legal pages ----------
+  // Public, no auth required. Linked from the LoginView footer and
+  // from the sign-up flow. Each lazy-loads its own bundle so an
+  // authenticated user never pays the cost of legal-page code.
+  {
+    path: '/terms',
+    name: 'legal-terms',
+    component: () => import('@/views/legal/TermsView.vue'),
+    meta: { public: true },
+  },
+  {
+    path: '/privacy',
+    name: 'legal-privacy',
+    component: () => import('@/views/legal/PrivacyView.vue'),
+    meta: { public: true },
+  },
+  {
+    path: '/cookies',
+    name: 'legal-cookies',
+    component: () => import('@/views/legal/CookiesView.vue'),
+    meta: { public: true },
+  },
 ]
 
 const router = createRouter({

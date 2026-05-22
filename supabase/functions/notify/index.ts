@@ -51,6 +51,20 @@ const APP_URL = Deno.env.get('APP_URL') ?? ''
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 
+/**
+ * Sender for outgoing notification emails. Default to Resend's shared
+ * sandbox sender (`onboarding@resend.dev`) which works without DNS
+ * setup but ONLY delivers to the address that owns the Resend
+ * account — every other recipient silently drops. Once you've
+ * verified a custom domain in Resend (DNS records: SPF, DKIM,
+ * DMARC), set this secret to your branded sender and emails reach
+ * everyone.
+ *
+ * Format: either bare email (`mail@yourdomain.com`) or
+ * "Name <mail@yourdomain.com>" — both forms valid in Resend's API.
+ */
+const EMAIL_FROM = Deno.env.get('EMAIL_FROM') ?? 'AI Scope Builder <onboarding@resend.dev>'
+
 if (!RESEND_API_KEY || !SUPABASE_URL || !SERVICE_ROLE || !APP_URL) {
   console.error(
     '[notify] missing required env: ' +
@@ -140,7 +154,7 @@ async function sendEmail(opts: {
     body: JSON.stringify({
       // Resend's default verified sender. Replace with a verified-domain
       // sender once we have one in production.
-      from: 'AI Scope Builder <onboarding@resend.dev>',
+      from: EMAIL_FROM,
       to: opts.to,
       subject: opts.subject,
       text: opts.text,

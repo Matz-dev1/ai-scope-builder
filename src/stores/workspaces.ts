@@ -2,6 +2,7 @@ import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import { supabase } from '@/lib/supabase'
 import type { Database } from '@/lib/types'
+import { track } from '@/lib/observability'
 
 export type Workspace = Database['public']['Tables']['workspaces']['Row']
 
@@ -69,6 +70,10 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
     if (err) throw new Error(err.message)
     if (!data) throw new Error('create_workspace returned no row')
     list.value = [data, ...list.value]
+    track('workspace_created', {
+      workspace_id: data.id,
+      has_staging_url: !!input.staging_url,
+    })
     return data
   }
 

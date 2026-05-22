@@ -2,6 +2,7 @@ import { ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
 import { nanoid } from 'nanoid'
 import { supabase } from '@/lib/supabase'
+import { track } from '@/lib/observability'
 
 /**
  * Active or revoked invitation row, mirroring public.invitations.
@@ -118,6 +119,10 @@ export const useInvitationsStore = defineStore('invitations', () => {
       ...byWorkspace.value,
       [input.workspaceId]: [fresh, ...existing],
     }
+    track('invitation_sent', {
+      workspace_id: input.workspaceId,
+      role: row.role,
+    })
     return fresh
   }
 
